@@ -370,11 +370,12 @@ function homeBody(fc, air, prayer) {
     </section>`,
     today: todayCards(fc, prayer, nowIso),
     tiles: `<section class="tiles2" aria-label="خرائط الطقس وصور الأقمار">
-      <div class="htile tile-maps">
+      <a class="htile tile-maps" href="/weather-maps" data-link>
         <span class="tile-art" aria-hidden="true"></span>
         <strong>خرائط الطقس</strong>
-        <span class="tile-soon">قريباً..</span>
-      </div>
+        <span class="tile-sub">توقعات · قياسات</span>
+        <span class="tile-go">${icon('expand', 14)}</span>
+      </a>
       <a class="htile tile-sat" id="sat-tile" href="/satellite" data-link>
         <span class="tile-live">مباشر</span>
         <strong>صور الأقمار</strong>

@@ -6,6 +6,7 @@ import { views, farmQuery } from './views.js';
 import { mountMap } from './map.js';
 import { mountSky } from './sky.js';
 import { directoryViews } from './directory.js';
+import { weatherMaps } from './wmaps.js';
 
 const TABS = [
   { path: '/', label: 'الرئيسية', icon: 'home' },
@@ -24,7 +25,7 @@ const MORE = [
   { path: '/currency', label: 'أسعار العملات', icon: 'coins' },
   { path: '/directory', label: 'دليل فلسطين', icon: 'book' },
 ];
-const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/about': 'عن التطبيق', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي', '/place': 'دليل فلسطين' };
+const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/weather-maps': 'خرائط الطقس', '/about': 'عن التطبيق', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي', '/place': 'دليل فلسطين' };
 
 const state = { cities: [], regions: {}, city: null, liveAlerts: false };
 let cleanup = null;
@@ -109,7 +110,7 @@ async function render() {
   document.documentElement.dataset.page = path === '/' ? 'home' : path.slice(1);
   document.title = path === '/' ? 'طقس الوطن' : `${TITLES[path]} — طقس الوطن`;
   main.innerHTML = '';
-  const view = path === '/map' ? mountMap : (directoryViews[path] ?? views[path]);
+  const view = path === '/map' ? mountMap : path === '/weather-maps' ? weatherMaps : (directoryViews[path] ?? views[path]);
   const result = await view(main, ctx, () => id !== renderId);
   if (id === renderId && typeof result === 'function') cleanup = result;
   else if (typeof result === 'function') result();

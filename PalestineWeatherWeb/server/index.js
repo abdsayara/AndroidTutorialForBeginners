@@ -13,6 +13,7 @@ import * as P from './prayer.js';
 import * as R from './roads.js';
 import * as SAT from './satellite.js';
 import * as IMG from './imagery.js';
+import * as WM from './ims-maps.js';
 import * as NC from './nowcast.js';
 import * as RN from './radar-now.js';
 import * as M from './markets.js';
@@ -75,6 +76,21 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   // a budget, so the weather sources' allowance cannot be spent by a flood of made-up ones.
   const radarFrames = new Map();
   const radarMaps = new Map();
+  const imsMaps = new Map();
+  // One IMS map picture (forecast, rain forecast or synoptic), passed through and kept in memory.
+  const imsMap = async (p) => {
+    const hit = imsMaps.get(p);
+    if (hit && Date.now() - hit.at < (p.includes('/marine/') ? 3600_000 : 86400_000)) return hit.body;
+    if (!budget.take()) throw new HttpError(429, 'busy, try again shortly');
+    const res = await fetch(WM.pictureUrl(p), { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PalestineWeather)' }, signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw new HttpError(res.status === 404 ? 404 : 502, 'map not available');
+    const body = Buffer.from(await res.arrayBuffer());
+    if (body.length > 4_000_000 || body.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new HttpError(502, 'not a picture');
+    imsMaps.delete(p);
+    imsMaps.set(p, { body, at: Date.now() });
+    while (imsMaps.size > 80) imsMaps.delete(imsMaps.keys().next().value);
+    return body;
+  };
   // «دليل فلسطين»: read from our database hourly; without it, the last copy, then the one shipped with the site.
   let prepared = null;
   const directory = async () => {
@@ -317,6 +333,41 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       }).catch(() => ({ data: { clouds: SAT.fallbackTime(), lightning: SAT.fallbackTime() }, fetchedAt: Date.now(), stale: true }));
       const at = r.data;
       return { ...r, data: IMG.imagery(layer, { cloudsAt: at.clouds ?? SAT.fallbackTime(), lightningAt: at.lightning ?? SAT.fallbackTime() }), cdnSeconds: 300 };
+    },
+
+    // «خرائط الطقس»: IMS's forecast maps (hourly, and the 6-hourly rain of three models) and the analysed synoptic maps.
+    '/api/weather-maps': async () => {
+      const [fc, rain] = await Promise.all([
+        cache.get('ims_forecast_maps', 1800, async () => WM.parseForecast(await cache.json(WM.FORECAST_URL))),
+        cache.get('ims_rain_maps', 1800, async () => WM.parseRainForecast(await cache.json(WM.RAIN_FORECAST_URL))).catch(() => null),
+      ]);
+      // Hours already past drop out between refreshes.
+      const now = Date.now() - 3600_000;
+      const layers = fc.data.layers.map((l) => ({ ...l, frames: l.frames.filter((f) => Date.parse(f.time) >= now) })).filter((l) => l.frames.length);
+      return {
+        data: { source: 'IMS', forecast: { ...fc.data, layers }, rain: rain?.data ?? null, synoptic: WM.synoptic(), legends: WM.LEGENDS },
+        fetchedAt: fc.fetchedAt, stale: fc.stale, cdnSeconds: 900,
+      };
+    },
+
+    // The IMS stations' latest readings and the rain gauges' last day, for the observation maps.
+    '/api/weather-obs': async () => {
+      const [pos, rainPos] = await Promise.all([
+        cache.get('ims_obs_stations', 86400, async () => WM.parseStations(await cache.json(WM.STATIONS_URL))),
+        cache.get('ims_rain_stations', 86400, async () => cache.json(WM.RAIN_STATIONS_URL)).catch(() => null),
+      ]);
+      const [obs, rain] = await Promise.all([
+        cache.get('ims_obs', 600, async () => WM.parseObservations(await cache.json(WM.OBS_URL), pos.data)),
+        rainPos ? cache.get('ims_rain', 3600, async () => WM.parseRain(await cache.json(WM.RAIN_URL), rainPos.data)).catch(() => null) : null,
+      ]);
+      return { data: { source: 'IMS', now: obs.data, rain: rain?.data ?? null, legends: WM.LEGENDS }, fetchedAt: obs.fetchedAt, stale: obs.stale, cdnSeconds: 600 };
+    },
+
+    // One IMS map picture, passed through: only pictures under IMS's map folders.
+    '/api/ims-map': async (q) => {
+      const p = q.get('p');
+      if (!WM.isPicture(p)) throw new HttpError(400, 'bad map');
+      return { binary: await imsMap(p), type: 'image/png', cdnSeconds: p.includes('/marine/') ? 3600 : 86400 };
     },
 
     // One radar frame, passed through: a picture name from IMS's list, nothing else.

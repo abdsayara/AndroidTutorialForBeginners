@@ -915,7 +915,7 @@ button, input, select, textarea { font-weight: inherit; }
 .tile-live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #ff5a4e; animation: live-dot 1.6s ease-in-out infinite; }
 @keyframes live-dot { 50% { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .tile-live::before { animation: none; } }
-.tile-sat .tile-go { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; }
+.tile-sat .tile-go, .tile-maps .tile-go { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 50%; }
 
 .news-home { display: flex; flex-direction: column; gap: 12px; }
 .news-card { display: flex; flex-direction: column; overflow: hidden; border-radius: 18px; background: rgba(255,255,255,.10); color: #fff; text-decoration: none; }
@@ -1318,3 +1318,37 @@ html:root[data-theme="light"] .link-btn.danger { color: var(--red); }
 .dir-row a { color: inherit; }
 .dir-hours { display: grid; grid-template-columns: 1fr auto; row-gap: 5px; column-gap: 10px; font-size: 13px; }
 .dir-hours .now { font-weight: 700; }
+
+/* ---- «خرائط الطقس»: IMS forecast and observation maps ---- */
+.wm-page .pills.even { margin-bottom: 12px; }
+.wm-layers { margin-bottom: 12px; }
+.wm-card { display: flex; flex-direction: column; gap: 10px; }
+.wm-when { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.wm-when b { font-size: 17px; }
+.wm-stage { border-radius: 16px; overflow: hidden; background: #0e2236; }
+.wm-map { display: block; width: 100%; max-height: 72vh; margin: 0 auto; }
+.wm-sea { fill: #16324c; }
+.wm-land { fill: #2a4560; }
+.wm-outer { fill: none; stroke: #0d1b2a; stroke-width: .7; stroke-linejoin: round; }
+.wm-region { fill: none; stroke: #0d1b2a; stroke-width: .45; stroke-dasharray: 1.4 1; opacity: .8; }
+.wm-lake { fill: #6fa8d6; stroke: #0d1b2a; stroke-width: .3; }
+.wm-city circle { fill: #0d1b2a; stroke: #fff; stroke-width: .4; }
+.wm-city text { font-size: 4.1px; font-weight: 600; fill: #0d1b2a; paint-order: stroke; stroke: rgba(255,255,255,.85); stroke-width: .9px; text-anchor: start; direction: rtl; }
+.wm-st rect { stroke: rgba(13,27,42,.55); stroke-width: .25; }
+.wm-st text { font-size: 2.7px; font-weight: 700; text-anchor: middle; direction: ltr; }
+.wm-player { display: flex; align-items: center; gap: 10px; direction: rtl; }
+.wm-player input[type="range"] { flex: 1; accent-color: #FFD27A; direction: ltr; transform: scaleX(-1); }
+.wm-legend { display: flex; flex-direction: column; gap: 4px; }
+.wm-legend-title { font-size: 13px; }
+.wm-legend-title span { opacity: .75; }
+.wm-legend-bar { display: flex; }
+.wm-legend-bar span:first-child { border-radius: 6px 0 0 6px; } .wm-legend-bar span:last-child { border-radius: 0 6px 6px 0; }
+.wm-legend-bar span { flex: 1; height: 14px; position: relative; }
+.wm-legend-bar i { position: absolute; top: 16px; left: 0; transform: translateX(-50%); font-size: 10px; font-style: normal; opacity: .85; white-space: nowrap; }
+.wm-legend-bar span:nth-child(even) i { visibility: hidden; }
+.wm-legend { padding-bottom: 16px; }
+.wm-crop { overflow: hidden; position: relative; background: #fff; }
+.wm-crop img { display: block; width: 100%; }
+.wm-poster { max-width: 380px; margin: 0 auto; width: 100%; }
+.wm-src { opacity: .8; }
+.wm-h { color: #e0413a; } .wm-l { color: #3a6fe0; }
