@@ -997,6 +997,7 @@ html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [d
 }
 html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) :is(.hero, .hero[data-sky]) { background: rgba(4, 20, 36, 0.32); border-color: rgba(255, 255, 255, 0.22); }
 html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) :is(.next-prayer, .converter, .nowcast, .btn, .menu .badge, .rh) { background: rgba(4, 20, 36, 0.40); }
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) .btn.primary { background: #fff; border-color: #fff; color: #17324A; }
 html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) :is(.alert-card, .banner) { background: rgba(70, 40, 0, 0.42); }
 html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) .notice { background: rgba(4, 20, 36, 0.40); }
 html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) .alert-card.heavy { background: rgba(80, 10, 0, 0.42); }
@@ -1195,3 +1196,64 @@ html:root[data-theme="light"] .suit .s-harsh { background: rgba(204, 58, 38, 0.1
 /* «بيانات الطقس» on the about page: small and quiet. */
 .src-card .src-list { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: start; font-size: 11.5px; line-height: 1.9; color: var(--faint); }
 .src-card .src-list b { font-weight: 500; color: var(--muted); }
+
+/* ================================================================ مزرعتي (farm alerts) */
+.ftag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
+.ftag.bad { background: #FFD9D2; color: #8C1D0E; }
+.ftag.warn { background: #FFE9C2; color: #5C3800; }
+.ftag.good { background: #CFF5E1; color: #0B5E39; }
+.farm-invite, .farm-safe, .farm-op { --b: var(--brand-tint); }
+:is(.farm-invite, .farm-safe, .farm-op) .badge { width: 40px; height: 40px; border-radius: 50%; background: var(--brand-tint); color: var(--brand); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+a.farm-invite { color: inherit; text-decoration: none; }
+.farm-alert { border-radius: var(--r-lg); padding: 16px; display: flex; flex-direction: column; gap: 6px; background: var(--red-tint); color: #5A1208; border: 1px solid #F4B4A8; }
+.farm-alert.warn { background: var(--amber-tint); color: var(--amber-ink); border-color: #F2D39A; }
+.farm-alert .ftag { align-self: flex-start; }
+.farm-alert h2 { font-size: 19px; font-weight: 600; }
+.farm-alert p { margin: 0; }
+.farm-curve { width: 100%; height: auto; margin-top: 4px; overflow: visible; }
+.farm-curve polyline { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
+.farm-curve circle { fill: currentColor; }
+.farm-curve .lim { stroke: #C0392B; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.farm-curve .lim-t { fill: #C0392B; font-size: 11px; }
+.farm-curve .min-t { fill: currentColor; font-size: 11px; font-weight: 600; }
+.farm-curve .axis text { fill: currentColor; opacity: .75; font-size: 10px; }
+.farm-crop ol { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.farm-op { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.farm-op:first-of-type { border-top: 0; }
+.farm-foot { text-align: center; margin: 4px 0 0; }
+.farm-where { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.farm-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.farm-opt { text-align: start; border: 1px solid var(--line); background: transparent; border-radius: 16px; padding: 10px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; min-height: 44px; }
+.farm-opt span { font-size: 12px; color: var(--muted); }
+.farm-opt[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: #fff; }
+.farm-opt[aria-pressed="true"] span { color: rgba(255, 255, 255, 0.9); }
+.farm-row { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 4px 0; }
+.farm-label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.farm-label select { font: inherit; font-size: 15px; min-height: 46px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--ink); padding: 0 10px; }
+.link-btn.danger { color: var(--red); align-self: center; }
+.farm-actions { display: flex; flex-direction: column; gap: 6px; }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+/* On the sky (glass). */
+html:root :is(.farm-invite, .farm-safe, .farm-op) .badge { background: rgba(255, 255, 255, 0.18); color: var(--link); }
+html:root .farm-alert { background: rgba(120, 20, 10, 0.42); border-color: rgba(255, 159, 144, 0.55); color: #fff; }
+html:root .farm-alert.warn { background: rgba(70, 40, 0, 0.42); border-color: rgba(255, 200, 112, 0.55); }
+html:root .farm-curve .lim { stroke: #FF9F90; }
+html:root .farm-curve .lim-t { fill: #FF9F90; }
+html:root .farm-opt { border-color: rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.06); color: #fff; }
+html:root .farm-opt[aria-pressed="true"] { background: #fff; border-color: #fff; color: #17324A; }
+html:root .farm-opt[aria-pressed="true"] span { color: #3A4F63; }
+html:root .farm-label select { background: rgba(4, 20, 36, 0.45); border-color: rgba(255, 255, 255, 0.3); color: #fff; }
+html:root .farm-label select option, html:root .farm-label select optgroup { color: #12241B; background: #fff; }
+html:root .link-btn.danger { color: #FF9F90; }
+/* The light mode. */
+html:root[data-theme="light"] :is(.farm-invite, .farm-safe, .farm-op) .badge { background: var(--brand-tint); color: var(--link); }
+html:root[data-theme="light"] .farm-alert { background: var(--red-tint); border-color: #F4B4A8; color: #5A1208; }
+html:root[data-theme="light"] .farm-alert.warn { background: var(--amber-tint); border-color: #F2D39A; color: var(--amber-ink); }
+html:root[data-theme="light"] .farm-curve .lim { stroke: #C0392B; }
+html:root[data-theme="light"] .farm-curve .lim-t { fill: #C0392B; }
+html:root[data-theme="light"] .farm-opt { border-color: var(--border); background: rgba(255, 255, 255, 0.72); color: var(--ink); }
+html:root[data-theme="light"] .farm-opt span { color: var(--muted); }
+html:root[data-theme="light"] .farm-opt[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+html:root[data-theme="light"] .farm-opt[aria-pressed="true"] span { color: rgba(255, 255, 255, 0.9); }
+html:root[data-theme="light"] .farm-label select { background: #fff; border-color: var(--border); color: var(--ink); }
+html:root[data-theme="light"] .link-btn.danger { color: var(--red); }

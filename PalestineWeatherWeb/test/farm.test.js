@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { assess, plantTemp, parseCrops, parseFarmHours, catalog, hourLabel, farmUrl } from '../server/farm.js';
+import { CROP_CATALOG } from '../server/farm-data.js';
+
+/** 36 hours from 14:00 today, the temperature from fn(hour of day). */
+function hours(fn, extra = () => ({})) {
+  const out = [];
+  for (let i = 0; i < 40; i++) {
+    const d = new Date(Date.UTC(2026, 11, 4, 14 + i));
+    const t = d.toISOString().slice(0, 16);
+    const h = d.getUTCHours();
+    out.push({ time: t, temp: fn(h), rh: 70, cloud: 10, wind: 3, gust: 6, precip: 0, prob: 0, day: h >= 6 && h < 17, ...extra(h, i) });
+  }
+  return { now: '2026-12-04T14:00', elevation: 310, hours: out };
+}
+// A clear calm night: 14° by day, down to `low` at 5 a.m.
+const night = (low) => (h) => (h >= 17 || h < 7 ? low + Math.abs(h < 7 ? h - 5 : h - 29) * 0.5 : 14);
+
+const farm = { name: 'طوباس', topo: 'valley', crops: [
+  { crop: 'cucumber', system: 'greenhouse' }, { crop: 'potato', system: 'open_field' }, { crop: 'olive', system: 'orchard' },
+] };
+
+test('the catalogue has every crop with steps for every farming system', () => {
+  const c = catalog();
+  assert.equal(c.crops.length, 37);
+  assert.equal(c.topography.length, 4);
+  for (const crop of CROP_CATALOG) for (const s of ['greenhouse', 'low_tunnel', 'open_field', 'orchard']) {
+    assert.equal(crop.stepsBySystem[s].length, 3, `${crop.id} ${s}`);
+  }
+});
+
+test('plants are colder than the air on a clear calm night in a valley, warmer in a greenhouse', () => {
+  const h = { temp: 4, rh: 60, cloud: 0, wind: 2, gust: 4, day: false };
+  assert.ok(plantTemp(h, 'valley', 'open_field') < 0);
+  assert.ok(plantTemp(h, 'valley', 'greenhouse') > plantTemp(h, 'valley', 'open_field'));
+  assert.ok(plantTemp(h, 'peak', 'open_field') > plantTemp(h, 'valley', 'open_field'));
+  // Clouds and wind keep the ground warm; daytime has no loss to the sky.
+  assert.ok(plantTemp({ ...h, cloud: 100, wind: 10 }, 'slope', 'open_field') > 2.5);
+  assert.equal(plantTemp({ ...h, day: true }, 'slope', 'open_field'), 4);
+});
+
+test('a frosty night: an alert with its hours, the crops at risk with three steps, and a notification', () => {
+  const r = assess(hours(night(3)), farm);
+  assert.equal(r.status, 'alert');
+  assert.equal(r.hazards[0].type, 'frost');
+  assert.equal(r.hazards[0].title, 'صقيع الليلة على أرضك');
+  assert.match(r.hazards[0].text, /من نحو .* حتى .*أدنى حرارة متوقعة عند النبات/);
+  const by = Object.fromEntries(r.crops.map((c) => [c.crop, c]));
+  assert.equal(by.cucumber.state, 'risk');
+  assert.equal(by.cucumber.steps.length, 3);
+  assert.equal(by.potato.state, 'risk');
+  assert.notEqual(by.olive.state, 'risk'); // olives bear −2.5°
+  assert.ok(r.curve.points.length >= 10);
+  assert.equal(r.notify.key, 'farm_frost_2026-12-04');
+  assert.match(r.notify.title, /صقيع الليلة على أرضك في طوباس/);
+  assert.ok(!r.notify.body.startsWith('يرجى'));
+  // Spraying and irrigation adjust to the frost.
+  const work = Object.fromEntries(r.work.map((w) => [w.key, w]));
+  assert.equal(work.water.status, 'caution');
+  assert.equal(work.feed.status, 'caution');
+});
+
+test('a mild night: safe, no notification; a crop near its limit is watched', () => {
+  const r = assess(hours(night(12)), farm);
+  assert.equal(r.status, 'safe');
+  assert.equal(r.notify, null);
+  const close = assess(hours(night(8.5)), { ...farm, crops: [{ crop: 'cucumber', system: 'greenhouse' }] });
+  const c = close.crops[0];
+  assert.equal(c.state, 'watch', JSON.stringify(c));
+  assert.match(c.note, /جهّز الأغطية/);
+  assert.ok(close.curve);
+});
+
+test('strong gusts, heavy rain and heat are each found', () => {
+  const windy = assess(hours(() => 15, () => ({ wind: 30, gust: 60 })), { ...farm, topo: 'peak' });
+  assert.ok(windy.hazards.some((h) => h.type === 'wind'));
+  assert.equal(windy.work.find((w) => w.key === 'spray').status, 'postpone');
+  const wet = assess(hours(() => 12, (h, i) => ({ precip: i < 10 ? 4 : 0, cloud: 100 })), farm);
+  assert.ok(wet.hazards.some((h) => h.type === 'rain'));
+  assert.equal(wet.work.find((w) => w.key === 'water').status, 'postpone');
+  const hot = assess(hours((h) => (h >= 10 && h <= 15 ? 38 : 26)), farm);
+  assert.ok(hot.hazards.some((h) => h.type === 'heat'));
+});
+
+test('crops are read from the query, unknown and repeated ones dropped', () => {
+  assert.deepEqual(parseCrops('cucumber.greenhouse,nope.open_field,cucumber.greenhouse,potato.space'), [{ crop: 'cucumber', system: 'greenhouse' }]);
+  assert.deepEqual(parseCrops(''), []);
+});
+
+test('the forecast is read from now on, in local hours', () => {
+  const o = { elevation: 300, current: { time: '2026-12-04T15:15' }, hourly: { time: ['2026-12-04T14:00', '2026-12-04T15:00', '2026-12-04T16:00'], temperature_2m: [10, 11, 12], is_day: [1, 1, 0] } };
+  const f = parseFarmHours(o);
+  assert.deepEqual(f.hours.map((h) => h.time), ['2026-12-04T15:00', '2026-12-04T16:00']);
+  assert.equal(f.hours[1].day, false);
+  assert.match(farmUrl(32, 35), /forecast_hours=48/);
+});
+
+test('hours read naturally in Arabic', () => {
+  assert.equal(hourLabel('2026-12-04T02:00'), '2:00 فجراً');
+  assert.equal(hourLabel('2026-12-04T06:00'), '6:00 صباحاً');
+  assert.equal(hourLabel('2026-12-04T16:00'), '4:00 عصراً');
+  assert.equal(hourLabel('2026-12-04T00:00'), '12:00 ليلاً');
+});

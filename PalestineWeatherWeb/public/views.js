@@ -788,7 +788,8 @@ function alertSettings() {
 
 async function farming(el, ctx, cancelled) {
   const city = ctx.city;
-  el.innerHTML = `<div class="page">${header('الزراعة والتنبيهات', city.name, { back: true })}<div id="slot"></div><div id="settings">${alertSettings()}</div></div>`;
+  el.innerHTML = `<div class="page">${header('الزراعة والتنبيهات', city.name, { back: true })}<div id="farm-card"></div><div id="slot"></div><div id="settings">${alertSettings()}</div></div>`;
+  farmCard(el.querySelector('#farm-card'), cancelled);
   const slot = el.querySelector('#slot');
   const run = () => load(slot, `/api/forecast?${ctx.placeQuery()}`, (fc) => {
     const days = fc.days;
@@ -1458,6 +1459,150 @@ async function currency(el, ctx, cancelled) {
   return actions(el, { code: (t) => { from = t.dataset.c; result(); }, retry: run });
 }
 
+// ---------------------------------------------------------------- مزرعتي (farm alerts)
+
+/** The API query for a saved farm. */
+export const farmQuery = (f) => `lat=${f.lat}&lon=${f.lon}&topo=${encodeURIComponent(f.topo)}` +
+  `&crops=${encodeURIComponent(f.crops.map((c) => `${c.crop}.${c.system}`).join(','))}&name=${encodeURIComponent(f.name ?? '')}`;
+
+const TAG = { risk: ['مهدَّد', 'bad'], watch: ['انتبه', 'warn'], safe: ['آمن', 'good'], optimal: ['مناسب', 'good'], caution: ['بحذر', 'warn'], postpone: ['أجّل', 'bad'] };
+const tag = (k, label) => `<span class="ftag ${TAG[k][1]}">${esc(label ?? TAG[k][0])}</span>`;
+const HAZ_ICON = { frost: '❄️', rain: '🌧️', wind: '💨', heat: '🔥' };
+const WORK_ICON = { water: 'drop', spray: 'wind', feed: 'leaf' };
+
+/** The night's plant temperature against the crop's limit; time runs right to left. */
+function farmCurve(c) {
+  const pts = c.points;
+  if (pts.length < 3) return '';
+  const W = 300, H = 70, vals = pts.map((p) => p.c).concat(c.limit);
+  const lo = Math.min(...vals) - 1, hi = Math.max(...vals) + 1;
+  const x = (i) => W - (i / (pts.length - 1)) * W;
+  const y = (v) => 6 + (1 - (v - lo) / (hi - lo)) * (H - 12);
+  const min = pts.reduce((a, b) => (b.c < a.c ? b : a));
+  const mi = pts.indexOf(min);
+  const labels = pts.map((p, i) => (i % 3 === 0 ? `<text x="${x(i).toFixed(1)}" y="${H + 16}" text-anchor="middle">${esc(p.t)}</text>` : '')).join('');
+  return `<svg class="farm-curve" viewBox="-14 0 328 ${H + 22}" role="img" aria-label="حرارة ${esc(c.crop)} خلال الليل، أدناها ${min.c}° عند ${esc(min.t)}">
+    <line class="lim" x1="0" x2="${W}" y1="${y(c.limit).toFixed(1)}" y2="${y(c.limit).toFixed(1)}"/>
+    <text class="lim-t" x="${W}" y="${(y(c.limit) + 13).toFixed(1)}" text-anchor="start">حدّ ${esc(c.crop.split(' (')[0])} ${c.limit}°</text>
+    <polyline points="${pts.map((p, i) => `${x(i).toFixed(1)},${y(p.c).toFixed(1)}`).join(' ')}"/>
+    <circle cx="${x(mi).toFixed(1)}" cy="${y(min.c).toFixed(1)}" r="3.5"/>
+    <text class="min-t" x="${x(mi).toFixed(1)}" y="${(y(min.c) - 7).toFixed(1)}" text-anchor="middle">${min.c}°</text>
+    <g class="axis">${labels}</g>
+  </svg>`;
+}
+
+function farmHtml(r, farm) {
+  const [first, ...rest] = r.hazards;
+  const alert = first ? `<section class="farm-alert ${first.level}">
+      <span class="ftag bad">${first.level === 'high' ? 'خطر' : 'تحذير'}</span>
+      <h2>${HAZ_ICON[first.type]} ${esc(first.title)}</h2>
+      <p class="small">${esc(first.text)}</p>
+      ${first.type === 'frost' && r.curve ? farmCurve(r.curve) : ''}
+    </section>` : `<section class="card farm-safe"><div class="row"><span class="badge">${icon('leaf')}</span><div class="grow"><h2>محاصيلك بأمان</h2>
+      <div class="muted small">لا صقيع ولا حرّ ولا رياح شديدة ولا أمطار غزيرة على أرضك خلال اليوم والنصف القادمين.</div></div></div>
+      ${r.curve ? farmCurve(r.curve) : ''}</section>`;
+  const others = rest.map((h) => `<div class="notice"><span aria-hidden="true">${HAZ_ICON[h.type]}</span><div><div class="bold">${esc(h.title)}</div><div class="small">${esc(h.text)}</div></div></div>`).join('');
+  const crops = r.crops.map((c) => `<section class="card farm-crop">
+      <div class="row"><h2 class="grow">${esc(c.name)} <span class="muted small">· ${esc(c.systemLabel)}</span></h2>${tag(c.state)}</div>
+      ${c.steps ? `<ol>${c.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
+      ${c.note ? `<p class="muted small">${esc(c.note)}</p>` : ''}
+    </section>`).join('');
+  const work = `<section class="card"><h2>أعمال الحقل</h2>${r.work.map((w) => `<div class="farm-op">
+      <span class="badge">${icon(WORK_ICON[w.key])}</span>
+      <div class="grow"><div class="row"><span class="bold grow">${esc(w.title)}</span>${tag(w.status, w.pill)}</div>
+        <div class="small">${esc(w.headline)}</div><div class="muted tiny">${esc(w.when)}</div></div></div>`).join('')}</section>`;
+  return `${alert}${others}${crops}${work}
+    <p class="muted tiny farm-foot">تقدير تقريبي لحرارة النبات من التوقعات وطبيعة أرضك وطريقة زراعتك. آخر فحص ${esc(F.clock(r.checkedAt))}.</p>`;
+}
+
+async function farmView(el, ctx, cancelled) {
+  const farm = settings.farm;
+  if (!farm) { ctx.navigate('/farm-setup'); return null; }
+  const topo = { valley: 'وادٍ', plain: 'سهل', slope: 'سفح', peak: 'قمة' }[farm.topo] ?? '';
+  el.innerHTML = `<div class="page">${header('مزرعتي', `${farm.name} · ${topo}`, { back: '/farming', actions: `<a class="icon-btn" href="/farm-setup" data-link aria-label="تعديل مزرعتي">${icon('edit')}</a>` })}<div id="slot"></div></div>`;
+  const slot = el.querySelector('#slot');
+  const run = () => load(slot, `/api/farm?${farmQuery(farm)}`, (r) => farmHtml(r, farm), cancelled);
+  run();
+  return actions(el, { retry: run });
+}
+
+/** The farm card on the farming page: an invitation, or the farm's state at a glance. */
+async function farmCard(box, cancelled) {
+  const farm = settings.farm;
+  if (!farm) {
+    box.innerHTML = `<section class="card farm-invite"><div class="row"><span class="badge">${icon('leaf')}</span><div class="grow"><h2>مزرعتي</h2>
+      <div class="muted small">أضف أرضك ومحاصيلك، فنحذّرك قبل الصقيع والحر والرياح على أرضك أنت، لا على المدينة فقط.</div></div></div>
+      <a class="btn primary" href="/farm-setup" data-link>أضف مزرعتي</a>
+      <div class="muted tiny" style="text-align:center">بلا تسجيل ولا رقم هاتف · تُحفظ على جهازك فقط</div></section>`;
+    return;
+  }
+  box.innerHTML = `<a class="card farm-invite" href="/farm" data-link><div class="row"><span class="badge">${icon('leaf')}</span><div class="grow"><h2>مزرعتي</h2><div class="muted small" id="farm-state">${esc(farm.name)} · ${farm.crops.length} محاصيل</div></div>${icon('forward', 20)}</div></a>`;
+  try {
+    const r = (await api(`/api/farm?${farmQuery(farm)}`)).data;
+    if (cancelled()) return;
+    const s = box.querySelector('#farm-state');
+    const h = r.hazards[0];
+    if (s) s.innerHTML = h ? `<span class="ftag bad">${HAZ_ICON[h.type]} ${esc(h.title)}</span>` : 'محاصيلك بأمان خلال اليوم والنصف القادمين';
+  } catch { /* the card still links to the farm */ }
+}
+
+async function farmSetup(el, ctx, cancelled) {
+  const saved = settings.farm;
+  const here = ctx.city;
+  const f = saved ? structuredClone(saved) : { name: here.name, lat: here.lat, lon: here.lon, topo: 'plain', crops: [] };
+  el.innerHTML = `<div class="page">${header('إعداد مزرعتي', 'تُحفظ على جهازك فقط', { back: saved ? '/farm' : '/farming' })}<div id="slot">${spinner}</div></div>`;
+  const slot = el.querySelector('#slot');
+  let cat;
+  try { cat = (await api('/api/farm-catalog')).data; } catch { if (!cancelled()) slot.innerHTML = errorBox(); return null; }
+  if (cancelled()) return null;
+  const crop = (id) => cat.crops.find((c) => c.id === id);
+  const sysName = (id) => cat.systems.find((s) => s.id === id)?.short ?? id;
+  const draw = (msg = '') => {
+    slot.innerHTML = `<section class="card"><h2>أين أرضك؟</h2>
+        <div class="farm-where">${icon('pin', 18)} <span class="grow">${esc(f.name)}</span></div>
+        <button class="btn" data-action="gps">${icon('locate', 18)} استخدم موقعي الآن (وأنا في الأرض)</button>
+        <button class="link-btn" data-action="here">أو مكاني المختار في التطبيق: ${esc(here.name)}</button>
+        ${msg ? `<div class="small" role="alert">${esc(msg)}</div>` : ''}</section>
+      <section class="card"><h2>طبيعة الأرض</h2><div class="farm-opts">${cat.topography.map((t) => `
+        <button class="farm-opt" data-action="topo" data-id="${t.id}" aria-pressed="${f.topo === t.id}"><b>${esc(t.label)}</b><span>${esc(t.hint)}</span></button>`).join('')}</div></section>
+      <section class="card"><h2>محاصيلك</h2>
+        ${f.crops.length ? f.crops.map((c, i) => `<div class="farm-row"><span class="grow">${esc(crop(c.crop)?.name ?? c.crop)} <span class="muted small">· ${esc(sysName(c.system))}</span></span>
+          <button class="icon-btn" data-action="remove" data-i="${i}" aria-label="احذف ${esc(crop(c.crop)?.name ?? '')}">${icon('trash', 18)}</button></div>`).join('') : '<div class="muted small">لم تضف محاصيل بعد.</div>'}
+        <label class="farm-label">المحصول<select id="f-crop">${cat.categories.map((g) => `<optgroup label="${esc(g.label)}">${cat.crops.filter((c) => c.category === g.id).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+        <label class="farm-label">طريقة الزراعة<select id="f-sys"></select></label>
+        <button class="btn" data-action="add">${icon('plus', 18)} أضف المحصول</button>
+      </section>
+      <div class="farm-actions"><button class="btn primary" data-action="save" ${f.crops.length ? '' : 'disabled'}>احفظ مزرعتي</button>
+      ${saved ? '<button class="link-btn danger" data-action="forget">احذف مزرعتي من هذا الجهاز</button>' : ''}</div>`;
+    const sel = slot.querySelector('#f-crop');
+    const sys = slot.querySelector('#f-sys');
+    const fill = () => {
+      const c = crop(sel.value);
+      sys.innerHTML = cat.systems.map((s) => `<option value="${s.id}" ${c.systems[0] === s.id ? 'selected' : ''}>${esc(s.label)}${c.systems.includes(s.id) ? '' : ' (غير شائع)'}</option>`).join('');
+    };
+    sel.addEventListener('change', fill);
+    fill();
+  };
+  draw();
+  return actions(el, {
+    retry: () => ctx.navigate('/farm-setup'),
+    topo: (t) => { f.topo = t.dataset.id; draw(); },
+    here: () => { Object.assign(f, { name: here.name, lat: here.lat, lon: here.lon }); draw(); },
+    gps: async (t) => {
+      t.disabled = true;
+      try { const p = await ctx.locate(); Object.assign(f, { name: p.name, lat: p.lat, lon: p.lon }); draw(); } catch (e) { draw(e.message); }
+    },
+    add: () => {
+      const c = slot.querySelector('#f-crop').value, s = slot.querySelector('#f-sys').value;
+      if (!f.crops.some((x) => x.crop === c && x.system === s) && f.crops.length < 12) f.crops.push({ crop: c, system: s });
+      draw();
+    },
+    remove: (t) => { f.crops.splice(Number(t.dataset.i), 1); draw(); },
+    save: () => { if (f.crops.length) { settings.farm = f; ctx.navigate('/farm'); } },
+    forget: () => { settings.farm = null; ctx.navigate('/farming'); },
+  });
+}
+
 export const views = {
   '/': home,
   '/hourly': hourly,
@@ -1473,4 +1618,6 @@ export const views = {
   '/stations': stations,
   '/roads': roads,
   '/currency': currency,
+  '/farm': farmView,
+  '/farm-setup': farmSetup,
 };

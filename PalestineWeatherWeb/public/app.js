@@ -2,7 +2,7 @@
 import { api, settings } from './api.js';
 import { icon } from './icons.js';
 import { esc } from './format.js';
-import { views } from './views.js';
+import { views, farmQuery } from './views.js';
 import { mountMap } from './map.js';
 import { mountSky } from './sky.js';
 
@@ -22,7 +22,7 @@ const MORE = [
   { path: '/stations', label: 'محطات الطقس', icon: 'thermo' },
   { path: '/currency', label: 'أسعار العملات', icon: 'coins' },
 ];
-const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/about': 'عن التطبيق' };
+const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/about': 'عن التطبيق', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي' };
 
 const state = { cities: [], regions: {}, city: null, liveAlerts: false };
 let cleanup = null;
@@ -84,7 +84,7 @@ function navigate(path) {
 
 function navHtml(items, withLabels) {
   const here = location.pathname;
-  const tabFor = MORE.some((m) => m.path === here) || here === '/report' ? '/more' : here;
+  const tabFor = MORE.some((m) => m.path === here) || ['/report', '/farm', '/farm-setup'].includes(here) ? '/more' : here;
   return items.map((t) => {
     const current = withLabels ? t.path === here : t.path === tabFor;
     return `<a href="${t.path}" data-link ${current ? 'aria-current="page"' : ''}>${icon(t.icon, 22)}<span>${t.label}</span></a>`;
@@ -136,6 +136,16 @@ async function checkAlerts() {
       if (settings.alertOn(a.type)) new Notification(a.title, { body: a.body, icon: '/favicon.svg', tag: a.key });
     }
     settings.seenAlerts = [...fresh.map((a) => a.key), ...seen];
+  } catch { /* offline */ }
+  // «مزرعتي»: the farm's own alert, once a night per hazard.
+  const farm = settings.farm;
+  if (!farm) return;
+  try {
+    const n = (await api(`/api/farm?${farmQuery(farm)}`)).data.notify;
+    if (n && settings.alertOn(n.type) && !settings.seenAlerts.includes(n.key)) {
+      new Notification(n.title, { body: n.body, icon: '/favicon.svg', tag: n.key });
+      settings.seenAlerts = [n.key, ...settings.seenAlerts];
+    }
   } catch { /* offline */ }
 }
 

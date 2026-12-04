@@ -14,6 +14,7 @@ import * as R from './roads.js';
 import * as SAT from './satellite.js';
 import * as IMG from './imagery.js';
 import * as NC from './nowcast.js';
+import * as FARM from './farm.js';
 import * as W from './watan.js';
 import * as WU from './wunderground.js';
 import { PALHUB_URL, parsePalhub } from './palhub.js';
@@ -222,6 +223,20 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
         return { at, areas: Object.fromEntries(CITIES.map((c) => [c.id, results[c.id] ?? { state: 'stable' }])) };
       });
       return { ...r, cdnSeconds: 120 };
+    },
+
+    // Farm alerts (مزرعتي): what the setup offers, and one farm's next day and a half.
+    '/api/farm-catalog': async () => ({ data: FARM.catalog(), cdnSeconds: 86400 }),
+
+    '/api/farm': async (q) => {
+      const c = weatherPlace(requirePlace(q));
+      const topo = q.get('topo');
+      if (!FARM.isTopo(topo)) throw new HttpError(400, 'unknown land type');
+      const crops = FARM.parseCrops(q.get('crops'));
+      if (!crops.length) throw new HttpError(400, 'no known crops');
+      const name = String(q.get('name') ?? '').replace(/[<>]/g, '').slice(0, 40);
+      const r = await cache.get(`farm_${c.id}`, 1800, costly(async () => FARM.parseFarmHours(await cache.json(FARM.farmUrl(c.lat, c.lon)))));
+      return { ...r, data: FARM.assess(r.data, { name, topo, crops }) };
     },
 
     '/api/report': async (q) => {

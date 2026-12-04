@@ -67,6 +67,9 @@ export const settings = {
   /** The coming days as columns with a curve (true) or as a list. */
   get weekColumns() { return read('weekColumns', false); },
   set weekColumns(v) { write('weekColumns', v); },
+  /** «مزرعتي»: {name, lat, lon, topo, crops: [{crop, system}]}, kept on this browser only; null until set up. */
+  get farm() { return read('farm', null); },
+  set farm(v) { write('farm', v); },
   get seenAlerts() { return read('seenAlerts', []); },
   set seenAlerts(v) { write('seenAlerts', v.slice(0, 300)); },
 };
