@@ -74,6 +74,44 @@ export function rainWatchText(r, now = Date.now()) {
 
 const DAY_PART = (h) => (h < 5 ? 'فجراً' : h < 11 ? 'صباحاً' : h < 14 ? 'ظهراً' : h < 17 ? 'بعد الظهر' : h < 20 ? 'مساءً' : 'ليلاً');
 
+const hour12 = (iso) => {
+  const h = Number(String(iso).slice(11, 13));
+  return `${h % 12 === 0 ? 12 : h % 12} ${h < 12 ? 'ص' : 'م'}`;
+};
+
+/** When an hour falls, said the way people say it: "الليلة", "بعد منتصف الليل", "غداً صباحاً". */
+export function whenWords(iso, nowIso) {
+  const date = String(iso).slice(0, 10);
+  const today = String(nowIso).slice(0, 10);
+  const h = Number(String(iso).slice(11, 13));
+  const nowH = Number(String(nowIso).slice(11, 13));
+  if (date === today) return h >= 20 ? 'الليلة' : `اليوم ${DAY_PART(h)}`;
+  // Early hours after an evening: still "tonight" to whoever is about to sleep.
+  if (nowH >= 15 && h < 5) return h === 0 ? 'قرابة منتصف الليل' : 'بعد منتصف الليل';
+  return `غداً ${DAY_PART(h)}`;
+}
+
+/**
+ * The models' rain outlook in words, or null when fewer than two of them see rain.
+ * `title`: "مطر محتمل الليلة"; `detail`: how many agree, when it starts and how much.
+ */
+export function outlookText(ol, nowIso) {
+  if (!ol || ol.agree < 2 || !ol.from) return null;
+  const nowKey = String(nowIso).slice(0, 13);
+  const all = ol.agree === ol.total;
+  const started = ol.from.slice(0, 13) <= nowKey;
+  const title = started ? (all ? 'أمطار في هذه الساعات' : 'أمطار محتملة في هذه الساعات') : `${all ? 'أمطار متوقعة' : 'مطر محتمل'} ${whenWords(ol.from, nowIso)}`;
+  const range = ol.from === ol.to ? `نحو ${hour12(ol.from)}` : `بين ${hour12(ol.from)} و${hour12(ol.to)}`;
+  const amount = ol.amountMin === ol.amountMax ? `${ol.amountMin}` : `${ol.amountMin}–${ol.amountMax}`;
+  return {
+    title,
+    detail: `${ol.agree} من ${ol.total} نماذج ${started ? 'ترى المطر الآن' : `تتوقع بدايته ${range}`} · نحو ${amount} ملم`,
+    confidence: ol.confidence,
+    confidenceShort: { high: 'ثقة عالية', medium: 'ثقة متوسطة', low: 'ثقة منخفضة' }[ol.confidence],
+    confidenceText: { high: 'ثقة عالية — النماذج متفقة', medium: 'ثقة متوسطة — النماذج مختلفة في التوقيت', low: 'ثقة منخفضة — أغلب النماذج لا ترى مطراً' }[ol.confidence],
+  };
+}
+
 /** One or two short sentences a person would say about the day. */
 export function summarize(fc, nowIso, watch = null) {
   const today = fc.days?.[0];
@@ -89,6 +127,9 @@ export function summarize(fc, nowIso, watch = null) {
     parts.push(watch);
   } else if (nc) {
     parts.push(nc.kind === 'raining' ? 'مطر في هذه الأثناء' : 'مطر قريب خلال الساعتين القادمتين');
+  } else if (outlookText(fc.rainOutlook, nowIso ?? fc.current?.time) && !(rain && rain.time < fc.rainOutlook.from)) {
+    // Two or more models see rain: say it, even when the forecast alone stays dry or sees it later.
+    parts.push(outlookText(fc.rainOutlook, nowIso ?? fc.current?.time).title);
   } else if (rain) {
     const h = Number(rain.time.slice(11, 13));
     const when = rain.time.slice(0, 10) === todayDate ? `اليوم ${DAY_PART(h)}` : `غداً ${DAY_PART(h)}`;

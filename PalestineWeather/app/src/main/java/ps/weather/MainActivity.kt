@@ -66,6 +66,7 @@ import ps.weather.ui.screens.FarmScreen
 import ps.weather.ui.screens.FarmSetupScreen
 import ps.weather.ui.screens.HomeScreen
 import ps.weather.ui.screens.HourlyScreen
+import ps.weather.ui.screens.RainModelsScreen
 import ps.weather.ui.screens.MoreScreen
 import ps.weather.ui.screens.ReportScreen
 import ps.weather.ui.screens.ReportsScreen
@@ -180,6 +181,7 @@ private fun App(initialSub: Sub?) {
                 Sub.FARM -> FarmScreen(prefs, onEdit = { sub = Sub.FARM_SETUP }, onBack = { sub = Sub.FARMING })
                 Sub.FARM_SETUP -> FarmSetupScreen(prefs, city, onSaved = { sub = Sub.FARM; AlertWorker.runNow(context) }, onBack = { sub = Sub.FARMING })
                 Sub.HOURLY -> HourlyScreen(city, back)
+                Sub.RAIN -> RainModelsScreen(city, back)
                 Sub.PRAYER -> PrayerScreen(city, prefs, back)
                 Sub.ALERTS -> AlertsScreen(prefs, back)
                 Sub.REPORTS -> ReportsScreen(onOpen = { reportId = it; sub = Sub.REPORT }, onBack = back)
@@ -197,6 +199,7 @@ private fun App(initialSub: Sub?) {
                         onSatellite = { sub = Sub.SATELLITE },
                         onReport = { reportId = it; sub = Sub.REPORT },
                         onReports = { sub = Sub.REPORTS },
+                        onRain = { sub = Sub.RAIN },
                         // Keep a village / GPS point's height so the cities page can show it too.
                         onElevation = { e -> if (!city.isListed && city.elevation != e) { city = city.copy(elevation = e); prefs.select(city) } },
                     )

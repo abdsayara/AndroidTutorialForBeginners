@@ -113,6 +113,20 @@ export function demoFetch(now = () => new Date()) {
       const many = lats.length > 1;
       let out;
       if (q.get('hourly')?.includes('cape')) out = lats.map((la, i) => gridFor(la, lons[i], n));
+      else if (q.get('models')) {
+        // Each model a few hours early or late, wetter or drier than the forecast.
+        out = lats.map((la, i) => {
+          const f = forecastFor(la, lons[i], n).hourly;
+          const from = f.time.findIndex((t) => t >= isoHour(new Date(n.getTime() + OFFSET)));
+          const time = f.time.slice(from, from + 36);
+          const hourly = { time };
+          q.get('models').split(',').forEach((m, k) => {
+            const shift = [-3, -1, 1, 2][k % 4], wet = [1.4, 1.1, 0.3, 0.9][k % 4];
+            hourly[`precipitation_${m}`] = time.map((_, j) => +((f.precipitation[from + j - shift] ?? 0) * wet + (k < 2 && j > 4 && j < 9 ? 0.6 : 0)).toFixed(1));
+          });
+          return { hourly };
+        });
+      }
       else if (q.get('forecast_days') === '3') {
         out = lats.map((la, i) => {
           const d = forecastFor(la, lons[i], n).daily;

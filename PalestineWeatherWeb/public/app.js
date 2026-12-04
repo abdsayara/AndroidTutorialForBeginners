@@ -22,7 +22,7 @@ const MORE = [
   { path: '/stations', label: 'محطات الطقس', icon: 'thermo' },
   { path: '/currency', label: 'أسعار العملات', icon: 'coins' },
 ];
-const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/about': 'عن التطبيق', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي' };
+const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/about': 'عن التطبيق', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي', '/rain': 'متى يبدأ المطر؟' };
 
 const state = { cities: [], regions: {}, city: null, liveAlerts: false };
 let cleanup = null;

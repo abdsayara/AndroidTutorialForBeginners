@@ -95,6 +95,9 @@ fun summarize(fc: Forecast, now: LocalDateTime = fc.currentTime ?: LocalDateTime
         // Rain seen on its way wins over the model: it is observed, not forecast.
         watch != null -> parts += watch
         nc != null -> parts += if (nc.raining) "مطر في هذه الأثناء" else "مطر قريب خلال الساعتين القادمتين"
+        // Two or more models see rain: say it, even when the forecast alone stays dry or sees it later.
+        outlookText(fc.rainOutlook, now) != null && !(rain != null && fc.rainOutlook?.from != null && rain.time.isBefore(fc.rainOutlook.from)) ->
+            parts += outlookText(fc.rainOutlook, now)!!.title
         rain != null -> parts += if (rain.time == hourNow) "أمطار في هذه الساعات" else {
             val day = if (rain.time.toLocalDate() == now.toLocalDate()) "اليوم" else "غداً"
             "أمطار متوقعة $day ${dayPart(rain.time.hour)}"

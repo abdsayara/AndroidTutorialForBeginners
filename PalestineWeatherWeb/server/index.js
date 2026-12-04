@@ -124,7 +124,16 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
 
     '/api/forecast': async (q) => {
       const c = weatherPlace(requirePlace(q));
-      return cache.get(`forecast4_${c.id}`, 900, costly(async () => S.parseForecast(await cache.json(S.forecastUrl(c.lat, c.lon)))));
+      return cache.get(`forecast5_${c.id}`, 900, costly(async () => {
+        // The other models' rain rides along; without them the forecast still stands on its own.
+        const [o, models] = await Promise.all([
+          cache.json(S.forecastUrl(c.lat, c.lon)),
+          cache.json(S.rainModelsUrl(c.lat, c.lon)).catch(() => null),
+        ]);
+        const fc = S.parseForecast(o);
+        fc.rainOutlook = models ? S.rainOutlook(fc, S.parseRainModels(models), fc.current.time) : null;
+        return fc;
+      }));
     },
 
     '/api/air': async (q) => {

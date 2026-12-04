@@ -58,6 +58,8 @@ data class Forecast(
     val yesterdayMax: Double? = null,
     /** The time of the current reading (local). */
     val currentTime: LocalDateTime? = null,
+    /** Rain over the next day as five models see it; null when the other models could not be reached. */
+    val rainOutlook: RainOutlook? = null,
 ) {
     /** Index of the current hour in [hours]. */
     val nowIndex: Int
@@ -97,7 +99,12 @@ object WeatherRepository {
             // Rain every 15 minutes for the next 3 hours (the nowcast), and yesterday for comparison.
             "&minutely_15=precipitation&forecast_minutely_15=12&past_minutely_15=0&past_days=1" +
             "&timezone=auto&forecast_days=14"
-        return Http.get(url, "forecast4_${lat}_$lon").map { parseForecast(JSONObject(it)) }
+        val fc = Http.get(url, "forecast4_${lat}_$lon").map { parseForecast(JSONObject(it)) }
+        // The other models' rain rides along; without them the forecast still stands on its own.
+        val models = runCatching { parseRainModels(Http.get(rainModelsUrl(lat, lon), "rainmodels_${lat}_$lon").value) }.getOrNull()
+        return if (models == null) fc else fc.map { f ->
+            f.copy(rainOutlook = rainOutlook(f.hours, models, f.currentTime ?: LocalDateTime.now()))
+        }
     }
 
     /** European AQI, or null when unavailable. */
