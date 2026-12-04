@@ -6,13 +6,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Cache } from './cache.js';
 import { AlertStore, startAlertJob } from './alerts.js';
-import { CITIES, REGIONS, cityById } from './cities.js';
+import { CITIES, REGIONS, cityById, nearestCity } from './cities.js';
 import * as S from './sources.js';
 import { Budget, RateLimit, SECURITY_HEADERS, clientAddress } from './guard.js';
 import * as P from './prayer.js';
 import * as R from './roads.js';
 import * as SAT from './satellite.js';
 import * as IMG from './imagery.js';
+import * as NC from './nowcast.js';
 import * as W from './watan.js';
 import * as WU from './wunderground.js';
 import { PALHUB_URL, parsePalhub } from './palhub.js';
@@ -69,6 +70,46 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   // Requests for free points or by id cost an upstream call each time they are new: they share
   // a budget, so the weather sources' allowance cannot be spent by a flood of made-up ones.
   const radarFrames = new Map();
+  const radarMaps = new Map();
+  // One radar picture from IMS (a name from its list). A frame never changes: the newest few dozen stay in memory.
+  const radarFrame = async (file) => {
+    const hit = radarFrames.get(file);
+    if (hit) return hit;
+    if (!budget.take()) throw new HttpError(429, 'busy, try again shortly');
+    const res = await fetch(IMG.radarFileUrl(file), { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw new HttpError(res.status === 404 ? 404 : 502, 'frame not available');
+    const body = Buffer.from(await res.arrayBuffer());
+    if (body.length > 2_000_000 || body.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new HttpError(502, 'not a picture');
+    radarFrames.set(file, body);
+    while (radarFrames.size > 60) radarFrames.delete(radarFrames.keys().next().value);
+    return body;
+  };
+  // The rain in a picture, read once.
+  const radarMap = async (file) => {
+    if (!radarMaps.has(file)) {
+      radarMaps.set(file, NC.radarLevels(await radarFrame(file)));
+      while (radarMaps.size > 12) radarMaps.delete(radarMaps.keys().next().value);
+    }
+    return radarMaps.get(file);
+  };
+  // Cities whose next 12 hours are unsettled. Without a forecast at all, every city counts as unsettled.
+  const unsettled = async () => {
+    const r = await cache.get('unsettled', 3600, async () => NC.parseUnsettled(await cache.json(NC.unsettledUrl()))).catch(() => null);
+    return r?.data ?? Object.fromEntries(CITIES.map((c) => [c.id, true]));
+  };
+  // The radar's view of some places: the latest picture, the one ten minutes before it and the one half an hour before.
+  const radarView = async (places) => {
+    // IMS out of reach reads as the radar being off: nothing to say, not an error.
+    const list = ((await cache.get('ims_radar', 120, async () => IMG.parseRadar(await cache.json(IMG.IMS_LIST_URL))).catch(() => null))?.data ?? [])
+      .map((f) => ({ ...f, ms: Date.parse(f.time) }));
+    if (!list.length) return NC.assess([], places);
+    const last = list.at(-1);
+    const near = (ms) => list.reduce((a, b) => (Math.abs(b.ms - ms) < Math.abs(a.ms - ms) ? b : a));
+    const picked = [...new Set([near(last.ms - 30 * 60_000), near(last.ms - 10 * 60_000), last])];
+    const frames = [];
+    for (const f of picked) frames.push({ time: f.ms, frame: await radarMap(f.file) });
+    return NC.assess(frames, places);
+  };
   const costly = (load) => async () => {
     if (!budget.take()) throw new HttpError(429, 'busy, try again shortly');
     return load();
@@ -155,17 +196,32 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     '/api/radar-frame': async (q) => {
       const file = q.get('f');
       if (!IMG.isRadarFile(file)) throw new HttpError(400, 'bad frame');
-      const hit = radarFrames.get(file);
-      if (hit) return { binary: hit, type: 'image/png', cdnSeconds: 86400 };
-      if (!budget.take()) throw new HttpError(429, 'busy, try again shortly');
-      const res = await fetch(IMG.radarFileUrl(file), { signal: AbortSignal.timeout(15000) });
-      if (!res.ok) throw new HttpError(res.status === 404 ? 404 : 502, 'frame not available');
-      const body = Buffer.from(await res.arrayBuffer());
-      if (body.length > 2_000_000 || body.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') throw new HttpError(502, 'not a picture');
-      radarFrames.set(file, body);
-      // A frame never changes: keep the newest few dozen in memory.
-      while (radarFrames.size > 60) radarFrames.delete(radarFrames.keys().next().value);
-      return { binary: body, type: 'image/png', cdnSeconds: 86400 };
+      return { binary: await radarFrame(file), type: 'image/png', cdnSeconds: 86400 };
+    },
+
+    // Rain coming to a place within half an hour, by the radar (only when the weather is unsettled).
+    '/api/nowcast': async (q) => {
+      const p = requirePlace(q);
+      const key = `nowcast_${p.lat.toFixed(2)}_${p.lon.toFixed(2)}`;
+      const r = await cache.get(key, 120, async () => {
+        const area = nearestCity(p.lat, p.lon).city;
+        if (!(await unsettled())[area.id]) return { state: 'stable', at: null };
+        const { at, results } = await radarView([{ id: 'here', lat: p.lat, lon: p.lon }]);
+        return { ...results.here, at };
+      });
+      return { ...r, cdnSeconds: 120 };
+    },
+
+    // The same for every listed city at once: read by the scheduled rain alerts.
+    '/api/nowcast/areas': async () => {
+      const r = await cache.get('nowcast_areas', 120, async () => {
+        const calm = await unsettled();
+        const open = CITIES.filter((c) => calm[c.id]);
+        if (!open.length) return { at: null, areas: Object.fromEntries(CITIES.map((c) => [c.id, { state: 'stable' }])) };
+        const { at, results } = await radarView(open);
+        return { at, areas: Object.fromEntries(CITIES.map((c) => [c.id, results[c.id] ?? { state: 'stable' }])) };
+      });
+      return { ...r, cdnSeconds: 120 };
     },
 
     '/api/report': async (q) => {

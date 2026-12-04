@@ -51,12 +51,39 @@ fun rainNowcast(minutely: List<MinutePoint>, now: LocalDateTime): Nowcast? {
     return Nowcast(false, "يبدأ مطر $kind بعد ${minutesText(start * 15)}$lasts", steps)
 }
 
+// ---------------------------------------------------------------- rain on its way (the radar)
+
+private val RAIN_KIND = listOf("", "خفيفة", "متوسطة", "غزيرة")
+
+/** Unsettled weather over the next 12 hours: only then is it worth asking about rain on its way. */
+fun isUnsettled(fc: Forecast, now: LocalDateTime = fc.currentTime ?: LocalDateTime.now()): Boolean {
+    val hourNow = now.withMinute(0).withSecond(0).withNano(0)
+    return fc.hours.filter { !it.time.isBefore(hourNow) }.take(12).any {
+        it.precipProb >= 20 || it.precip >= 0.1 || it.code in 51..67 || it.code in 80..82 || it.code >= 95
+    }
+}
+
+/**
+ * The sentence for rain seen falling or moving in: «أمطار خفيفة تهطل الآن في منطقتك»,
+ * «أمطار متوسطة تقترب من منطقتك خلال نحو 20 دقيقة». Null for anything else, or a reading
+ * over half an hour old.
+ */
+fun rainWatchText(w: RainWatch?, nowMs: Long = System.currentTimeMillis()): String? {
+    if (w == null || w.at == null || nowMs - w.at.toEpochMilli() > 30 * 60_000) return null
+    val kind = RAIN_KIND.getOrNull(w.level)?.takeIf { it.isNotEmpty() } ?: RAIN_KIND[1]
+    return when (w.state) {
+        "now" -> "أمطار $kind تهطل الآن في منطقتك"
+        "soon" -> "أمطار $kind تقترب من منطقتك " + if (w.minutes <= 5) "خلال دقائق" else "خلال نحو ${w.minutes} ${if (w.minutes <= 10) "دقائق" else "دقيقة"}"
+        else -> null
+    }
+}
+
 private fun dayPart(h: Int) = when {
     h < 5 -> "فجراً"; h < 11 -> "صباحاً"; h < 14 -> "ظهراً"; h < 17 -> "بعد الظهر"; h < 20 -> "مساءً"; else -> "ليلاً"
 }
 
 /** One or two short sentences a person would say about the day. */
-fun summarize(fc: Forecast, now: LocalDateTime = fc.currentTime ?: LocalDateTime.now()): String {
+fun summarize(fc: Forecast, now: LocalDateTime = fc.currentTime ?: LocalDateTime.now(), watch: String? = null): String {
     val parts = ArrayList<String>()
     val today = fc.days.firstOrNull()
     val hourNow = now.withMinute(0).withSecond(0).withNano(0)
@@ -65,6 +92,8 @@ fun summarize(fc: Forecast, now: LocalDateTime = fc.currentTime ?: LocalDateTime
     // The 15-minute nowcast is the sharper reading for the next two hours: it wins.
     val nc = rainNowcast(fc.minutely, now)
     when {
+        // Rain seen on its way wins over the model: it is observed, not forecast.
+        watch != null -> parts += watch
         nc != null -> parts += if (nc.raining) "مطر في هذه الأثناء" else "مطر قريب خلال الساعتين القادمتين"
         rain != null -> parts += if (rain.time == hourNow) "أمطار في هذه الساعات" else {
             val day = if (rain.time.toLocalDate() == now.toLocalDate()) "اليوم" else "غداً"

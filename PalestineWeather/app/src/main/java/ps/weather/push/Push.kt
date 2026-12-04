@@ -8,6 +8,8 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import ps.weather.data.AlertLevel
 import ps.weather.data.AlertRecord
 import ps.weather.data.AlertType
+import ps.weather.data.CITIES
+import ps.weather.data.nearestCity
 import ps.weather.data.Prefs
 import ps.weather.work.AlertWorker
 
@@ -25,8 +27,19 @@ object Push {
                 val topic = type.topic ?: return@forEach
                 if (prefs.alertEnabled(type)) fm.subscribeToTopic(topic) else fm.unsubscribeFromTopic(topic)
             }
+            // Rain on its way: the radar alerts go to the area of the chosen place, one topic a listed
+            // city («rain_hebron»). Follow this place's area only, and only while rain alerts are on.
+            val place = prefs.selectedPlace()
+            val area = if (place.isListed) place.id else nearestCity(place.lat, place.lon).id
+            CITIES.forEach { c ->
+                val topic = areaTopic(c.id)
+                if (c.id == area && prefs.alertEnabled(AlertType.RAIN)) fm.subscribeToTopic(topic) else fm.unsubscribeFromTopic(topic)
+            }
         }
     }
+
+    /** The Firebase topic of an area's rain-on-its-way alerts. */
+    fun areaTopic(cityId: String) = "rain_$cityId"
 
     /** The history key of a pushed alert: its id from the console, so it can be withdrawn by it. */
     fun key(id: String) = "push_$id"
@@ -67,6 +80,7 @@ class PushService : FirebaseMessagingService() {
         val type = AlertType.entries.firstOrNull { it.topic != null && it.topic == s("type")?.lowercase() }
             ?: kindByName(s("type"))
             ?: AlertType.entries.firstOrNull { it.topic != null && it.topic == topic }
+            ?: (if (topic?.startsWith("rain_") == true) AlertType.RAIN else null)
             ?: (if (toEarlyTopic) AlertType.EARLY else null)
             // Sent to everyone (no topic, no type): a title that says «إنذار مبكر» makes it one.
             ?: kindByName(title)
