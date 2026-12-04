@@ -335,9 +335,15 @@ fun CurrencyScreen(onBack: () -> Unit) {
     var from by rememberSaveable { mutableStateOf("USD") }
 
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { ScreenHeader("أسعار العملات", "مقابل الشيكل", onBack) }
+        item { ScreenHeader("أسعار العملات", "الذهب والمحروقات", onBack) }
         item {
             LoadBox(load, refresh) { rates ->
+                if (rates.usd != null && rates.jod != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ShekelTile("الدولار", rates.usd, rates.usdBefore, Modifier.weight(1f))
+                    ShekelTile("الدينار", rates.jod, rates.jodBefore, Modifier.weight(1f))
+                }
+                rates.gold?.let { GoldCard(it) }
+                rates.fuel?.let { FuelCard(it) }
                 val rate = rates.ilsPer[from]
                 val n = amount.replace(',', '.').toDoubleOrNull() ?: 0.0
                 Column(
@@ -400,7 +406,8 @@ fun CurrencyScreen(onBack: () -> Unit) {
                     }
                 }
                 Text(
-                    "أسعار مرجعية يومية (${rates.updated.take(16)}). أسعار الصرافين للبيع والشراء تختلف عنها.",
+                    (rates.bulletinDate?.let { "الدولار والدينار: نشرة سلطة النقد الفلسطينية ($it). بقية العملات أسعار مرجعية يومية." }
+                        ?: "أسعار مرجعية يومية (${rates.updated.take(16)}).") + " أسعار الصرافين تختلف قليلاً.",
                     fontSize = 11.sp, color = Pw.Muted,
                 )
             }
@@ -408,3 +415,83 @@ fun CurrencyScreen(onBack: () -> Unit) {
     }
 }
 
+
+private fun money(x: Double, digits: Int = 2) = String.format(Locale.US, "%,.${digits}f", x)
+
+/** ▲ red for dearer, ▼ green for cheaper; nothing for no change. */
+@Composable
+private fun Change(diff: Double, digits: Int = 2) {
+    if (kotlin.math.abs(diff) < 0.005) return
+    Text(
+        "${if (diff > 0) "▲" else "▼"} ${money(kotlin.math.abs(diff), digits)}",
+        fontSize = 12.sp, color = if (diff > 0) Color(0xFFD0503A) else Color(0xFF2FA36B),
+    )
+}
+
+@Composable
+private fun ShekelTile(name: String, r: ps.weather.data.ShekelRate, before: Double?, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Pw.Card).padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(name, fontSize = 13.sp, color = Pw.Muted)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("${money(r.mid)} ₪", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            if (before != null) Change(r.mid - before)
+        }
+        if (r.buy != null && r.sell != null) Text("شراء ${money(r.buy, 3)} · بيع ${money(r.sell, 3)}", fontSize = 11.sp, color = Pw.Muted)
+    }
+}
+
+@Composable
+private fun GoldCard(g: ps.weather.data.Gold) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("الذهب", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("يتحدّث كل 15 دقيقة", fontSize = 11.sp, color = Pw.Muted)
+        }
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("$${money(g.usdOz, 0)}", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("للأونصة عالمياً", fontSize = 13.sp, color = Pw.Muted)
+        }
+        @Composable
+        fun line(a: String, b: String, c: String, head: Boolean = false) {
+            HorizontalDivider(color = Pw.Line)
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                val size = if (head) 12.sp else 15.sp
+                val color = if (head) Pw.Muted else Pw.Ink
+                Text(a, fontSize = size, color = color, fontWeight = if (head) FontWeight.Normal else FontWeight.Bold, modifier = Modifier.width(56.dp))
+                Text(b, fontSize = size, color = color, modifier = Modifier.weight(1f))
+                Text(c, fontSize = size, color = color, modifier = Modifier.weight(1f))
+            }
+        }
+        line("العيار", "غرام بالشيكل", "غرام بالدينار", head = true)
+        g.karats.forEach { k -> line("${k.karat}", k.ils?.let { "${money(it, 1)} ₪" } ?: "—", k.jod?.let { "${money(it, 1)} د.أ" } ?: "—") }
+        Text(
+            "سعر الذهب الخام محلياً، محسوب من السعر العالمي وسعر صرف سلطة النقد. محلات الصاغة تضيف أجرة الصياغة (المصنعية) فوقه.",
+            fontSize = 11.sp, color = Pw.Muted, lineHeight = 18.sp,
+        )
+    }
+}
+
+private val MONTHS_AR = listOf("كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول")
+
+@Composable
+private fun FuelCard(f: ps.weather.data.Fuel) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
+            Text("المحروقات", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            val m = f.month.drop(5).toIntOrNull()
+            if (m != null && m in 1..12) Text("تسعيرة ${MONTHS_AR[m - 1]} ${f.month.take(4)}", fontSize = 11.sp, color = Pw.Muted)
+        }
+        f.items.forEach { i ->
+            HorizontalDivider(color = Pw.Line)
+            Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(i.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("لكل ${i.unit}", fontSize = 12.sp, color = Pw.Muted)
+                }
+                i.previous?.let { Change(i.price - it) }
+                Text("${money(i.price, if (i.price % 1.0 == 0.0) 0 else 2)} ₪", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Text("في الضفة الغربية، حسب ${f.source}. الأسهم: الفرق عن الشهر الماضي.", fontSize = 11.sp, color = Pw.Muted, modifier = Modifier.padding(top = 6.dp))
+    }
+}

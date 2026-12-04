@@ -20,6 +20,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import ps.weather.MainActivity
 import ps.weather.R
+import ps.weather.data.CurrencyRepository
 import ps.weather.data.Http
 import ps.weather.data.Prefs
 import ps.weather.data.AlertType
@@ -90,14 +91,46 @@ class MorningWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     }
 }
 
+/** Once a day around 9:00, when turned on: the dollar and the dinar in shekels, and the change from the day before. */
+class CurrencyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        Http.init(applicationContext)
+        val prefs = Prefs(applicationContext)
+        val today = LocalDate.now().toString()
+        if (!prefs.currencyEnabled || prefs.lastCurrencyDate == today) return Result.success()
+        if (LocalTime.now().isAfter(LocalTime.of(12, 0))) return Result.success()
+        val fetched = runCatching { CurrencyRepository.latest() }.getOrNull() ?: return Result.retry()
+        if (fetched.fromCache) return Result.retry()
+        val r = fetched.value
+        fun part(name: String, now: Double?, before: Double?): String? {
+            now ?: return null
+            val diff = if (before == null) 0.0 else now - before
+            val change = if (kotlin.math.abs(diff) < 0.005) "" else " (${if (diff > 0) "▲" else "▼"} ${String.format(java.util.Locale.US, "%.2f", kotlin.math.abs(diff))})"
+            return "$name ${String.format(java.util.Locale.US, "%.2f", now)} ₪$change"
+        }
+        val body = listOfNotNull(
+            part("الدولار", r.usd?.mid ?: r.ilsPer["USD"], r.usdBefore),
+            part("الدينار", r.jod?.mid ?: r.ilsPer["JOD"], r.jodBefore),
+        ).joinToString(" · ")
+        if (body.isEmpty()) return Result.retry()
+        prefs.lastCurrencyDate = today
+        DailyWorkers.post(applicationContext, 7003, "أسعار العملات اليوم", body, DailyWorkers.CHANNEL_CURRENCY)
+        return Result.success()
+    }
+}
+
 object DailyWorkers {
     const val CHANNEL_MORNING = "morning_summary"
     const val CHANNEL_RAIN = "rain_soon"
+    const val CHANNEL_CURRENCY = "currency_daily"
 
     fun ensureChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL_MORNING) == null) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL_MORNING, "الملخص الصباحي", NotificationManager.IMPORTANCE_LOW))
+        }
+        if (nm.getNotificationChannel(CHANNEL_CURRENCY) == null) {
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_CURRENCY, "أسعار العملات", NotificationManager.IMPORTANCE_LOW))
         }
         if (nm.getNotificationChannel(CHANNEL_RAIN) == null) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL_RAIN, "المطر قادم", NotificationManager.IMPORTANCE_DEFAULT))
@@ -122,6 +155,17 @@ object DailyWorkers {
                 .setConstraints(online)
                 .build(),
         )
+        // The currency notification: first at the next 9:00, then daily.
+        var nine = now.toLocalDate().atTime(9, 0)
+        if (!nine.isAfter(now)) nine = nine.plusDays(1)
+        wm.enqueueUniquePeriodicWork(
+            "currency", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<CurrencyWorker>(1, TimeUnit.DAYS)
+                .setInitialDelay(Duration.between(now, nine).toMinutes(), TimeUnit.MINUTES)
+                .setConstraints(online)
+                .build(),
+        )
+        PrayerAlarms.schedule(ctx)
     }
 
     fun post(ctx: Context, id: Int, title: String, body: String, channel: String) {

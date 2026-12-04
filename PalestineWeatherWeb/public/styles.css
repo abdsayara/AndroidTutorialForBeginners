@@ -1269,3 +1269,17 @@ html:root[data-theme="light"] .link-btn.danger { color: var(--red); }
 .radar { display: flex; flex-direction: column; gap: 8px; }
 .radar-eta { display: flex; flex-wrap: wrap; gap: 6px; }
 .radar-eta span { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: rgba(127, 127, 127, 0.16); }
+
+/* the currency page: the shekel today, gold, fuel */
+.mk-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.mk-tile { background: var(--card); border-radius: 18px; padding: 14px; }
+.mk-tile .big { font-size: 24px; font-weight: 700; margin: 2px 0; }
+.mk-tile .big span { font-size: 12px; font-weight: 500; }
+.up { color: #D0503A; } .down { color: #2FA36B; }
+.mk-gold, .mk-fuel { margin-bottom: 12px; }
+.mk-oz { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
+.mk-oz b { font-size: 24px; }
+.mk-tb { margin-top: 10px; }
+.mk-tr { display: grid; grid-template-columns: 60px 1fr 1fr; padding: 9px 2px; border-top: 1px solid var(--line); font-size: 15px; }
+.mk-tr.h { font-size: 12px; color: var(--muted); }
+.mk-fuel .rate { gap: 8px; }

@@ -2,6 +2,7 @@ package ps.weather.ui.screens
 
 import ps.weather.push.Push
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -159,6 +160,51 @@ private fun AlertToggles(prefs: Prefs) {
                 Text("قبل نزوله بدقائق، لمكانك المختار", fontSize = 12.sp, color = Pw.Muted)
             }
             Toggle(rainSoon, "المطر قادم") { rainSoon = it; prefs.rainSoonEnabled = it }
+        }
+        var prayer by remember { mutableStateOf(prefs.prayerEnabled) }
+        var chosen by remember { mutableStateOf(prefs.prayerChosen) }
+        HorizontalDivider(color = Pw.Line)
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("أوقات الصلاة", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("قبل كل صلاة بربع ساعة", fontSize = 12.sp, color = Pw.Muted)
+            }
+            Toggle(prayer, "أوقات الصلاة") {
+                prayer = it; prefs.prayerEnabled = it
+                ps.weather.work.PrayerAlarms.schedule(context)
+                // Android 12+: the person allows alarms on the minute (otherwise they may come a few minutes late).
+                if (it && !ps.weather.work.PrayerAlarms.exact(context) && android.os.Build.VERSION.SDK_INT >= 31) {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.parse("package:${context.packageName}")),
+                        )
+                    }
+                }
+            }
+        }
+        if (prayer) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ps.weather.work.PrayerAlarms.PRAYERS.forEach { name ->
+                val on = name in chosen
+                Text(
+                    name, fontSize = 12.sp, color = if (on) Color.White else Pw.Ink,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Pw.Blue else Pw.Muted.copy(alpha = 0.15f))
+                        .clickable(role = androidx.compose.ui.semantics.Role.Checkbox) {
+                            chosen = if (on) chosen - name else chosen + name
+                            prefs.prayerChosen = chosen
+                            ps.weather.work.PrayerAlarms.schedule(context)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
+        }
+        var currency by remember { mutableStateOf(prefs.currencyEnabled) }
+        HorizontalDivider(color = Pw.Line)
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("أسعار العملات", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text("الدولار والدينار مقابل الشيكل، كل يوم الساعة 9 صباحاً", fontSize = 12.sp, color = Pw.Muted)
+            }
+            Toggle(currency, "أسعار العملات") { currency = it; prefs.currencyEnabled = it }
         }
         AlertType.entries.filter { it != AlertType.MORNING }.forEach { type ->
             var on by remember { mutableStateOf(prefs.alertEnabled(type)) }

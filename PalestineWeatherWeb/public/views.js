@@ -1463,7 +1463,7 @@ async function roads(el, ctx, cancelled) {
 // ---------------------------------------------------------------- currency
 
 async function currency(el, ctx, cancelled) {
-  el.innerHTML = `<div class="page">${header('أسعار العملات', 'مقابل الشيكل', { back: true })}<div id="slot"></div></div>`;
+  el.innerHTML = `<div class="page">${header('أسعار العملات', 'الذهب والمحروقات', { back: true })}<div id="slot"></div></div>`;
   const slot = el.querySelector('#slot');
   let from = 'USD';
   let amount = '100';
@@ -1476,8 +1476,37 @@ async function currency(el, ctx, cancelled) {
     el.querySelector('#res').innerHTML = `<span class="grow small" style="opacity:.85">${esc(amount)} ${esc(r?.name ?? from)} =</span><span class="v num">${r ? fmt(n * r.ils) : '—'} ₪</span>`;
     el.querySelectorAll('.codes button').forEach((b) => b.setAttribute('aria-checked', b.dataset.c === from));
   };
+  const arrow = (diff) => (diff ? `<span class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '▲' : '▼'} ${fmt(Math.abs(diff))}</span>` : '');
+  // The dollar or the dinar today, with the dealers' buy and sell and the change from the last bulletin.
+  const tile = (d, code, name) => {
+    const r = d.shekel?.[code];
+    if (!r?.mid) return '';
+    const before = d.shekel.previous?.[code]?.mid;
+    const diff = before ? Math.round((r.mid - before) * 100) / 100 : 0;
+    return `<div class="mk-tile"><div class="small muted">${name}</div><div class="big num">${fmt(r.mid)} ₪ ${arrow(diff)}</div>
+      ${r.buy && r.sell ? `<div class="tiny muted">شراء ${fmt(r.buy, 3)} · بيع ${fmt(r.sell, 3)}</div>` : ''}</div>`;
+  };
+  const gold = (g) => (!g ? '' : `<section class="card mk-gold" aria-labelledby="h-gold">
+      <div class="row"><h2 id="h-gold" class="grow" style="margin:0">الذهب</h2><span class="tiny muted">يتحدّث كل 15 دقيقة</span></div>
+      <div class="mk-oz"><b class="num">$${fmt(g.usdOz, 0)}</b><span class="muted small">للأونصة عالمياً</span></div>
+      <div class="mk-tb" role="table" aria-label="سعر غرام الذهب">
+        <div class="mk-tr h" role="row"><span role="columnheader">العيار</span><span role="columnheader">غرام بالشيكل</span><span role="columnheader">غرام بالدينار</span></div>
+        ${g.karats.map((k) => `<div class="mk-tr" role="row"><b role="cell">${k.karat}</b><span role="cell" class="num">${k.ils != null ? `${fmt(k.ils, 1)} ₪` : '—'}</span><span role="cell" class="num">${k.jod != null ? `${fmt(k.jod, 1)} د.أ` : '—'}</span></div>`).join('')}
+      </div>
+      <div class="tiny muted" style="margin-top:8px;line-height:1.7">سعر الذهب الخام محلياً، محسوب من السعر العالمي وسعر صرف سلطة النقد. محلات الصاغة تضيف أجرة الصياغة (المصنعية) فوقه.</div>
+    </section>`);
+  const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+  const fuel = (f) => (!f ? '' : `<section class="card mk-fuel" aria-labelledby="h-fuel">
+      <div class="row"><h2 id="h-fuel" class="grow" style="margin:0">المحروقات</h2><span class="tiny muted">تسعيرة ${MONTHS[Number(f.month.slice(5, 7)) - 1]} ${f.month.slice(0, 4)}</span></div>
+      ${f.items.map((i) => `<div class="rate"><div class="grow"><div class="bold">${esc(i.name)}</div><div class="muted tiny">لكل ${esc(i.unit)}</div></div>
+          <span class="tiny">${arrow(i.previous != null ? Math.round((i.price - i.previous) * 100) / 100 : 0)}</span><span class="bold num">${fmt(i.price, Number.isInteger(i.price) ? 0 : 2)} ₪</span></div>`).join('')}
+      <div class="tiny muted" style="margin-top:6px">في الضفة الغربية، حسب ${esc(f.source)}. الأسهم: الفرق عن الشهر الماضي.</div>
+    </section>`);
   const run = async () => {
-    data = await load(slot, '/api/rates', (d) => `<div class="page" style="max-width:none">
+    data = await load(slot, '/api/markets', (d) => `<div class="page" style="max-width:none">
+      <div class="mk-pair">${tile(d, 'USD', 'الدولار')}${tile(d, 'JOD', 'الدينار')}</div>
+      ${gold(d.gold)}
+      ${fuel(d.fuel)}
       <section class="converter">
         <label>المبلغ<input id="amt" inputmode="decimal" value="${esc(amount)}" aria-label="المبلغ"></label>
         <div class="codes" role="radiogroup" aria-label="العملة">${Object.keys(d.rates).map((c) =>
@@ -1487,7 +1516,7 @@ async function currency(el, ctx, cancelled) {
       <section class="card flush list">${Object.entries(d.rates).map(([code, r]) => `
         <div class="rate"><div class="grow"><div class="bold">${esc(r.name)}</div><div class="muted tiny">${code}</div></div>
           <span class="bold num">${fmt(r.ils, r.ils < 1 ? 3 : 2)} ₪</span></div>`).join('')}</section>
-      <div class="source">أسعار مرجعية يومية${d.updated ? ` (${esc(d.updated.slice(0, 16))})` : ''}. أسعار الصرافين للبيع والشراء تختلف عنها.</div>
+      <div class="source">${d.official ? `الدولار والدينار: نشرة سلطة النقد الفلسطينية${d.shekel?.date ? ` (${esc(d.shekel.date)})` : ''}. ` : ''}بقية العملات أسعار مرجعية يومية. أسعار الصرافين تختلف قليلاً.</div>
     </div>`, cancelled);
     if (!data) return;
     result();

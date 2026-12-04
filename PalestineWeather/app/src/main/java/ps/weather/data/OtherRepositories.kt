@@ -113,11 +113,33 @@ object PrayerRepository {
     }
 }
 
-// ---------------------------------------------------------------- Currency (open.er-api.com)
+// ---------------------------------------------------------------- Currency, gold and fuel
 
-data class Rates(val ilsPer: Map<String, Double>, val updated: String)
+/** A rate in shekels: the dealers' buy and sell (when the Monetary Authority gives them) and the middle. */
+data class ShekelRate(val buy: Double?, val sell: Double?, val mid: Double)
+data class GoldKarat(val karat: Int, val ils: Double?, val jod: Double?)
+data class Gold(val usdOz: Double, val karats: List<GoldKarat>)
+data class FuelItem(val name: String, val unit: String, val price: Double, val previous: Double?)
+data class Fuel(val month: String, val source: String, val items: List<FuelItem>)
 
-/** Daily reference rates from https://open.er-api.com (free, no key). */
+data class Rates(
+    val ilsPer: Map<String, Double>,
+    val updated: String,
+    /** The dollar and the dinar from the Monetary Authority's bulletin (with the day before), when read. */
+    val usd: ShekelRate? = null,
+    val jod: ShekelRate? = null,
+    val usdBefore: Double? = null,
+    val jodBefore: Double? = null,
+    val bulletinDate: String? = null,
+    val gold: Gold? = null,
+    val fuel: Fuel? = null,
+)
+
+/**
+ * The website's /api/markets: the dollar and the dinar by the Palestine Monetary Authority, the
+ * other currencies' daily reference rates, gold and the month's fuel prices. Without the website,
+ * the reference rates alone from https://open.er-api.com (free, no key).
+ */
 object CurrencyRepository {
     val CODES = listOf(
         "USD" to "دولار أمريكي",
@@ -131,6 +153,37 @@ object CurrencyRepository {
     )
 
     suspend fun latest(): Fetched<Rates> =
+        runCatching { Http.get("${PlacesRepository.API}/markets", "markets").map { parseMarkets(it) } }.getOrNull() ?: reference()
+
+    private fun JSONObject.dbl(k: String): Double? = if (isNull(k) || !has(k)) null else optDouble(k).takeIf { !it.isNaN() }
+
+    private fun parseMarkets(body: String): Rates {
+        val d = JSONObject(body).getJSONObject("data")
+        val r = d.getJSONObject("rates")
+        val ils = CODES.mapNotNull { (code, _) -> r.optJSONObject(code)?.dbl("ils")?.let { code to it } }.toMap()
+        val sh = d.optJSONObject("shekel")
+        fun rate(o: JSONObject?) = o?.dbl("mid")?.let { ShekelRate(o.dbl("buy"), o.dbl("sell"), it) }
+        val prev = sh?.optJSONObject("previous")
+        val g = d.optJSONObject("gold")
+        val ks = g?.optJSONArray("karats")
+        val f = d.optJSONObject("fuel")
+        val items = f?.optJSONArray("items")
+        return Rates(
+            ils, d.optString("ratesUpdated"),
+            usd = rate(sh?.optJSONObject("USD")), jod = rate(sh?.optJSONObject("JOD")),
+            usdBefore = prev?.optJSONObject("USD")?.dbl("mid"), jodBefore = prev?.optJSONObject("JOD")?.dbl("mid"),
+            bulletinDate = if (d.optBoolean("official")) sh?.optString("date")?.takeIf { it.isNotBlank() && it != "null" } else null,
+            gold = g?.dbl("usdOz")?.let { oz ->
+                Gold(oz, if (ks == null) emptyList() else List(ks.length()) { i -> ks.getJSONObject(i).let { GoldKarat(it.optInt("karat"), it.dbl("ils"), it.dbl("jod")) } })
+            },
+            fuel = if (f == null || items == null) null else Fuel(
+                f.optString("month"), f.optString("source"),
+                List(items.length()) { i -> items.getJSONObject(i).let { FuelItem(it.optString("name"), it.optString("unit"), it.optDouble("price"), it.dbl("previous")) } },
+            ),
+        )
+    }
+
+    private suspend fun reference(): Fetched<Rates> =
         Http.get("https://open.er-api.com/v6/latest/ILS", "rates_ils").map { body ->
             val o = JSONObject(body)
             val r = o.getJSONObject("rates")

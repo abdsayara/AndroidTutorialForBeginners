@@ -15,6 +15,7 @@ import * as SAT from './satellite.js';
 import * as IMG from './imagery.js';
 import * as NC from './nowcast.js';
 import * as RN from './radar-now.js';
+import * as M from './markets.js';
 import * as FARM from './farm.js';
 import * as W from './watan.js';
 import * as WU from './wunderground.js';
@@ -207,6 +208,34 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     },
 
     '/api/rates': async () => cache.get('rates', 6 * 3600, async () => S.parseRates(await cache.json(S.RATES_URL))),
+
+    // The currency page: the shekel by the Monetary Authority, gold, the month's fuel prices.
+    '/api/markets': async () => {
+      const rates = cache.get('rates', 6 * 3600, async () => S.parseRates(await cache.json(S.RATES_URL)));
+      const pma = cache.get('pma', 3 * 3600, () => M.fetchPma(cache.fetch)).catch(() => null);
+      const gold = cache.get('gold', 900, async () => {
+        for (const url of M.GOLD_URLS) {
+          const p = await cache.json(url).then(M.parseGold).catch(() => null);
+          if (p) return { usdOz: p, url };
+        }
+        throw new Error('no gold price');
+      }).catch(() => null);
+      const [r, p, g] = await Promise.all([rates.catch(() => null), pma, gold]);
+      const all = { ...(r?.data.rates ?? {}) };
+      const official = p?.data ?? null;
+      // The Authority's middle rate for the dollar and the dinar, where it has one.
+      for (const code of ['USD', 'JOD']) if (official?.[code]?.mid && all[code]) all[code] = { ...all[code], ils: official[code].mid };
+      const shekel = official ?? (all.USD && all.JOD ? { date: null, USD: { mid: all.USD.ils }, JOD: { mid: all.JOD.ils }, previous: null } : null);
+      if (!shekel && !g) throw new HttpError(502, 'markets unavailable');
+      return {
+        data: {
+          shekel, official: !!official, rates: all, ratesUpdated: r?.data.updated ?? null,
+          gold: g ? M.goldPrices(g.data.usdOz, shekel) : null,
+          fuel: M.FUEL,
+        },
+        cdnSeconds: 900,
+      };
+    },
 
     '/api/news': async (q) => {
       const topic = q.get('topic') ?? 'weather';

@@ -94,6 +94,22 @@ class Prefs(context: Context) {
         get() = sp.getLong("rain_soon_last", 0L)
         set(v) = sp.edit().putLong("rain_soon_last", v).apply()
 
+    /** A notification a quarter of an hour before each chosen prayer: off until the person turns it on. */
+    var prayerEnabled: Boolean
+        get() = sp.getBoolean("prayer_notify", false)
+        set(v) = sp.edit().putBoolean("prayer_notify", v).apply()
+    var prayerChosen: Set<String>
+        get() = sp.getStringSet("prayer_chosen", null) ?: setOf("الفجر", "الظهر", "العصر", "المغرب", "العشاء")
+        set(v) = sp.edit().putStringSet("prayer_chosen", v).apply()
+
+    /** The dollar and the dinar in shekels every morning at 9: off until the person turns it on. */
+    var currencyEnabled: Boolean
+        get() = sp.getBoolean("currency_notify", false)
+        set(v) = sp.edit().putBoolean("currency_notify", v).apply()
+    var lastCurrencyDate: String
+        get() = sp.getString("currency_last", "")!!
+        set(v) = sp.edit().putString("currency_last", v).apply()
+
     /** Home sections in the order the person chose, and the ones they hid. */
     var homeOrder: List<String>
         get() = sp.getString("home_order", "")!!.split(',').filter { it.isNotBlank() }
