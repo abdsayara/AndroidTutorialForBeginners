@@ -71,16 +71,20 @@ private val Clock = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
 
 // ---------------------------------------------------------------- home: the two tiles
 
-/** «خرائط الطقس» (coming soon) beside «صور الأقمار», which opens the live satellite pictures. */
+/** «خرائط الطقس» (IMS forecast and observation maps) beside «صور الأقمار», which opens the live satellite pictures. */
 @Composable
-fun MapTiles(onSatellite: () -> Unit) {
+fun MapTiles(onSatellite: () -> Unit, onWeatherMaps: () -> Unit = {}) {
     val (load, _) = rememberLoad("satellite") { SatelliteRepository.satellite() }
     val thumb = (load as? Load.Ok)?.value?.layers?.firstOrNull { it.id == "natural" }?.thumb
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val shape = RoundedCornerShape(24.dp)
         val tile = Modifier.weight(1f).aspectRatio(0.75f).clip(shape).border(5.dp, Color.White.copy(alpha = 0.10f), shape)
-        // Weather maps: a contour-map look, not open yet.
-        Box(tile.background(Brush.linearGradient(listOf(Color(0xFF1F7FD1), Color(0xFF1A5FB0), Color(0xFF1B8F9A)))), contentAlignment = Alignment.Center) {
+        // Weather maps: a contour-map look.
+        Box(
+            tile.background(Brush.linearGradient(listOf(Color(0xFF1F7FD1), Color(0xFF1A5FB0), Color(0xFF1B8F9A))))
+                .clickable(role = Role.Button, onClickLabel = "خرائط الطقس", onClick = onWeatherMaps),
+            contentAlignment = Alignment.Center,
+        ) {
             Canvas(Modifier.fillMaxSize()) {
                 drawCircle(Brush.radialGradient(listOf(Color(0xFF37C27A), Color.Transparent), Offset(size.width * 0.85f, size.height * 0.08f), size.width * 0.7f), size.width * 0.7f, Offset(size.width * 0.85f, size.height * 0.08f))
                 drawCircle(Brush.radialGradient(listOf(Color(0xFFE0B83A), Color.Transparent), Offset(size.width * 0.1f, size.height * 0.95f), size.width * 0.6f), size.width * 0.6f, Offset(size.width * 0.1f, size.height * 0.95f))
@@ -93,10 +97,10 @@ fun MapTiles(onSatellite: () -> Unit) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("خرائط الطقس", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(
-                    "قريباً..", fontSize = 13.sp, color = Color.White,
-                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0x800A1628)).padding(horizontal = 12.dp, vertical = 2.dp),
-                )
+                Text("توقعات · قياسات", fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f))
+                Box(Modifier.padding(top = 6.dp).size(44.dp).clip(CircleShape).background(Color(0x9E0A1628)), contentAlignment = Alignment.Center) {
+                    Icon(PwIcons.Expand, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                }
             }
         }
         // Satellite pictures: the newest picture behind the title.

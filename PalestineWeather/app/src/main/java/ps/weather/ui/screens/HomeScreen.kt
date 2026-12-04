@@ -126,6 +126,7 @@ fun HomeScreen(
     city: City, prefs: Prefs, onPickCity: () -> Unit, onHourly: () -> Unit, onOpenRoads: () -> Unit, onAlerts: () -> Unit,
     onPrayer: () -> Unit = {},
     onSatellite: () -> Unit = {},
+    onWeatherMaps: () -> Unit = {},
     onReport: (Int) -> Unit = {},
     onReports: () -> Unit = {},
     onElevation: (Double) -> Unit = {},
@@ -203,7 +204,7 @@ fun HomeScreen(
             }
         }
         item {
-            LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts) }
+            LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts, onWeatherMaps) }
         }
     }
 }
@@ -214,6 +215,7 @@ private fun HomeContent(
     order: List<String>, hidden: Set<String>, onChange: (List<String>, Set<String>) -> Unit,
     onPrayer: () -> Unit, prefs: Prefs,
     onSatellite: () -> Unit, onReport: (Int) -> Unit, onReports: () -> Unit, onAlerts: () -> Unit,
+    onWeatherMaps: () -> Unit = {},
 ) {
     val aqi = air?.aqi
     val now = fc.nowIndex
@@ -300,7 +302,7 @@ private fun HomeContent(
         when (id) {
             "hours" -> HoursSection(fc, onHourly)
             "today" -> TodaySection(fc, prayer, nowTime)
-            "tiles" -> MapTiles(onSatellite)
+            "tiles" -> MapTiles(onSatellite, onWeatherMaps)
             "reports" -> NewsHome(onReport, onReports)
             "bulletin" -> BulletinCard()
             "roads" -> RoadsSummaryCard(onOpenRoads)

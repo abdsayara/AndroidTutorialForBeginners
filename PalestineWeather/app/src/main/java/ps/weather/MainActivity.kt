@@ -74,6 +74,7 @@ import ps.weather.ui.screens.ReportsScreen
 import ps.weather.ui.screens.RoadsScreen
 import ps.weather.ui.screens.StationsScreen
 import ps.weather.ui.screens.SatelliteScreen
+import ps.weather.ui.screens.WeatherMapsScreen
 import ps.weather.ui.screens.PrayerScreen
 import ps.weather.ui.screens.Sub
 import ps.weather.ui.theme.Pw
@@ -193,6 +194,7 @@ private fun App(initialSub: Sub?) {
                 Sub.STATIONS -> StationsScreen(back)
                 Sub.CURRENCY -> CurrencyScreen(prefs, back)
                 Sub.SATELLITE -> SatelliteScreen(city, back)
+                Sub.WEATHER_MAPS -> WeatherMapsScreen(back)
                 Sub.ABOUT -> AboutScreen(back)
                 Sub.DIRECTORY -> DirectoryScreen(onOpen = { placeId = it; sub = Sub.PLACE }, onBack = back)
                 Sub.PLACE -> PlaceScreen(placeId) { sub = Sub.DIRECTORY }
@@ -203,6 +205,7 @@ private fun App(initialSub: Sub?) {
                         onAlerts = { sub = Sub.ALERTS },
                         onPrayer = { sub = Sub.PRAYER },
                         onSatellite = { sub = Sub.SATELLITE },
+                        onWeatherMaps = { sub = Sub.WEATHER_MAPS },
                         onReport = { reportId = it; sub = Sub.REPORT },
                         onReports = { sub = Sub.REPORTS },
                         // Keep a village / GPS point's height so the cities page can show it too.

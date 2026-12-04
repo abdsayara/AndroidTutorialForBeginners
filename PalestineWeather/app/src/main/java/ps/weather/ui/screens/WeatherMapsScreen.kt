@@ -1,0 +1,387 @@
+package ps.weather.ui.screens
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import ps.weather.data.CITIES
+import ps.weather.data.WeatherMapsRepository
+import ps.weather.data.WeatherMapsRepository.Legend
+import ps.weather.data.WeatherMapsRepository.Station
+import ps.weather.ui.arabicDate
+import ps.weather.ui.components.LoadBox
+import ps.weather.ui.components.PillButton
+import ps.weather.ui.components.PillRow
+import ps.weather.ui.components.PwIcons
+import ps.weather.ui.components.RoundIconButton
+import ps.weather.ui.components.ScreenHeader
+import ps.weather.ui.components.fetchImage
+import ps.weather.ui.components.rememberLoad
+import ps.weather.ui.hourLabel
+import ps.weather.ui.map.PalestineShape
+import ps.weather.ui.relativeDayName
+import ps.weather.ui.theme.Pw
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.roundToInt
+
+// «خرائط الطقس»: IMS's forecast and observation maps, under our own outline, Arabic city names and legends.
+
+private val Hebron: ZoneId = ZoneId.of("Asia/Hebron")
+private const val SOURCE = "المصدر: خدمة الأرصاد الجوية (IMS)"
+
+/** The shape's projection (PalestineShape): x = (lon − 34.1)·92·cos 31.5°, y = (33.4 − lat)·92. */
+private val K = cos(Math.toRadians(31.5))
+private fun px(lat: Double, lon: Double) = Offset(((lon - 34.1) * 92 * K).toFloat(), ((33.4 - lat) * 92).toFloat())
+/** What the maps show: Palestine with a little sea (map units). */
+private const val VX = -2f
+private const val VY = 30f
+private const val VW = 134f
+private const val VH = 200f
+private val LABELLED = setOf("ramallah", "jenin", "tulkarm", "qalqilya", "jericho", "gaza", "rafah", "khanyounis", "bethlehem", "hebron")
+
+private fun localTime(iso: String): LocalDateTime? = runCatching { LocalDateTime.ofInstant(Instant.parse(iso), Hebron) }.getOrNull()
+private fun whenText(iso: String?): String = iso?.let(::localTime)?.let { "${relativeDayName(it.toLocalDate())} ${hourLabel(it)}" } ?: ""
+
+private fun colorFor(legend: Legend, v: Double): Color {
+    var c = legend.steps.firstOrNull()?.color ?: 0xFF888888
+    for (s in legend.steps) if (v >= s.from) c = s.color
+    return Color(c)
+}
+private fun inkOn(c: Color) = if (0.299f * c.red + 0.587f * c.green + 0.114f * c.blue > 0.59f) Color(0xFF0D1B2A) else Color.White
+
+private enum class WmTab { FORECAST, OBS }
+
+private data class ObsLayer(val id: String, val name: String, val legend: String, val gauges: Boolean, val value: (Station) -> Double?, val text: (Double) -> String)
+private fun one(v: Double) = if (v >= 10) v.roundToInt().toString() else String.format(Locale.US, "%.1f", v).removeSuffix(".0")
+private val OBS = listOf(
+    ObsLayer("temp", "الحرارة", "temp", false, { it.temp }) { "${it.roundToInt()}°" },
+    ObsLayer("rh", "الرطوبة", "rh", false, { it.rh }) { "${it.roundToInt()}" },
+    ObsLayer("wind", "الرياح", "wind", false, { it.wind }) { "${it.roundToInt()}" },
+    ObsLayer("gust", "الهبّات", "wind", false, { it.gust }) { "${it.roundToInt()}" },
+    ObsLayer("rain24", "مطر 24 ساعة", "rain", false, { s -> s.rain24h?.takeIf { it > 0 } }, ::one),
+    ObsLayer("rainDay", "المطر اليومي", "rain", true, { s -> s.day?.takeIf { it > 0 } }, ::one),
+    ObsLayer("season", "منذ بداية الموسم", "season", true, { it.season }) { "${it.roundToInt()}" },
+    ObsLayer("percent", "من المعدل", "percent", true, { it.percent }) { "${it.roundToInt()}٪" },
+    ObsLayer("synoptic", "الخرائط السينوبتية", "", false, { null }) { "" },
+)
+private val OBS_NOTES = mapOf(
+    "temp" to "درجة الحرارة الآن بالدرجات المئوية.",
+    "rh" to "الرطوبة النسبية الآن (٪).",
+    "wind" to "متوسط سرعة الرياح في آخر عشر دقائق (كم/س).",
+    "gust" to "أقوى هبّة رياح في آخر عشر دقائق (كم/س).",
+    "rain24" to "كمية المطر في آخر 24 ساعة (ملم)، للمحطات التي سجّلت مطراً.",
+    "rainDay" to "كمية المطر في آخر يوم مكتمل (ملم).",
+    "season" to "مجموع المطر منذ بداية الموسم بالملّيمتر.",
+    "percent" to "مجموع المطر حتى الآن نسبةً إلى المعدل العام للفترة نفسها.",
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WeatherMapsScreen(onBack: () -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(WmTab.FORECAST) }
+    var fcLayer by rememberSaveable { mutableStateOf("temp") }
+    var obsLayer by rememberSaveable { mutableStateOf("temp") }
+    var frame by rememberSaveable { mutableIntStateOf(0) }
+    var rainFrame by rememberSaveable { mutableIntStateOf(0) }
+    var rainModel by rememberSaveable { mutableStateOf("icon") }
+    var playing by remember { mutableStateOf(false) }
+    val (mapsLoad, mapsRetry) = rememberLoad("weather_maps") { WeatherMapsRepository.maps() }
+    val needObs = tab == WmTab.OBS && obsLayer != "synoptic"
+    val (obsLoad, obsRetry) = rememberLoad("weather_obs", needObs) {
+        if (needObs) WeatherMapsRepository.observations().map<WeatherMapsRepository.Obs?> { it } else ps.weather.data.Fetched(null, false, 0L)
+    }
+
+    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { ScreenHeader("خرائط الطقس", "توقعات وقياسات خدمة الأرصاد الجوية", onBack) }
+        item {
+            PillRow(WmTab.entries, tab, { if (it == WmTab.FORECAST) "خرائط التوقعات" else "خرائط القياسات" }) { tab = it; playing = false }
+        }
+        if (tab == WmTab.FORECAST) item {
+            LoadBox(mapsLoad, mapsRetry) { m ->
+                val names = m.layers.map { it.id to it.name } + (if (m.rain != null) listOf("rain6" to "المطر (كل 6 ساعات)") else emptyList())
+                if (names.none { it.first == fcLayer }) fcLayer = names.firstOrNull()?.first ?: "temp"
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    names.forEach { (id, name) -> PillButton(name, id == fcLayer) { fcLayer = id; playing = false } }
+                }
+                val layer = m.layers.firstOrNull { it.id == fcLayer }
+                if (layer != null) {
+                    val i = frame.coerceIn(0, layer.frames.lastIndex)
+                    LaunchedEffect(playing, layer.id) {
+                        while (playing) { delay(800); frame = (frame + 1) % layer.frames.size }
+                    }
+                    MapCard {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(whenText(layer.frames[i].time), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Text("نموذج ICON · تشغيل ${whenText(m.run)}", fontSize = 12.sp, color = Pw.Muted)
+                        }
+                        val pic by produceState<ImageBitmap?>(null, layer.frames[i].url) { value = fetchImage(layer.frames[i].url, 1600) }
+                        // The next hours load ahead, so the motion runs smoothly.
+                        LaunchedEffect(layer.id, i) { for (k in 1..2) layer.frames.getOrNull(i + k)?.let { fetchImage(it.url, 1600) } }
+                        PalestineCanvas(under = { drawPicture(pic, m.bbox) })
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            RoundIconButton(if (playing) PwIcons.Pause else PwIcons.Play, if (playing) "إيقاف" else "تشغيل", onClick = { playing = !playing })
+                            Slider(
+                                value = i.toFloat(), onValueChange = { playing = false; frame = it.roundToInt() },
+                                valueRange = 0f..layer.frames.lastIndex.toFloat().coerceAtLeast(1f),
+                                colors = SliderDefaults.colors(thumbColor = Pw.Link, activeTrackColor = Pw.Link),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        m.legends[layer.legend]?.let { LegendBar(it) }
+                        Text("$SOURCE · توقعات كل ساعة لخمسة أيام", fontSize = 12.sp, color = Pw.Muted)
+                    }
+                } else m.rain?.let { r ->
+                    if (r.models.none { it.first == rainModel }) rainModel = r.models.first().first
+                    val i = rainFrame.coerceIn(0, r.frames.lastIndex)
+                    val f = r.frames[i]
+                    val url = f.maps[rainModel] ?: f.maps.values.first()
+                    MapCard {
+                        PillRow(r.models.map { it.first }, rainModel, { id -> r.models.first { it.first == id }.second }) { rainModel = it }
+                        val end = localTime(f.time)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("المطر المتوقع ${end?.let { relativeDayName(it.toLocalDate()) } ?: ""}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            if (end != null) Text("من ${hourLabel(end.minusHours(6))} حتى ${hourLabel(end)}", fontSize = 12.sp, color = Pw.Muted)
+                        }
+                        CroppedPicture(url, r.cropTop, 0f, maxWidthFraction = 0.85f)
+                        Slider(
+                            value = i.toFloat(), onValueChange = { rainFrame = it.roundToInt() },
+                            valueRange = 0f..r.frames.lastIndex.toFloat().coerceAtLeast(1f), steps = (r.frames.size - 2).coerceAtLeast(0),
+                            colors = SliderDefaults.colors(thumbColor = Pw.Link, activeTrackColor = Pw.Link),
+                        )
+                        m.legends["rain"]?.let { LegendBar(it) }
+                        Text("$SOURCE · كمية المطر المتجمعة خلال ست ساعات، بحسب ثلاثة نماذج: ICON وCOSMO (الأرصاد) وECMWF (المركز الأوروبي). تشغيل ${whenText(r.run)}", fontSize = 12.sp, color = Pw.Muted)
+                    }
+                }
+            }
+        }
+        if (tab == WmTab.OBS) item {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OBS.forEach { o -> PillButton(o.name, o.id == obsLayer) { obsLayer = o.id } }
+            }
+        }
+        if (tab == WmTab.OBS && obsLayer == "synoptic") item {
+            LoadBox(mapsLoad, mapsRetry) { m ->
+                m.synoptic.forEach { s ->
+                    MapCard {
+                        Text(s.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text("تحليل ${whenText(s.time)} · يُحدَّث مرة يومياً", fontSize = 12.sp, color = Pw.Muted)
+                        CroppedPicture(s.url, s.cropTop, s.cropBottom)
+                        Text(
+                            (if (s.id == "upper") "خطوط الارتفاع المتساوي لسطح الضغط 500 ملّيبار (نحو 5.5 كم فوق سطح البحر)، بالديكامتر."
+                            else "خطوط الضغط المتساوي بالملّيبار.") + " H مرتفع جوي · L منخفض جوي.",
+                            fontSize = 12.sp,
+                        )
+                        Text(SOURCE, fontSize = 12.sp, color = Pw.Muted)
+                    }
+                }
+            }
+        }
+        if (needObs) item {
+            LoadBox(obsLoad, obsRetry) { obs ->
+                if (obs == null) return@LoadBox
+                val o = OBS.first { it.id == obsLayer }
+                val stations = if (o.gauges) obs.gauges else obs.stations
+                val legend = obs.legends[o.legend]
+                MapCard {
+                    val next = obs.rainDate?.let { runCatching { LocalDate.parse(it).plusDays(1) }.getOrNull() }
+                    val day = obs.rainDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                    val sub = when {
+                        !o.gauges -> obs.time?.let { t -> "آخر قياس " + DateTimeFormatter.ofPattern("HH:mm", Locale.US).withZone(Hebron).format(Instant.parse(t)) } ?: ""
+                        o.id == "rainDay" && day != null && next != null -> "من صباح ${arabicDate(day)} حتى صباح ${arabicDate(next)}"
+                        next != null -> "حتى صباح ${arabicDate(next)}"
+                        else -> ""
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(o.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text(sub, fontSize = 12.sp, color = Pw.Muted)
+                    }
+                    if (stations.isEmpty() || legend == null) {
+                        Text("لا توجد قياسات متاحة الآن.", color = Pw.Muted)
+                    } else {
+                        val measurer = rememberTextMeasurer()
+                        PalestineCanvas(land = true) { cityBoxes, pxToUnits ->
+                            val placed = cityBoxes.toMutableList()
+                            stations.mapNotNull { s -> o.value(s)?.let { Triple(s, it, px(s.lat, s.lon)) } }
+                                .filter { (_, _, p) -> p.x > VX + 2 && p.x < VX + VW - 2 && p.y > VY + 3 && p.y < VY + VH - 2 }
+                                .sortedByDescending { it.second }
+                                .forEach { (_, v, p) ->
+                                    val box = floatArrayOf(p.x - 3.2f, p.y - 2f, p.x + 3.2f, p.y + 2f)
+                                    if (placed.any { overlaps(it, box) }) return@forEach
+                                    placed += box
+                                    val c = colorFor(legend, v)
+                                    drawRoundRect(c, Offset(p.x - 3.1f, p.y - 1.9f), Size(6.2f, 3.8f), androidx.compose.ui.geometry.CornerRadius(1.9f))
+                                    val label = measurer.measure(o.text(v), TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = inkOn(c)))
+                                    // Text is measured in pixels; the map is drawn in map units.
+                                    withTransform({ scale(pxToUnits, pxToUnits, p) }) {
+                                        drawText(label, topLeft = Offset(p.x - label.size.width / 2f, p.y - label.size.height / 2f))
+                                    }
+                                }
+                        }
+                        LegendBar(legend)
+                    }
+                    Text(OBS_NOTES[o.id] ?: "", fontSize = 12.sp)
+                    Text("$SOURCE · قياسات محطات الرصد", fontSize = 12.sp, color = Pw.Muted)
+                }
+            }
+        }
+    }
+}
+
+private fun overlaps(a: FloatArray, b: FloatArray) = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+
+@Composable
+private fun MapCard(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) { content() }
+}
+
+/**
+ * Palestine in map units: `under` draws first (a picture or the land), then the outline, region
+ * lines, lakes and city names; `over` draws on top and gets the boxes the city names take.
+ */
+@Composable
+private fun PalestineCanvas(land: Boolean = false, under: DrawScope.() -> Unit = {}, over: DrawScope.(boxes: List<FloatArray>, pxToUnits: Float) -> Unit = { _, _ -> }) {
+    val outer = remember { PathParser().parsePathString(PalestineShape.OUTER).toPath() }
+    val regions = remember { PalestineShape.REGION_LINES.map { PathParser().parsePathString(it).toPath() } }
+    val lakes = remember { PalestineShape.LAKES.map { PathParser().parsePathString(it).toPath() } }
+    val cities = remember { CITIES.filter { it.major || it.id in LABELLED } }
+    val measurer = rememberTextMeasurer()
+    val ink = Color(0xFF0D1B2A)
+    val labels = remember(measurer) {
+        cities.map { it to measurer.measure(it.name, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ink)) }
+    }
+    Box(Modifier.fillMaxWidth().aspectRatio(VW / VH).clip(RoundedCornerShape(16.dp)).background(Color(0xFF16324C)).clipToBounds()) {
+        Canvas(Modifier.fillMaxSize()) {
+            val s = size.width / VW
+            withTransform({ translate(-VX * s, -VY * s); scale(s, s, Offset.Zero) }) {
+                if (land) drawPath(outer, Color(0xFF2A4560))
+                under()
+                drawPath(outer, ink, style = Stroke(0.7f))
+                regions.forEach { drawPath(it, ink.copy(alpha = 0.8f), style = Stroke(0.45f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.4f, 1f)))) }
+                lakes.forEach { drawPath(it, Color(0xFF6FA8D6)); drawPath(it, ink, style = Stroke(0.3f)) }
+                val boxes = labels.map { (c, t) ->
+                    val p = px(c.lat, c.lon)
+                    drawCircle(Color.White, 1.5f, p)
+                    drawCircle(ink, 1.1f, p)
+                    val w = t.size.width / s
+                    val h = t.size.height / s
+                    withTransform({ scale(1f / s, 1f / s, Offset(p.x - 2f - w, p.y - h / 2)) }) {
+                        drawText(t, topLeft = Offset(p.x - 2f - w, p.y - h / 2))
+                    }
+                    floatArrayOf(p.x - 2.4f - w, p.y - h / 2 - 0.4f, p.x + 1.6f, p.y + h / 2 + 0.4f)
+                }
+                over(boxes, 1f / s)
+            }
+        }
+    }
+}
+
+/** A forecast picture stretched over its box (west, south, east, north). */
+private fun DrawScope.drawPicture(pic: ImageBitmap?, bbox: List<Double>) {
+    if (pic == null || bbox.size < 4) return
+    val tl = px(bbox[3], bbox[0])
+    val br = px(bbox[1], bbox[2])
+    withTransform({ translate(tl.x, tl.y); scale((br.x - tl.x) / pic.width, (br.y - tl.y) / pic.height, Offset.Zero) }) {
+        drawImage(pic)
+    }
+}
+
+/** A picture with its English captions cut off (shares of its height at the top and bottom). */
+@Composable
+private fun CroppedPicture(url: String, top: Float, bottom: Float, maxWidthFraction: Float = 1f) {
+    val pic by produceState<ImageBitmap?>(null, url) { value = fetchImage(url, 1600) }
+    val p = pic
+    val ratio = if (p != null) p.height.toFloat() / p.width else 0.7f
+    Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Box(
+            Modifier.fillMaxWidth(maxWidthFraction).aspectRatio(1f / (ratio * (1f - top - bottom)))
+                .clip(RoundedCornerShape(12.dp)).background(Color.White),
+        ) {
+            if (p != null) Canvas(Modifier.fillMaxSize()) {
+                val y0 = (p.height * top).roundToInt()
+                val h = (p.height * (1f - top - bottom)).roundToInt()
+                drawImage(p, srcOffset = IntOffset(0, y0), srcSize = IntSize(p.width, h), dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+            }
+        }
+    }
+}
+
+/** The colour scale, low to high from left to right, with every other value written under it. */
+@Composable
+private fun LegendBar(legend: Legend) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("${legend.title} (${legend.unit})", fontSize = 13.sp)
+        androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column {
+                Row(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(6.dp))) {
+                    legend.steps.forEach { Box(Modifier.weight(1f).height(14.dp).background(Color(it.color))) }
+                }
+                Row(Modifier.fillMaxWidth()) {
+                    legend.steps.forEachIndexed { k, st ->
+                        Text(
+                            if (k % 2 == 0) (if (st.from % 1.0 == 0.0) st.from.toInt().toString() else st.from.toString()) else "",
+                            fontSize = 10.sp, color = Pw.Muted, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
