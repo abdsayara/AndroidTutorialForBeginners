@@ -62,6 +62,8 @@ import ps.weather.ui.screens.AlertsScreen
 import ps.weather.ui.screens.CitiesScreen
 import ps.weather.ui.screens.CurrencyScreen
 import ps.weather.ui.screens.FarmingScreen
+import ps.weather.ui.screens.FarmScreen
+import ps.weather.ui.screens.FarmSetupScreen
 import ps.weather.ui.screens.HomeScreen
 import ps.weather.ui.screens.HourlyScreen
 import ps.weather.ui.screens.MoreScreen
@@ -161,6 +163,7 @@ private fun App(initialSub: Sub?) {
         sub = when (sub) {
             null -> { tab = Tab.HOME; null }
             Sub.REPORT -> Sub.REPORTS
+            Sub.FARM, Sub.FARM_SETUP -> Sub.FARMING
             else -> null
         }
     }
@@ -173,7 +176,9 @@ private fun App(initialSub: Sub?) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val back = { sub = null }
             when (sub) {
-                Sub.FARMING -> FarmingScreen(city, prefs, back)
+                Sub.FARMING -> FarmingScreen(city, prefs, onOpenFarm = { sub = if (prefs.farm != null) Sub.FARM else Sub.FARM_SETUP }, onBack = back)
+                Sub.FARM -> FarmScreen(prefs, onEdit = { sub = Sub.FARM_SETUP }, onBack = { sub = Sub.FARMING })
+                Sub.FARM_SETUP -> FarmSetupScreen(prefs, city, onSaved = { sub = Sub.FARM; AlertWorker.runNow(context) }, onBack = { sub = Sub.FARMING })
                 Sub.HOURLY -> HourlyScreen(city, back)
                 Sub.PRAYER -> PrayerScreen(city, prefs, back)
                 Sub.ALERTS -> AlertsScreen(prefs, back)

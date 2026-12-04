@@ -73,6 +73,11 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putStringSet("favorites", v).apply()
 
 
+    /** «مزرعتي»: the farmer's land and crops, on this phone only; null until set up. */
+    var farm: Farm?
+        get() = sp.getString("farm", null)?.let { Farm.fromJson(it) }
+        set(v) = sp.edit().apply { if (v == null) remove("farm") else putString("farm", v.toJson()) }.apply()
+
     /** The 7:00 morning notification. */
     var morningEnabled: Boolean
         get() = sp.getBoolean("morning", true)

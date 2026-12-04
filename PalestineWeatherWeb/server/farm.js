@@ -198,6 +198,7 @@ function fieldWork(hours, now, sys, found, topoId) {
   let spray = null;
   for (let i = 0; i < Math.min(AHEAD, hours.length - 4); i++) {
     const h = hours[i], hr = hourOf(h.time);
+    if (h.time < now) continue; // the hour already under way
     const windOk = sys === 'greenhouse' ? h.wind <= 26 : h.wind <= 12 && h.gust <= 18;
     if (((hr >= 6 && hr <= 10) || (hr >= 16 && hr <= 18)) && windOk && hours.slice(i, i + 5).every((s) => s.precip < 0.3) && h.temp >= 11 && h.temp <= 26) { spray = h; break; }
   }

@@ -60,11 +60,12 @@ private fun suitability(d: DayPoint): Suitability = when {
 }
 
 @Composable
-fun FarmingScreen(city: City, prefs: Prefs, onBack: () -> Unit) {
+fun FarmingScreen(city: City, prefs: Prefs, onOpenFarm: () -> Unit, onBack: () -> Unit) {
     val (load, refresh) = rememberLoad(city.id) { WeatherRepository.forecast(city.lat, city.lon) }
 
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { ScreenHeader("الزراعة والتنبيهات", city.name, onBack) }
+        item { FarmCard(prefs, onOpenFarm) }
         item {
             LoadBox(load, refresh) { fc ->
                 val days = fc.days

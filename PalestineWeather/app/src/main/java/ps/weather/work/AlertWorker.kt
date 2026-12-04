@@ -99,6 +99,15 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                 )
             }
 
+        // «مزرعتي»: the farm's own alert (frost at the plants, heavy rain, wind, heat), once a night per hazard.
+        prefs.farm?.let { farm ->
+            runCatching { ps.weather.data.FarmRepository.report(farm) }.getOrNull()
+                ?.takeIf { !it.fromCache }?.value?.notify?.let { n ->
+                    val type = when (n.type) { "frost" -> AlertType.FROST; "rain" -> AlertType.RAIN; "wind" -> AlertType.WIND; else -> AlertType.HEAT }
+                    found += AlertRecord(n.key, type, if (n.type == "heat") AlertLevel.WARN else AlertLevel.HIGH, n.title, n.body, "", now)
+                }
+        }
+
         // Alerts the website finds across all of Palestine join the history too (not notified:
         // they are for other places; the chosen place's own are above).
         runCatching { ps.weather.data.ServerAlerts.fetch() }.getOrNull()?.forEach { prefs.addAlert(it) }
