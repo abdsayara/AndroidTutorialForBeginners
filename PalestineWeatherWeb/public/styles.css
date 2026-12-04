@@ -557,8 +557,8 @@ html:root {
   --ground: rgba(255, 255, 255, 0.08);
   --card: rgba(255, 255, 255, 0.13);
   --ink: #FFFFFF;
-  --muted: rgba(255, 255, 255, 0.80);
-  --faint: rgba(255, 255, 255, 0.60);
+  --muted: rgba(255, 255, 255, 0.88);
+  --faint: rgba(255, 255, 255, 0.72);
   --line: rgba(255, 255, 255, 0.16);
   --border: rgba(255, 255, 255, 0.26);
   --brand-tint: rgba(255, 255, 255, 0.18);
@@ -655,7 +655,7 @@ html:root :is(.card, .tile, .mini, .hero, .tabbar, .cp, .next-prayer, .converter
 html:root :is(.card, .tile, .mini, .cp) { border: 1px solid var(--line); box-shadow: 0 8px 28px rgba(5, 15, 30, 0.12); }
 html:root .hero, html:root .hero[data-sky] { background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 12px 36px rgba(5, 15, 30, 0.16); }
 html:root .hero .sky { opacity: 0.6; }
-html:root .tabbar { background: rgba(10, 25, 40, 0.38); border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
+html:root .tabbar { background: rgba(10, 25, 40, 0.62); border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); }
 html:root .tabbar a[aria-current="page"] { color: #fff; }
 html:root .tabbar a[aria-current="page"] svg { color: var(--link); }
 @media (min-width: 900px) {
@@ -738,7 +738,8 @@ html:root .alert-card.heavy { background: rgba(255, 159, 144, 0.18); border-colo
 /* The map timeline: brand blue like the app's slider */
 html:root .timeline input[type="range"] { accent-color: #1F74B0; }
 /* Roads: the app's status colours, numbers coloured on plain glass tiles */
-html:root .roads-sum .tile { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+/* The coloured counts sit on dark glass on every sky, so red, amber and green all read. */
+html:root .roads-sum .tile { background: rgba(4, 20, 36, 0.42); color: var(--ink); border: 1px solid var(--line); }
 html:root .roads-sum .open .value { color: var(--road-open); }
 html:root .roads-sum .busy .value { color: var(--road-busy); }
 html:root .roads-sum .closed .value { color: var(--road-closed); }
@@ -977,6 +978,47 @@ html[data-page="satellite"] #sky-canvas { display: none; }
 .icon-btn.has-new::after { content: ''; position: absolute; top: 6px; inset-inline-end: 6px; width: 10px; height: 10px; border-radius: 50%; background: #FF5A4E; border: 1.5px solid #fff; }
 
 /* =========================================================================================
+   Bright skies (clear, cloudy, fog, snow, dusk; rain and storm too, whose grey is mid-light).
+   White frosted glass over a light sky leaves
+   white text and icons faint, so there the sky is a shade deeper and the glass is a dark tint:
+   every text and icon keeps a contrast of at least 4.5:1 (3:1 for large text and icons).
+   ========================================================================================= */
+html:root[data-sky="day"] { --sky-a: #2C78B6; --sky-b: #1D66A0; --sky-c: #12446E; }
+html:root[data-sky="dusk"] { --sky-a: #B5653A; --sky-b: #8E4422; --sky-c: #4A2B4A; }
+html:root[data-sky="cloudy"] { --sky-a: #627A8B; --sky-b: #455C6C; --sky-c: #2C3F4E; }
+html:root[data-sky="fog"] { --sky-a: #6B7C86; --sky-b: #52626C; --sky-c: #39464F; }
+html:root[data-sky="snow"] { --sky-a: #5F7F9C; --sky-b: #436483; --sky-c: #2C475F; }
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) {
+  --card: rgba(4, 20, 36, 0.40);
+  --ground: rgba(4, 20, 36, 0.22);
+  --muted: rgba(255, 255, 255, 0.92);
+  --faint: rgba(255, 255, 255, 0.80);
+  --line: rgba(255, 255, 255, 0.20);
+}
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) :is(.hero, .hero[data-sky]) { background: rgba(4, 20, 36, 0.32); border-color: rgba(255, 255, 255, 0.22); }
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) :is(.next-prayer, .converter, .nowcast, .btn, .menu .badge, .rh) { background: rgba(4, 20, 36, 0.40); }
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) :is(.alert-card, .banner) { background: rgba(70, 40, 0, 0.42); }
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) .notice { background: rgba(4, 20, 36, 0.40); }
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) .alert-card.heavy { background: rgba(80, 10, 0, 0.42); }
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) :is(.hour.now, .icon-btn.on) { background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.7); }
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) .tabbar { background: rgba(4, 20, 36, 0.58); }
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) .switch { background: rgba(4, 20, 36, 0.45); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) :is(.subtitle, .home-sub, .section-h, h1, h2) { text-shadow: 0 1px 3px rgba(4, 20, 36, 0.45); }
+
+/* The map's time slider and play button, clear on any sky: a light track, a white knob, a white button. */
+html:root .timeline input[type="range"] { -webkit-appearance: none; appearance: none; background: transparent; height: 32px; }
+html:root .timeline input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.5); }
+html:root .timeline input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.5); }
+html:root .timeline input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: #fff; border: 3px solid var(--link); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); }
+html:root .timeline input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 3px solid var(--link); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45); }
+html:root .icon-btn.primary { background: #fff; color: #17324A; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); }
+html:root .icon-btn.primary:hover { background: #E8F1F8; }
+html:root[data-theme="light"] .timeline input[type="range"]::-webkit-slider-runnable-track { background: rgba(23, 50, 74, 0.25); }
+html:root[data-theme="light"] .timeline input[type="range"]::-moz-range-track { background: rgba(23, 50, 74, 0.25); }
+html:root[data-theme="light"] .timeline input[type="range"]::-webkit-slider-thumb { background: var(--blue); border-color: #fff; }
+html:root[data-theme="light"] .timeline input[type="range"]::-moz-range-thumb { background: var(--blue); border-color: #fff; }
+
+/* =========================================================================================
    The light mode (data-theme="light" on <html>, the visitor's choice on the More page).
    Frosted glass again, but light: white glass cards over a soft sky whose tint follows the
    weather of the chosen place. Dark ink on light glass everywhere; the hero keeps its colour.
@@ -1138,7 +1180,7 @@ html:root[data-theme="light"] .converter input:focus { border-color: var(--blue)
 html:root[data-theme="light"] .converter .result, html:root[data-theme="light"] .converter .result * { color: var(--ink); }
 html:root[data-theme="light"] .codes button { background: rgba(20, 35, 58, 0.06); color: var(--ink); }
 html:root[data-theme="light"] .codes button[aria-checked="true"] { background: var(--blue); color: #fff; border-color: transparent; }
-html:root[data-theme="light"] .suit .s-great { background: #19A866 !important; color: #fff !important; }
+html:root[data-theme="light"] .suit .s-great { background: #0E7A4C !important; color: #fff !important; }
 html:root[data-theme="light"] .suit .s-ok { background: rgba(14, 138, 83, 0.14) !important; color: #0A6B41 !important; }
 html:root[data-theme="light"] .suit .s-rainy { background: rgba(29, 111, 214, 0.12) !important; color: #0F4FA8 !important; }
 html:root[data-theme="light"] .suit .s-harsh { background: rgba(204, 58, 38, 0.12) !important; color: #8E2415 !important; }

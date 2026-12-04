@@ -957,7 +957,7 @@ const ALERT_STYLE = {
   wind: ['wind', '#F3ECDD', '#6A4B12'],
   quake: ['wave', '#F1E6F3', '#5E2A6B'],
 };
-const LEVELS = { info: ['للعلم', '#EEF1EE', '#3A4A40'], warn: ['تحذير', 'var(--amber-tint)', 'var(--amber-ink)'], high: ['خطر', 'var(--red-tint)', '#8C1D0E'] };
+const LEVELS = { info: ['للعلم', '#EEF1EE', '#3A4A40'], warn: ['تحذير', 'var(--amber-tint)', 'var(--amber-ink)'], high: ['خطر', '#FFD9D2', '#8C1D0E'] };
 
 async function alerts(el, ctx, cancelled) {
   let filter = null;
