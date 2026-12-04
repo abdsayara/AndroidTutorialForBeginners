@@ -95,7 +95,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   };
   // Cities whose next 12 hours are unsettled. Without a forecast at all, every city counts as unsettled.
   const unsettled = async () => {
-    const r = await cache.get('unsettled', 3600, async () => NC.parseUnsettled(await cache.json(NC.unsettledUrl()))).catch(() => null);
+    const r = await cache.get('unsettled2', 3600, async () => NC.parseUnsettled(await cache.json(NC.unsettledUrl()))).catch(() => null);
     return r?.data ?? Object.fromEntries(CITIES.map((c) => [c.id, true]));
   };
   // The radar's view of some places: the latest picture, the one ten minutes before it and the one half an hour before.

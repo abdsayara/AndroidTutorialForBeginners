@@ -166,6 +166,12 @@ test('one forecast request covers every city, and each city gets its own answer'
   const wet = { hourly: { time: ['a', 'b'], precipitation_probability: [10, 60], precipitation: [0, 1], weather_code: [3, 61] } };
   const two = CITIES.slice(0, 2);
   assert.deepEqual(parseUnsettled([dry, wet], two), { [two[0].id]: false, [two[1].id]: true });
+  // Several models: one wet model is enough.
+  assert.match(unsettledUrl(), /models=best_match,ecmwf_ifs025,gfs_seamless/);
+  const mixed = { hourly: { time: ['a'], precipitation_probability_best_match: [0], precipitation_best_match: [0], weather_code_best_match: [1],
+    precipitation_ecmwf_ifs025: [1.2], weather_code_ecmwf_ifs025: [61], precipitation_probability_ecmwf_ifs025: [null] } };
+  const calm = { hourly: { time: ['a'], precipitation_best_match: [0], precipitation_ecmwf_ifs025: [0], weather_code_ecmwf_ifs025: [2] } };
+  assert.deepEqual(parseUnsettled([mixed, calm], two), { [two[0].id]: true, [two[1].id]: false });
 });
 
 // ---------------------------------------------------------------- the API

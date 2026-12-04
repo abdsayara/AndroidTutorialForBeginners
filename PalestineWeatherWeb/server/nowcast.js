@@ -218,7 +218,9 @@ export function movement(velocity, km) {
 export function unsettledUrl(cities = CITIES) {
   return 'https://api.open-meteo.com/v1/forecast' +
     `?latitude=${cities.map((c) => c.lat).join(',')}&longitude=${cities.map((c) => c.lon).join(',')}` +
-    '&hourly=precipitation_probability,precipitation,weather_code&forecast_hours=12&timezone=auto';
+    '&hourly=precipitation_probability,precipitation,weather_code&forecast_hours=12&timezone=auto' +
+    // Any of the three models seeing rain is reason enough to look at the radar.
+    '&models=best_match,ecmwf_ifs025,gfs_seamless';
 }
 
 const RAINY_CODE = (c) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
@@ -234,10 +236,11 @@ export function parseUnsettled(o, cities = CITIES) {
   const out = {};
   cities.forEach((c, i) => {
     const h = arr[i]?.hourly ?? {};
-    const hours = (h.time ?? []).map((_, k) => ({
-      precipProb: h.precipitation_probability?.[k], precip: h.precipitation?.[k], code: h.weather_code?.[k],
-    }));
-    out[c.id] = isUnsettledHours(hours);
+    // One model's names are plain («precipitation»); several models' carry its name («precipitation_gfs_seamless»).
+    const suffixes = [...new Set(Object.keys(h).filter((k) => k.startsWith('precipitation')).map((k) => k.replace(/^precipitation(_probability)?/, '')))];
+    out[c.id] = suffixes.some((sfx) => isUnsettledHours((h.time ?? []).map((_, k) => ({
+      precipProb: h[`precipitation_probability${sfx}`]?.[k], precip: h[`precipitation${sfx}`]?.[k], code: h[`weather_code${sfx}`]?.[k],
+    }))));
   });
   return out;
 }
