@@ -1,6 +1,6 @@
 """Merge the Yellow Pages import with the directory without duplicates.
 
-Usage: python3 -I merge.py YPDATA_DIR EXISTING_JSON OUT_JSON
+Usage: python3 -I merge.py YPDATA_DIR EXISTING_JSON OUT_JSON [LOCALITIES_JSON]
 EXISTING_JSON: all current places (id, name, name_en, city, phones, address, opening_hours, category).
 OUT_JSON: {"updates": [...], "inserts": [...]} ready for staging.
 """
@@ -36,7 +36,7 @@ CITY = {
     'رام الله والبيرة': 'ramallah', 'رام الله': 'ramallah', 'البيرة': 'ramallah', 'نابلس': 'nablus', 'الخليل': 'hebron',
     'بيت لحم': 'bethlehem', 'طولكرم': 'tulkarm', 'جنين': 'jenin', 'قلقيلية': 'qalqilya', 'سلفيت': 'salfit',
     'أريحا': 'jericho', 'اريحا': 'jericho', 'أريحا والأغوار': 'jericho', 'طوباس': 'tubas', 'القدس': 'jerusalem',
-    'غزة': 'gaza', 'شمال غزة': 'gaza', 'خان يونس': 'khanyounis', 'رفح': 'rafah', 'دير البلح': 'deirbalah',
+    'غزة': 'gaza', 'شمال غزة': 'northgaza', 'خان يونس': 'khanyounis', 'رفح': 'rafah', 'دير البلح': 'deirbalah',
     'الوسطى': 'deirbalah',
 }
 
@@ -101,6 +101,20 @@ for f in sorted(glob.glob(f'{YP}/pages/*.jsonl'), key=lambda p: int(re.search(r'
 print('yellow pages companies:', len(yp))
 
 existing = json.load(open(EXISTING, encoding='utf8'))
+CENTRES = {'ramallah': (31.903, 35.205), 'nablus': (32.221, 35.254), 'hebron': (31.532, 35.095), 'bethlehem': (31.705, 35.202),
+           'tulkarm': (32.311, 35.028), 'jenin': (32.461, 35.296), 'jerusalem': (31.778, 35.235), 'qalqilya': (32.19, 34.97),
+           'salfit': (32.085, 35.18), 'jericho': (31.857, 35.444), 'tubas': (32.321, 35.369), 'northgaza': (31.54, 34.5),
+           'gaza': (31.502, 34.467), 'deirbalah': (31.418, 34.351), 'khanyounis': (31.346, 34.306), 'rafah': (31.297, 34.243)}
+
+
+def centre_of(lat, lon):
+    return min(CENTRES, key=lambda c: (CENTRES[c][0] - lat) ** 2 + (CENTRES[c][1] - lon) ** 2)
+
+
+# A neighbourhood counts as a town or village only when one of that name lies in the same governorate.
+LOCALITIES = {}
+for n, la, lo, *_ in (json.load(open(sys.argv[4], encoding='utf8')) if len(sys.argv) > 4 else []):
+    LOCALITIES[(norm(n), centre_of(la, lo))] = n
 by_name = collections.defaultdict(list)
 by_phone = collections.defaultdict(list)
 for e in existing:
@@ -146,6 +160,7 @@ for r in yp.values():
     inserts.append({
         'name': r['name'], 'category': cat, 'kind': kind, 'city': city, 'address': addr, 'phones': ph,
         'opening_hours': oh, 'norm_name': n, 'status': 'active', 'verified': False,
+        'locality': LOCALITIES.get((norm(neighbourhood), city)) if neighbourhood and city else None,
         'extra': {k: v for k, v in {'yp_id': r['yp_id'], 'yp_categories': [c for _, c in r['categories']],
                                     'description': r.get('desc'), 'logo': r.get('logo')}.items() if v},
         'sources': [src],
