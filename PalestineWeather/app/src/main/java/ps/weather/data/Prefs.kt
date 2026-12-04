@@ -188,6 +188,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("week_columns", false)
         set(v) = sp.edit().putBoolean("week_columns", v).apply()
 
+    /** «الوضع الفاتح»: a plain light page instead of glass over the sky. */
+    var lightTheme: Boolean
+        get() = sp.getBoolean("light_theme", false)
+        set(v) = sp.edit().putBoolean("light_theme", v).apply()
+
     /** The first-launch welcome has been seen. */
     var welcomed: Boolean
         get() = sp.getBoolean("welcomed", false)

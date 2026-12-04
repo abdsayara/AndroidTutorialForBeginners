@@ -55,6 +55,7 @@ import ps.weather.data.City
 import ps.weather.data.CurrencyRepository
 import ps.weather.data.PrayerRepository
 import ps.weather.data.Prefs
+import ps.weather.ui.components.Toggle
 import ps.weather.work.AlertWorker
 import ps.weather.ui.ago
 import ps.weather.ui.arabicDate
@@ -80,7 +81,7 @@ enum class Sub { FARMING, FARM, FARM_SETUP, HOURLY, PRAYER, ALERTS, REPORTS, REP
 // ---------------------------------------------------------------- "More" hub
 
 @Composable
-fun MoreScreen(onOpen: (Sub) -> Unit) {
+fun MoreScreen(prefs: Prefs, onOpen: (Sub) -> Unit) {
     val entries = listOf(
         Triple(Sub.FARMING, PwIcons.Leaf, "الزراعة والتنبيهات"),
         Triple(Sub.HOURLY, PwIcons.Clock, "تفاصيل اليوم ساعة بساعة"),
@@ -95,6 +96,20 @@ fun MoreScreen(onOpen: (Sub) -> Unit) {
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("المزيد", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
         items(entries) { (sub, icon, label) -> MenuRow(icon, label) { onOpen(sub) } }
+        item {
+            // «الوضع الفاتح»: a plain light page instead of glass over the sky, as on the website.
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp)).background(Pw.Card).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Pw.BrandTint), contentAlignment = Alignment.Center) {
+                    Icon(PwIcons.Sun, null, tint = Pw.Link, modifier = Modifier.size(22.dp))
+                }
+                Text("الوضع الفاتح", fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                Toggle(!Pw.glass, "الوضع الفاتح") { prefs.lightTheme = it; Pw.glass = !it }
+            }
+        }
         item { DeveloperLine { onOpen(Sub.ABOUT) } }
     }
 }
@@ -180,6 +195,7 @@ fun PrayerScreen(city: City, prefs: Prefs, onBack: () -> Unit) {
                 }
             }
         }
+        item { NotifyCard { PrayerToggle(prefs) } }
     }
 }
 
@@ -330,7 +346,7 @@ private fun AlertCard(a: AlertRecord) {
 // ---------------------------------------------------------------- Currency
 
 @Composable
-fun CurrencyScreen(onBack: () -> Unit) {
+fun CurrencyScreen(prefs: Prefs, onBack: () -> Unit) {
     val (load, refresh) = rememberLoad("rates") { CurrencyRepository.latest() }
     var amount by rememberSaveable { mutableStateOf("100") }
     var from by rememberSaveable { mutableStateOf("USD") }
@@ -413,6 +429,7 @@ fun CurrencyScreen(onBack: () -> Unit) {
                 )
             }
         }
+        item { NotifyCard { CurrencyToggle(prefs) } }
     }
 }
 

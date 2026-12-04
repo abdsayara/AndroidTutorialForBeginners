@@ -123,6 +123,8 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 private fun App(initialSub: Sub?) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context.applicationContext) }
+    // Glass over the sky, unless the person chose «الوضع الفاتح».
+    remember { Pw.glass = !prefs.lightTheme }
     var city by remember { mutableStateOf(prefs.selectedPlace()) }
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var sub by rememberSaveable { mutableStateOf(initialSub) }
@@ -149,16 +151,16 @@ private fun App(initialSub: Sub?) {
     // Glass over the sky on every screen; the system bars take the sky's ends.
     val view = LocalView.current
     SideEffect {
-        Pw.glass = true
         val activity = context as? ComponentActivity ?: return@SideEffect
-        val stops = Pw.skyStops()
+        val light = !Pw.glass
+        val stops = if (light) listOf(Pw.Ground, Pw.Ground) else Pw.skyStops()
         @Suppress("DEPRECATION")
         activity.window.statusBarColor = stops.first().toArgb()
         @Suppress("DEPRECATION")
         activity.window.navigationBarColor = stops.last().toArgb()
         WindowCompat.getInsetsController(activity.window, view).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
         }
     }
 
@@ -189,7 +191,7 @@ private fun App(initialSub: Sub?) {
                 Sub.REPORTS -> ReportsScreen(onOpen = { reportId = it; sub = Sub.REPORT }, onBack = back)
                 Sub.REPORT -> ReportScreen(reportId) { sub = Sub.REPORTS }
                 Sub.STATIONS -> StationsScreen(back)
-                Sub.CURRENCY -> CurrencyScreen(back)
+                Sub.CURRENCY -> CurrencyScreen(prefs, back)
                 Sub.SATELLITE -> SatelliteScreen(city, back)
                 Sub.ABOUT -> AboutScreen(back)
                 Sub.DIRECTORY -> DirectoryScreen(onOpen = { placeId = it; sub = Sub.PLACE }, onBack = back)
@@ -209,7 +211,7 @@ private fun App(initialSub: Sub?) {
                     Tab.MAP -> MapScreen(city, onOpenCity = ::selectCity)
                     Tab.CITIES -> CitiesScreen(prefs, city, onSelect = ::selectCity)
                     Tab.ROADS -> RoadsScreen()
-                    Tab.MORE -> MoreScreen(onOpen = { sub = it })
+                    Tab.MORE -> MoreScreen(prefs, onOpen = { sub = it })
                 }
             }
         }
