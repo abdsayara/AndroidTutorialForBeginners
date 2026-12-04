@@ -138,17 +138,23 @@ object WeatherRepository {
         val url = "$FORECAST?latitude=${cities.joinToString(",") { it.lat.toString() }}" +
             "&longitude=${cities.joinToString(",") { it.lon.toString() }}" +
             "&current=temperature_2m,wind_speed_10m,weather_code" +
-            "&hourly=precipitation_probability&forecast_hours=1&timezone=auto"
-        return Http.get(url, "cities_now").map { body ->
+            "&hourly=precipitation_probability,precipitation&forecast_hours=1&timezone=auto"
+        // The other two models' rain this hour: where most of the three see rain, the city shows it.
+        val others = runCatching { asArray(Http.get(url.substringBefore("&current=") + "&hourly=precipitation&models=${RAIN_MODELS.joinToString(",")}&forecast_hours=1&timezone=auto", "cities_rain").value) }.getOrNull()
+        return Http.get(url, "cities_now2").map { body ->
             val arr = asArray(body)
             cities.indices.associate { i ->
                 val o = arr.getJSONObject(i)
                 val c = o.getJSONObject("current")
-                val prob = o.getJSONObject("hourly").getJSONArray("precipitation_probability").optInt(0, 0)
+                val h = o.getJSONObject("hourly")
+                val m = others?.optJSONObject(i)?.optJSONObject("hourly")?.let { oh ->
+                    majorityRain(listOf(h.optJSONArray("precipitation")?.optDouble(0, Double.NaN)) + RAIN_MODELS.map { oh.optJSONArray("precipitation_$it")?.optDouble(0, Double.NaN) })
+                }
+                val (prob, code) = correctHour(h.getJSONArray("precipitation_probability").optInt(0, 0), c.optInt("weather_code", 0), m)
                 cities[i].id to CityNow(
                     temp = c.optDouble("temperature_2m", 0.0),
                     wind = c.optDouble("wind_speed_10m", 0.0),
-                    code = c.optInt("weather_code", 0),
+                    code = code,
                     precipProb = prob,
                     elevation = o.optDouble("elevation").takeIf { !it.isNaN() },
                 )
@@ -171,7 +177,12 @@ object WeatherRepository {
         val url = "$FORECAST?latitude=${lats.joinToString(",")}&longitude=${lons.joinToString(",")}" +
             // Six hours back and twelve ahead for the timeline; wind for the moving streaks.
             "&hourly=precipitation,cloud_cover,cape,wind_speed_10m,wind_direction_10m&past_hours=6&forecast_hours=13&timezone=auto"
-        return Http.get(url, "grid2").map { body ->
+        // The other two models' rain over the same points and hours: the rain layer is the middle of the three.
+        val others = runCatching {
+            asArray(Http.get("$FORECAST?latitude=${lats.joinToString(",")}&longitude=${lons.joinToString(",")}" +
+                "&hourly=precipitation&models=${RAIN_MODELS.joinToString(",")}&past_hours=6&forecast_hours=13&timezone=auto", "grid_rain").value)
+        }.getOrNull()
+        return Http.get(url, "grid3").map { body ->
             val arr = asArray(body)
             var times = emptyList<LocalDateTime>()
             val precip = ArrayList<DoubleArray>()
@@ -182,7 +193,11 @@ object WeatherRepository {
             for (i in 0 until arr.length()) {
                 val h = arr.getJSONObject(i).getJSONObject("hourly")
                 if (i == 0) times = h.getJSONArray("time").strings().map(LocalDateTime::parse)
-                precip += h.getJSONArray("precipitation").doubles()
+                val base = h.getJSONArray("precipitation").doubles()
+                val oh = others?.optJSONObject(i)?.optJSONObject("hourly")
+                precip += if (oh == null) base else DoubleArray(base.size) { k ->
+                    majorityRain(listOf(base[k]) + RAIN_MODELS.map { oh.optJSONArray("precipitation_$it")?.optDouble(k, Double.NaN) })?.precip ?: Double.NaN
+                }
                 cloud += h.getJSONArray("cloud_cover").doubles()
                 cape += h.getJSONArray("cape").doubles()
                 wind += h.optJSONArray("wind_speed_10m")?.doubles() ?: DoubleArray(0)

@@ -88,3 +88,28 @@ test('the summary follows the corrected hours', () => {
   assert.match(summarize(f), /^أمطار متوقعة/);
   assert.match(summarize(fc()), /^لا أمطار متوقعة/);
 });
+
+import { parseCitiesNow, parseGrid, majorityRain, citiesRainUrl, gridRainUrl } from '../server/sources.js';
+
+test('the map cities follow the majority too', () => {
+  const cities = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const now = (precip, prob = 10, code = 1) => ({ current: { temperature_2m: 15, wind_speed_10m: 5, weather_code: code }, hourly: { precipitation_probability: [prob], precipitation: [precip] } });
+  const other = (e, g) => ({ hourly: { precipitation_ecmwf_ifs025: [e], precipitation_gfs_seamless: [g] } });
+  const out = parseCitiesNow([now(0), now(0), now(0.4, 30, 95)], cities, [other(0.5, 1.2), other(0.5, 0), other(0, 0)]);
+  assert.deepEqual([out.a.precipProb, out.a.code], [60, 61]); // two of three: rain
+  assert.deepEqual([out.b.precipProb, out.b.code], [10, 1]); // one of three: as it was
+  assert.deepEqual([out.c.precipProb, out.c.code], [30, 95]); // only the base: as it was
+  assert.equal(parseCitiesNow([now(0)], cities).a.precipProb, 10);
+  assert.match(citiesRainUrl(cities.map(() => ({ lat: 31, lon: 35 }))), /models=ecmwf_ifs025,gfs_seamless/);
+});
+
+test('the rain layer is the middle of the three models', () => {
+  assert.deepEqual(majorityRain([0, 1, 3]), { precip: 1, count: 2, total: 3 });
+  const pts = [[31, 35], [32, 35]];
+  const base = pts.map(() => ({ utc_offset_seconds: 0, hourly: { time: ['2026-12-04T18:00', '2026-12-04T19:00'], precipitation: [0, 2], cloud_cover: [0, 0], cape: [0, 0] } }));
+  const others = [{ hourly: { precipitation_ecmwf_ifs025: [1, 0], precipitation_gfs_seamless: [2, 0] } }, { hourly: { precipitation_ecmwf_ifs025: [0, 0], precipitation_gfs_seamless: [5, 0] } }];
+  const g = parseGrid(base, pts, new Date('2026-12-04T18:00Z'), others);
+  assert.deepEqual(g.precip, [[1, 0], [0, 0]]);
+  assert.deepEqual(parseGrid(base, pts, new Date('2026-12-04T18:00Z')).precip, [[0, 2], [0, 2]]);
+  assert.match(gridRainUrl(pts), /past_hours=6&forecast_hours=13/);
+});

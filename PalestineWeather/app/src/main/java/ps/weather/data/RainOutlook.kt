@@ -84,6 +84,22 @@ fun rainOutlook(
 
 private fun rainCode(mm: Double) = if (mm >= 2) 65 else if (mm >= 0.7) 63 else 61
 
+/** One place's hour by majority: the middle of the amounts given, and how many see rain. */
+data class MajorityRain(val precip: Double, val count: Int, val total: Int)
+
+fun majorityRain(values: List<Double?>): MajorityRain? {
+    val seen = values.filterNotNull().filter { !it.isNaN() }
+    if (seen.isEmpty()) return null
+    return MajorityRain(round1(median(seen)), seen.count { it >= WET_MM }, seen.size)
+}
+
+/** An hour's chance and sky corrected by majority (all three models needed): (probability, code). */
+fun correctHour(precipProb: Int, code: Int, m: MajorityRain?): Pair<Int, Int> {
+    if (m == null || m.total < 3 || m.count * 2 <= m.total) return precipProb to code
+    val prob = minOf(95, (if (m.count == m.total) 85 else 60) + if (m.precip >= 2) 5 else 0)
+    return maxOf(precipProb, prob) to (if (code >= 51) code else rainCode(maxOf(WET_MM, m.precip)))
+}
+
 /**
  * The forecast's hours corrected by the outlook: where most models see rain, the hour gets their
  * amount, a probability that says so and a rainy sky; the days those hours fall on follow.

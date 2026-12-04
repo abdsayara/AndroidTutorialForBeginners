@@ -210,20 +210,44 @@ export function citiesNowUrl(cities = CITIES) {
   return `${FORECAST}?latitude=${cities.map((c) => c.lat).join(',')}` +
     `&longitude=${cities.map((c) => c.lon).join(',')}` +
     '&current=temperature_2m,wind_speed_10m,weather_code' +
-    '&hourly=precipitation_probability&forecast_hours=1&timezone=auto';
+    '&hourly=precipitation_probability,precipitation&forecast_hours=1&timezone=auto';
 }
 
-export function parseCitiesNow(o, cities = CITIES) {
+/** The other two models' rain this hour for every city, to correct the map by majority. */
+export function citiesRainUrl(cities = CITIES) {
+  return `${FORECAST}?latitude=${cities.map((c) => c.lat).join(',')}` +
+    `&longitude=${cities.map((c) => c.lon).join(',')}` +
+    `&hourly=precipitation&models=${RAIN_MODELS.join(',')}&forecast_hours=1&timezone=auto`;
+}
+
+/** One place's hour by majority: the middle of the three amounts, and how many see rain. */
+export function majorityRain(values) {
+  const seen = values.filter((v) => v != null);
+  if (!seen.length) return null;
+  return { precip: round1(median(seen)), count: seen.filter((v) => v >= WET_MM).length, total: seen.length };
+}
+
+/** An hour corrected by majority, as applyRainMajority does for a forecast's hours. */
+export function correctHour({ precipProb, code }, m) {
+  if (!m || m.total < 3 || m.count * 2 <= m.total) return { precipProb, code };
+  const prob = Math.min(95, (m.count === m.total ? 85 : 60) + (m.precip >= 2 ? 5 : 0));
+  return { precipProb: Math.max(precipProb ?? 0, prob), code: wetCode(code) ? code : rainCode(Math.max(WET_MM, m.precip)) };
+}
+
+export function parseCitiesNow(o, cities = CITIES, models = null) {
   const arr = asArray(o);
+  const others = models ? asArray(models) : [];
   const out = {};
   cities.forEach((c, i) => {
     const x = arr[i];
     if (!x) return;
+    const base = { precipProb: num(x.hourly?.precipitation_probability?.[0]) ?? 0, code: num(x.current?.weather_code) ?? 0 };
+    // Where most of the three models see rain this hour, the city shows it too.
+    const m = others[i] && majorityRain([num(x.hourly?.precipitation?.[0]), ...RAIN_MODELS.map((id) => num(others[i].hourly?.[`precipitation_${id}`]?.[0]))]);
     out[c.id] = {
       temp: num(x.current?.temperature_2m),
       wind: num(x.current?.wind_speed_10m),
-      code: num(x.current?.weather_code) ?? 0,
-      precipProb: num(x.hourly?.precipitation_probability?.[0]) ?? 0,
+      ...correctHour(base, m),
       elevation: num(x.elevation),
     };
   });
@@ -246,7 +270,14 @@ export function gridUrl(points = gridPoints()) {
     '&hourly=precipitation,cloud_cover,cape,wind_speed_10m,wind_direction_10m&past_hours=6&forecast_hours=13&timezone=auto';
 }
 
-export function parseGrid(o, points = gridPoints(), now = new Date()) {
+/** The other two models' rain over the same grid and hours, for the majority. */
+export function gridRainUrl(points = gridPoints()) {
+  return `${FORECAST}?latitude=${points.map((p) => p[0]).join(',')}` +
+    `&longitude=${points.map((p) => p[1]).join(',')}` +
+    `&hourly=precipitation&models=${RAIN_MODELS.join(',')}&past_hours=6&forecast_hours=13&timezone=auto`;
+}
+
+export function parseGrid(o, points = gridPoints(), now = new Date(), models = null) {
   const arr = asArray(o);
   const times = arr[0]?.hourly?.time ?? [];
   const pick = (key) => arr.map((x) => (x.hourly?.[key] ?? []).map(num));
@@ -257,9 +288,17 @@ export function parseGrid(o, points = gridPoints(), now = new Date()) {
   if (nowIndex < 0) nowIndex = Math.max(0, times.length - 1);
   return {
     points, times, nowIndex,
-    precip: pick('precipitation'), cloud: pick('cloud_cover'), cape: pick('cape'),
+    precip: models ? majorityGrid(arr, asArray(models)) : pick('precipitation'), cloud: pick('cloud_cover'), cape: pick('cape'),
     wind: pick('wind_speed_10m'), windDir: pick('wind_direction_10m'),
   };
+}
+
+/** The rain layer by majority: each point and hour the middle of the three models' amounts. */
+function majorityGrid(arr, others) {
+  return arr.map((x, i) => (x.hourly?.precipitation ?? []).map((v, k) => {
+    const m = majorityRain([num(v), ...RAIN_MODELS.map((id) => num(others[i]?.hourly?.[`precipitation_${id}`]?.[k]))]);
+    return m ? m.precip : null;
+  }));
 }
 
 // ---------------------------------------------------------------- USGS earthquakes

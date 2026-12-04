@@ -145,9 +145,16 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       return cache.get(`air2_${c.id}`, 1800, costly(async () => S.parseAir(await cache.json(S.airUrl(c.lat, c.lon)))));
     },
 
-    '/api/now': async () => cache.get('cities_now', 900, async () => S.parseCitiesNow(await cache.json(S.citiesNowUrl()))),
+    // Both corrected by the majority of three models where the other two can be reached.
+    '/api/now': async () => cache.get('cities_now2', 900, async () => {
+      const [o, models] = await Promise.all([cache.json(S.citiesNowUrl()), cache.json(S.citiesRainUrl()).catch(() => null)]);
+      return S.parseCitiesNow(o, undefined, models);
+    }),
 
-    '/api/grid': async () => cache.get('grid2', 1800, async () => S.parseGrid(await cache.json(S.gridUrl()))),
+    '/api/grid': async () => cache.get('grid3', 1800, async () => {
+      const [o, models] = await Promise.all([cache.json(S.gridUrl()), cache.json(S.gridRainUrl()).catch(() => null)]);
+      return S.parseGrid(o, undefined, undefined, models);
+    }),
 
     '/api/quakes': async (q) => {
       const days = Number(q.get('days') ?? 7);
