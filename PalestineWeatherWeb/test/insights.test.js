@@ -127,3 +127,33 @@ test('moonPhase names the moon', async () => {
   assert.ok(full.lit > 0.98);
   assert.equal(moonPhase(new Date(Date.UTC(2000, 0, 14, 13, 34))).name, 'تربيع أول');
 });
+
+// ---------------------------------------------------------------- rain on its way
+
+import { isUnsettled, rainWatchText } from '../public/insights.js';
+
+test('rain on its way, in words, and nothing for an old or empty reading', () => {
+  const at = '2026-12-04T12:55:00Z';
+  const now = Date.parse(at) + 5 * 60_000;
+  assert.equal(rainWatchText({ state: 'now', level: 2, at }, now), 'أمطار متوسطة تهطل الآن في منطقتك');
+  assert.equal(rainWatchText({ state: 'soon', minutes: 20, level: 1, at }, now), 'أمطار خفيفة تقترب من منطقتك خلال نحو 20 دقيقة');
+  assert.equal(rainWatchText({ state: 'soon', minutes: 5, level: 3, at }, now), 'أمطار غزيرة تقترب من منطقتك خلال دقائق');
+  assert.equal(rainWatchText({ state: 'soon', minutes: 10, level: 1, at }, now), 'أمطار خفيفة تقترب من منطقتك خلال نحو 10 دقائق');
+  assert.equal(rainWatchText({ state: 'none', at }, now), null);
+  assert.equal(rainWatchText({ state: 'stable', at: null }, now), null);
+  assert.equal(rainWatchText({ state: 'now', level: 2, at }, Date.parse(at) + 40 * 60_000), null);
+  assert.equal(rainWatchText(null), null);
+});
+
+test('rain on its way replaces «no rain expected» in the day sentence', () => {
+  assert.equal(summarize(fc(), undefined, 'أمطار خفيفة تقترب من منطقتك خلال نحو 20 دقيقة'),
+    'أمطار خفيفة تقترب من منطقتك خلال نحو 20 دقيقة، أبرد من أمس بـ4 درجات.');
+});
+
+test('unsettled weather: a chance of rain or showers in the next 12 hours', () => {
+  const hours = (prob, code = 1) => Array.from({ length: 24 }, (_, i) => ({ time: `2026-12-04T${String(i).padStart(2, '0')}:00`, precipProb: prob, precip: 0, code }));
+  const at = { time: '2026-12-04T10:00' };
+  assert.equal(isUnsettled({ current: at, hours: hours(0) }), false);
+  assert.equal(isUnsettled({ current: at, hours: hours(30) }), true);
+  assert.equal(isUnsettled({ current: at, hours: hours(0, 80) }), true);
+});

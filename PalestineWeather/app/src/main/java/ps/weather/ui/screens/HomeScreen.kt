@@ -87,6 +87,9 @@ import ps.weather.data.Sky
 import ps.weather.data.rainNowcast
 import ps.weather.data.skyKind
 import ps.weather.data.summarize
+import ps.weather.data.isUnsettled
+import ps.weather.data.rainWatchText
+import ps.weather.data.RainWatchRepository
 import ps.weather.data.PlaceKind
 import ps.weather.data.WeatherRepository
 import ps.weather.ui.ShareCard
@@ -135,6 +138,16 @@ fun HomeScreen(
     val elevation = (load as? Load.Ok)?.value?.elevation ?: city.elevation
     LaunchedEffect(elevation) { elevation?.let(onElevation) }
     val air by produceState<AirInfo?>(null, city.id) { value = WeatherRepository.air(city.lat, city.lon) }
+    // Rain on its way (the radar), asked only while the weather is unsettled; a new reading every five minutes.
+    val fcNow = (load as? Load.Ok)?.value
+    val watch by produceState<String?>(null, city.id, fcNow) {
+        value = null
+        val fc = fcNow ?: return@produceState
+        while (isUnsettled(fc)) {
+            value = rainWatchText(RainWatchRepository.watch(city.lat, city.lon))
+            kotlinx.coroutines.delay(5 * 60_000L)
+        }
+    }
     val prayer by produceState<PrayerDay?>(null, city.id) {
         value = runCatching { PrayerRepository.today().value }.getOrNull()
     }
@@ -187,14 +200,14 @@ fun HomeScreen(
             }
         }
         item {
-            LoadBox(load, refresh) { fc -> HomeContent(fc, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts) }
+            LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts) }
         }
     }
 }
 
 @Composable
 private fun HomeContent(
-    fc: Forecast, air: AirInfo?, prayer: PrayerDay?, onHourly: () -> Unit, onOpenRoads: () -> Unit,
+    fc: Forecast, watch: String?, air: AirInfo?, prayer: PrayerDay?, onHourly: () -> Unit, onOpenRoads: () -> Unit,
     order: List<String>, hidden: Set<String>, onChange: (List<String>, Set<String>) -> Unit,
     onPrayer: () -> Unit, prefs: Prefs,
     onSatellite: () -> Unit, onReport: (Int) -> Unit, onReports: () -> Unit, onAlerts: () -> Unit,
@@ -265,7 +278,7 @@ private fun HomeContent(
             HeroChip(PwIcons.Wind, "${c.windSpeed.roundToInt()} كم/س ${windDirectionName(c.windDirection)}", Modifier.weight(1f))
         }
         HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
-        Text(summarize(fc), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.White, lineHeight = 24.sp)
+        Text(summarize(fc, watch = watch), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.White, lineHeight = 24.sp)
     }
 
     dustAlert(air)?.let { DustCard(it) }

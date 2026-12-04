@@ -134,6 +134,8 @@ private fun App(initialSub: Sub?) {
     fun selectCity(c: City) {
         city = c
         prefs.select(c)
+        // Rain-on-its-way alerts follow the chosen place's area.
+        ps.weather.push.Push.sync(context)
         WeatherWidget.refreshSoon(context)
         sub = null
         tab = Tab.HOME

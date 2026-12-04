@@ -1,0 +1,209 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { deflateSync } from 'node:zlib';
+import { decodePng } from '../server/png.js';
+import {
+  rainLevel, toPixel, kmPerPixel, motion, rainAt, assess, parseUnsettled, isUnsettledHours, unsettledUrl,
+} from '../server/nowcast.js';
+import { RADAR_BBOX } from '../server/imagery.js';
+import { CITIES } from '../server/cities.js';
+
+// ---------------------------------------------------------------- PNG
+
+function chunk(kind, body) {
+  const len = Buffer.alloc(4); len.writeUInt32BE(body.length);
+  return Buffer.concat([len, Buffer.from(kind, 'latin1'), body, Buffer.alloc(4)]);
+}
+
+/** A palette PNG, like the radar's: rows of palette indexes, each row with its own filter. */
+function palettePng(width, rows, palette, alphas, filters) {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0); ihdr.writeUInt32BE(rows.length, 4); ihdr[8] = 8; ihdr[9] = 3;
+  const raw = Buffer.concat(rows.map((r, y) => {
+    const f = filters[y] ?? 0;
+    const out = Buffer.from([f, ...r]);
+    if (f === 1) for (let x = r.length - 1; x >= 1; x--) out[x + 1] = (r[x] - r[x - 1]) & 255;
+    if (f === 2 && y > 0) for (let x = 0; x < r.length; x++) out[x + 1] = (r[x] - rows[y - 1][x]) & 255;
+    return out;
+  }));
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', ihdr),
+    chunk('PLTE', Buffer.from(palette.flat())), chunk('tRNS', Buffer.from(alphas)),
+    chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+test('a palette PNG with transparency and row filters is read pixel for pixel', () => {
+  const png = palettePng(3, [[0, 1, 2], [2, 1, 0]], [[0, 0, 0], [0, 180, 180], [0, 150, 60]], [0, 255, 255], [1, 2]);
+  const { width, height, rgba } = decodePng(png);
+  assert.equal(width, 3); assert.equal(height, 2);
+  assert.deepEqual([...rgba.subarray(0, 12)], [0, 0, 0, 0, 0, 180, 180, 255, 0, 150, 60, 255]);
+  assert.deepEqual([...rgba.subarray(12, 16)], [0, 150, 60, 255]);
+});
+
+test('a file that is not a PNG is refused', () => {
+  assert.throws(() => decodePng(Buffer.from('not a picture at all')));
+});
+
+// ---------------------------------------------------------------- colours and places
+
+test('radar colours as rain: transparent none, cyan light, green moderate, yellow and red heavy', () => {
+  assert.equal(rainLevel(0, 180, 180, 0), 0);
+  assert.equal(rainLevel(0, 181, 183, 255), 1);
+  assert.equal(rainLevel(30, 60, 220, 255), 1);
+  assert.equal(rainLevel(0, 151, 55, 255), 2);
+  assert.equal(rainLevel(240, 230, 0, 255), 3);
+  assert.equal(rainLevel(230, 20, 10, 255), 3);
+  assert.equal(rainLevel(120, 120, 120, 255), 0);
+});
+
+test('the radar picture corners are its box corners, and cities fall inside it', () => {
+  const [w, s, e, n] = RADAR_BBOX;
+  const nw = toPixel(n, w, 940, 940);
+  const se = toPixel(s, e, 940, 940);
+  assert.ok(Math.abs(nw.x) < 1e-6 && Math.abs(nw.y) < 1e-6);
+  assert.ok(Math.abs(se.x - 940) < 1e-6 && Math.abs(se.y - 940) < 1e-6);
+  for (const c of CITIES) {
+    const p = toPixel(c.lat, c.lon, 940, 940);
+    assert.ok(p.x > 0 && p.x < 940 && p.y > 0 && p.y < 940, c.id);
+  }
+  assert.ok(kmPerPixel(940) > 0.5 && kmPerPixel(940) < 0.7);
+});
+
+// ---------------------------------------------------------------- synthetic pictures
+
+const SIZE = 300;
+/** A blank picture with a square of rain (level) centred at (cx, cy), half-size r pixels. */
+function frame(cx, cy, r = 20, level = 2) {
+  const map = new Uint8Array(SIZE * SIZE);
+  for (let y = Math.max(0, cy - r); y < Math.min(SIZE, cy + r); y++)
+    for (let x = Math.max(0, cx - r); x < Math.min(SIZE, cx + r); x++) map[y * SIZE + x] = level;
+  return { width: SIZE, height: SIZE, map };
+}
+
+test('the movement of a rain area between two pictures is found', () => {
+  const m = motion(frame(100, 150, 30), frame(130, 144, 30));
+  assert.deepEqual(m, { dx: 30, dy: -6 });
+});
+
+test('too little rain gives no movement', () => {
+  assert.equal(motion(frame(100, 100, 3), frame(110, 100, 3)), null);
+});
+
+// A place whose pixel on a SIZE picture of the real box is known.
+const place = { id: 'x', lat: 0, lon: 0 };
+function at(x, y) {
+  // Inverse of toPixel for a SIZE x SIZE picture.
+  const [w, s, e, n] = RADAR_BBOX;
+  const merc = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+  const my = merc(n) - (y / SIZE) * (merc(n) - merc(s));
+  return { ...place, lon: w + (x / SIZE) * (e - w), lat: (Math.atan(Math.exp(my)) - Math.PI / 4) * (360 / Math.PI) };
+}
+
+test('rain over a place is "now", with its level', () => {
+  const p = at(150, 150);
+  assert.deepEqual(rainAt(frame(150, 150, 20, 3), p.lat, p.lon, null), { state: 'now', minutes: 0, level: 3 });
+});
+
+test('rain moving towards a place is "soon", with the minutes it takes', () => {
+  const p = at(150, 150);
+  // 40 px west of the place, moving 2 px a minute east: about 15-20 minutes away.
+  const r = rainAt(frame(105, 150, 10), p.lat, p.lon, { vx: 2, vy: 0 });
+  assert.equal(r.state, 'soon');
+  assert.ok(r.minutes >= 10 && r.minutes <= 20, String(r.minutes));
+});
+
+test('rain moving away from a place is nothing', () => {
+  const p = at(150, 150);
+  assert.deepEqual(rainAt(frame(105, 150, 10), p.lat, p.lon, { vx: -2, vy: 0 }), { state: 'none' });
+});
+
+const MIN = 60_000;
+const T = Date.parse('2026-12-04T12:55:00Z');
+
+test('rain approaching over half an hour is reported for the place', () => {
+  const p = at(150, 150);
+  const frames = [
+    { time: T - 30 * MIN, frame: frame(60, 150, 15) },
+    { time: T - 10 * MIN, frame: frame(100, 150, 15) },
+    { time: T, frame: frame(120, 150, 15) },
+  ];
+  const r = assess(frames, [p], T + MIN);
+  assert.equal(r.at, '2026-12-04T12:55:00.000Z');
+  assert.equal(r.results.x.state, 'soon');
+});
+
+test('an echo that appears in one picture only raises nothing', () => {
+  const p = at(150, 150);
+  const blank = { width: SIZE, height: SIZE, map: new Uint8Array(SIZE * SIZE) };
+  const frames = [
+    { time: T - 30 * MIN, frame: blank },
+    { time: T - 10 * MIN, frame: blank },
+    { time: T, frame: frame(150, 150, 15) },
+  ];
+  assert.equal(assess(frames, [p], T + MIN).results.x.state, 'none');
+});
+
+test('an old picture (radar off or late) says "off"', () => {
+  const p = at(150, 150);
+  const r = assess([{ time: T, frame: frame(150, 150) }], [p], T + 60 * MIN);
+  assert.deepEqual(r, { at: null, results: { x: { state: 'off' } } });
+  assert.equal(assess([], [p]).results.x.state, 'off');
+});
+
+// ---------------------------------------------------------------- unsettled weather
+
+test('settled hours read as settled; a chance of rain, rain or showers as unsettled', () => {
+  assert.equal(isUnsettledHours([{ precipProb: 5, precip: 0, code: 1 }]), false);
+  assert.equal(isUnsettledHours([{ precipProb: 25, precip: 0, code: 3 }]), true);
+  assert.equal(isUnsettledHours([{ precipProb: 0, precip: 0.3, code: 3 }]), true);
+  assert.equal(isUnsettledHours([{ precipProb: 0, precip: 0, code: 95 }]), true);
+});
+
+test('one forecast request covers every city, and each city gets its own answer', () => {
+  assert.equal(unsettledUrl().split('latitude=')[1].split('&')[0].split(',').length, CITIES.length);
+  const dry = { hourly: { time: ['a', 'b'], precipitation_probability: [0, 5], precipitation: [0, 0], weather_code: [0, 1] } };
+  const wet = { hourly: { time: ['a', 'b'], precipitation_probability: [10, 60], precipitation: [0, 1], weather_code: [3, 61] } };
+  const two = CITIES.slice(0, 2);
+  assert.deepEqual(parseUnsettled([dry, wet], two), { [two[0].id]: false, [two[1].id]: true });
+});
+
+// ---------------------------------------------------------------- the API
+
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Cache } from '../server/cache.js';
+import { makeRoutes } from '../server/index.js';
+
+async function routesWith(fetchImpl) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'pw-nc-'));
+  const routes = makeRoutes(new Cache(dir, fetchImpl), { list: async () => [] });
+  return { routes, done: () => rm(dir, { recursive: true, force: true }) };
+}
+const hoursOf = (prob) => ({ hourly: { time: ['a'], precipitation_probability: [prob], precipitation: [0], weather_code: [1] } });
+
+test('on a settled day the radar is not read at all', async () => {
+  const asked = [];
+  const { routes, done } = await routesWith(async (url) => {
+    asked.push(new URL(url).host);
+    return new Response(JSON.stringify(CITIES.map(() => hoursOf(0))), { headers: { 'Content-Type': 'application/json' } });
+  });
+  try {
+    const one = await routes['/api/nowcast'](new URLSearchParams('lat=31.53&lon=35.1'));
+    assert.equal(one.data.state, 'stable');
+    const all = await routes['/api/nowcast-areas'](new URLSearchParams());
+    assert.ok(Object.values(all.data.areas).every((a) => a.state === 'stable'));
+    assert.deepEqual([...new Set(asked)], ['api.open-meteo.com']);
+  } finally { await done(); }
+});
+
+test('on an unsettled day with the radar out of reach, the answer is "off", not an error', async () => {
+  const { routes, done } = await routesWith(async (url) => (new URL(url).host === 'api.open-meteo.com'
+    ? new Response(JSON.stringify(CITIES.map(() => hoursOf(70))), { headers: { 'Content-Type': 'application/json' } })
+    : new Response('down', { status: 503 })));
+  try {
+    const one = await routes['/api/nowcast'](new URLSearchParams('lat=31.53&lon=35.1'));
+    assert.equal(one.data.state, 'off');
+  } finally { await done(); }
+});
