@@ -58,6 +58,8 @@ import ps.weather.ui.components.WelcomeSheet
 import ps.weather.ui.components.Intro
 import ps.weather.ui.map.MapScreen
 import ps.weather.ui.screens.AboutScreen
+import ps.weather.ui.screens.DirectoryScreen
+import ps.weather.ui.screens.PlaceScreen
 import ps.weather.ui.screens.AlertsScreen
 import ps.weather.ui.screens.CitiesScreen
 import ps.weather.ui.screens.CurrencyScreen
@@ -125,6 +127,7 @@ private fun App(initialSub: Sub?) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var sub by rememberSaveable { mutableStateOf(initialSub) }
     var reportId by rememberSaveable { mutableStateOf(0) }
+    var placeId by rememberSaveable { mutableStateOf(0L) }
     var welcome by remember { mutableStateOf(!prefs.welcomed) }
     LaunchedEffect(Pw.sky) { prefs.lastSky = Pw.sky.name }
 
@@ -163,6 +166,7 @@ private fun App(initialSub: Sub?) {
         sub = when (sub) {
             null -> { tab = Tab.HOME; null }
             Sub.REPORT -> Sub.REPORTS
+            Sub.PLACE -> Sub.DIRECTORY
             Sub.FARM, Sub.FARM_SETUP -> Sub.FARMING
             else -> null
         }
@@ -188,6 +192,8 @@ private fun App(initialSub: Sub?) {
                 Sub.CURRENCY -> CurrencyScreen(back)
                 Sub.SATELLITE -> SatelliteScreen(city, back)
                 Sub.ABOUT -> AboutScreen(back)
+                Sub.DIRECTORY -> DirectoryScreen(onOpen = { placeId = it; sub = Sub.PLACE }, onBack = back)
+                Sub.PLACE -> PlaceScreen(placeId) { sub = Sub.DIRECTORY }
                 null -> when (tab) {
                     Tab.HOME -> HomeScreen(
                         city, prefs, onPickCity = { tab = Tab.CITIES }, onHourly = { sub = Sub.HOURLY },

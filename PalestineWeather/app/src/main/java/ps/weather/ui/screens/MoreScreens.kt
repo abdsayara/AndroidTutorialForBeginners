@@ -75,7 +75,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class Sub { FARMING, FARM, FARM_SETUP, HOURLY, PRAYER, ALERTS, REPORTS, REPORT, STATIONS, CURRENCY, SATELLITE, ABOUT }
+enum class Sub { FARMING, FARM, FARM_SETUP, HOURLY, PRAYER, ALERTS, REPORTS, REPORT, STATIONS, CURRENCY, SATELLITE, ABOUT, DIRECTORY, PLACE }
 
 // ---------------------------------------------------------------- "More" hub
 
@@ -87,6 +87,7 @@ fun MoreScreen(onOpen: (Sub) -> Unit) {
         Triple(Sub.PRAYER, PwIcons.Moon, "أوقات الصلاة والقبلة"),
         Triple(Sub.ALERTS, PwIcons.Bell, "التنبيهات السابقة"),
         Triple(Sub.REPORTS, PwIcons.News, "التقارير اليومية"),
+        Triple(Sub.DIRECTORY, PwIcons.Book, "دليل فلسطين: مطاعم، محلات، وزارات"),
         Triple(Sub.STATIONS, PwIcons.Thermometer, "محطات الطقس"),
         Triple(Sub.CURRENCY, PwIcons.Coins, "أسعار العملات"),
         Triple(Sub.ABOUT, PwIcons.Info, "عن التطبيق والشركة المطوّرة"),
