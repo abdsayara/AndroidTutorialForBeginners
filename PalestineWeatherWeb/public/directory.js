@@ -31,7 +31,7 @@ const openPill = (open) => (open == null ? '' : `<span class="dir-open ${open ? 
 function cardHtml(p) {
   const cat = meta?.categories.find((c) => c.id === p.category);
   const city = meta?.cities.find((c) => c.id === p.city)?.name;
-  const sub = [p.kind, p.address, !p.address ? city : null].filter(Boolean).join(' · ');
+  const sub = [p.kind, p.locality, p.address, !p.address && !p.locality ? city : null].filter(Boolean).join(' · ');
   return `<div class="dir-card">
     <a class="dir-main" href="/place?id=${p.id}" data-link>
       <span class="dir-ic" aria-hidden="true">${cat?.emoji ?? '📍'}</span>
@@ -66,7 +66,7 @@ async function list(el, ctx, cancelled) {
     el.querySelector('#cats').innerHTML = (meta?.categories ?? []).map((c) =>
       `<button class="pill" data-action="cat" data-id="${c.id}" aria-pressed="${state.cat === c.id}">${c.emoji} ${esc(c.name)}</button>`).join('');
     el.querySelector('#cities').innerHTML = `<button class="pill" data-action="city" data-id="" aria-pressed="${!state.city}">كل المدن</button>`
-      + (meta?.cities ?? []).map((c) => `<button class="pill" data-action="city" data-id="${c.id}" aria-pressed="${state.city === c.id}">${esc(c.name)}</button>`).join('');
+      + (meta?.cities ?? []).filter((c) => c.count > 0).map((c) => `<button class="pill" data-action="city" data-id="${c.id}" aria-pressed="${state.city === c.id}">${esc(c.name)}</button>`).join('');
   };
 
   const query = () => {
@@ -193,7 +193,7 @@ function placeHtml(d) {
       <div class="dir-body">
         <h2>${esc(d.name)}</h2>
         ${d.nameEn && d.nameEn !== d.name ? `<div class="tiny muted" dir="auto">${esc(d.nameEn)}</div>` : ''}
-        <div class="small muted dir-kind">${esc([d.kind ?? d.categoryName, d.cityName].filter(Boolean).join(' · '))} ${openPill(d.open)}</div>
+        <div class="small muted dir-kind">${esc([d.kind ?? d.categoryName, d.locality, d.cityName].filter((x, i, a) => x && a.indexOf(x) === i).join(' · '))} ${openPill(d.open)}</div>
         ${acts.length ? `<div class="dir-acts" style="grid-template-columns:repeat(${acts.length},1fr)">${acts.join('')}</div>` : ''}
         <div>
           ${row('العنوان', d.address ? esc(d.address) : '')}

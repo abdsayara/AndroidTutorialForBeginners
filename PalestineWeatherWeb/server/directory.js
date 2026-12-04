@@ -13,7 +13,7 @@ export const SNAPSHOT = path.join(ROOT, 'data', 'directory.json');
 // The publishable key only reads the active places (row-level security); it is meant to be public.
 export const DB_URL = process.env.DIRECTORY_URL ?? 'https://punxhbziwpaystcfupth.supabase.co';
 export const DB_KEY = process.env.DIRECTORY_KEY ?? 'sb_publishable_4xUMnGU4FXfN1flCswaEPQ_x9-rpi2o';
-const COLS = 'id,name,name_en,category,kind,city,lat,lon,address,phones,whatsapp,website,facebook,email,opening_hours,cuisine,extra,sources,verified';
+const COLS = 'id,name,name_en,category,kind,city,locality,lat,lon,address,phones,whatsapp,website,facebook,email,opening_hours,cuisine,extra,sources,verified';
 
 export const CATEGORIES = [
   { id: 'food', name: 'مطاعم ومقاهٍ', emoji: '🍽️' },
@@ -40,6 +40,7 @@ export const DIR_CITIES = [
   { id: 'salfit', name: 'سلفيت', lat: 32.085, lon: 35.180 },
   { id: 'jericho', name: 'أريحا', lat: 31.857, lon: 35.444 },
   { id: 'tubas', name: 'طوباس', lat: 32.321, lon: 35.369 },
+  { id: 'northgaza', name: 'شمال غزة', lat: 31.540, lon: 34.500 },
   { id: 'gaza', name: 'غزة', lat: 31.502, lon: 34.467 },
   { id: 'deirbalah', name: 'دير البلح', lat: 31.418, lon: 34.351 },
   { id: 'khanyounis', name: 'خان يونس', lat: 31.346, lon: 34.306 },
@@ -179,7 +180,7 @@ export const readSnapshot = async () => JSON.parse(await readFile(SNAPSHOT, 'utf
 
 /** Places made ready for searching: the normalised names and the parsed hours, once. */
 export function prepare(rows) {
-  return rows.map((r) => ({ ...r, _n: norm(`${r.name} ${r.name_en ?? ''}`), _k: norm(kindName(r.kind) ?? ''), _h: parseHours(r.opening_hours) }));
+  return rows.map((r) => ({ ...r, _n: norm(`${r.name} ${r.name_en ?? ''}`), _k: norm(`${kindName(r.kind) ?? ''} ${r.locality ?? ''}`), _h: parseHours(r.opening_hours) }));
 }
 
 const km = (a, b, c, d) => {
@@ -199,7 +200,7 @@ export const cleanAddress = (a) => {
 /** What a list shows of a place. */
 function card(p, now, from) {
   return {
-    id: p.id, name: p.name, category: p.category, kind: kindName(p.kind), city: p.city,
+    id: p.id, name: p.name, category: p.category, kind: kindName(p.kind), city: p.city, locality: p.locality ?? null,
     address: cleanAddress(p.address), phone: p.phones?.[0] ?? null, open: openAt(p._h, now),
     km: from && p.lat != null ? Math.round(km(from.lat, from.lon, p.lat, p.lon) * 10) / 10 : null,
   };
@@ -229,11 +230,12 @@ export function search(places, { cat, city, q, lat, lon, open, offset = 0, limit
 export function details(p, now = palestineClock()) {
   const sources = (p.sources ?? []).map((s) => (s.src === 'osm'
     ? { name: 'OpenStreetMap', url: `https://www.openstreetmap.org/${s.ref}` }
-    : s.src === 'wikidata' ? { name: 'Wikidata', url: `https://www.wikidata.org/wiki/${s.ref}` } : { name: s.src, url: null }));
+    : s.src === 'wikidata' ? { name: 'Wikidata', url: `https://www.wikidata.org/wiki/${s.ref}` }
+      : { name: s.name ?? s.src ?? 'مصدر', url: safeUrl(s.url) }));
   const cat = CATEGORIES.find((c) => c.id === p.category);
   return {
     id: p.id, name: p.name, nameEn: p.name_en, category: p.category, categoryName: cat?.name ?? null, emoji: cat?.emoji ?? '📍',
-    kind: kindName(p.kind), city: p.city, cityName: DIR_CITIES.find((c) => c.id === p.city)?.name ?? null,
+    kind: kindName(p.kind), city: p.city, cityName: DIR_CITIES.find((c) => c.id === p.city)?.name ?? null, locality: p.locality ?? null,
     lat: p.lat, lon: p.lon, address: cleanAddress(p.address), phones: p.phones ?? [], whatsapp: p.whatsapp, website: safeUrl(p.website),
     facebook: safeUrl(p.facebook), email: p.email, cuisine: p.cuisine, extra: p.extra ?? {},
     hours: hoursRows(p._h), hoursText: p._h ? null : p.opening_hours, open: openAt(p._h, now), today: now.day,
