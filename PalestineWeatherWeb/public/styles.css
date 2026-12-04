@@ -1264,25 +1264,6 @@ html:root[data-theme="light"] .link-btn.danger { color: var(--red); }
 .ol-conf.high { background: rgba(47, 191, 113, 0.22); }
 .ol-conf.medium { background: rgba(224, 160, 32, 0.24); }
 .ol-conf.low { background: rgba(208, 80, 58, 0.22); }
-.md { display: flex; gap: 2px; }
-.md i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0.22; }
-.md i.on { opacity: 1; background: var(--link, var(--blue)); }
-.rm { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-.rm-row { display: flex; align-items: center; gap: 8px; }
-.rm-row.dry .rm-name, .rm-row.dry .rm-sum { opacity: 0.6; }
-.rm-name { width: 92px; font-size: 13px; flex: none; white-space: nowrap; }
-.rm-sum { width: 52px; font-size: 12px; text-align: end; flex: none; color: var(--muted); }
-.rm-cells, .rm-axis { flex: 1; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 2px; min-width: 0; }
-.rm-cells i { height: 18px; border-radius: 3px; background: rgba(127, 127, 127, 0.14); }
-.rm-cells i.none { background: transparent; }
-.rm-cells i.band { box-shadow: inset 0 0 0 2px #F2B33D; }
-.rm-axis span { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: visible; }
-:is(.rm-cells, .rm-key) i.r1 { background: #8FD3FF; }
-:is(.rm-cells, .rm-key) i.r2 { background: #3C9BEA; }
-:is(.rm-cells, .rm-key) i.r3 { background: #1D5FC4; }
-.rm-key { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
-.rm-key i { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
-@media (max-width: 420px) { .rm-name { width: 80px; font-size: 12px; } .rm-sum { width: 44px; } }
 
 /* ---------------------------------------------------------------- rain on its way (the radar) */
 .radar { display: flex; flex-direction: column; gap: 8px; }

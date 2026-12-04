@@ -129,7 +129,6 @@ fun HomeScreen(
     onReport: (Int) -> Unit = {},
     onReports: () -> Unit = {},
     onElevation: (Double) -> Unit = {},
-    onRain: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var order by remember { mutableStateOf(homeOrder(prefs.homeOrder)) }
@@ -204,7 +203,7 @@ fun HomeScreen(
             }
         }
         item {
-            LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts, onRain) }
+            LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts) }
         }
     }
 }
@@ -215,7 +214,6 @@ private fun HomeContent(
     order: List<String>, hidden: Set<String>, onChange: (List<String>, Set<String>) -> Unit,
     onPrayer: () -> Unit, prefs: Prefs,
     onSatellite: () -> Unit, onReport: (Int) -> Unit, onReports: () -> Unit, onAlerts: () -> Unit,
-    onRain: () -> Unit,
 ) {
     val aqi = air?.aqi
     val now = fc.nowIndex
@@ -294,7 +292,7 @@ private fun HomeContent(
     val fresh = watch?.takeIf { it.at != null && System.currentTimeMillis() - it.at.toEpochMilli() <= 30 * 60_000L }
     if (fresh != null && (fresh.wet || fresh.nearby.any { it.wet })) RadarCard(fresh)
     // Rain the radar sees coming here speaks louder than the models' guess.
-    if (nc == null && fresh?.wet != true) outlookText(fc.rainOutlook, fc.currentTime ?: LocalDateTime.now())?.let { OutlookCard(it, onRain) }
+    if (nc == null && fresh?.wet != true) outlookText(fc.rainOutlook, fc.currentTime ?: LocalDateTime.now())?.let { OutlookCard(it) }
 
     val nowTime = fc.currentTime ?: LocalDateTime.now()
     // The sections the person keeps, in the order they chose.
@@ -381,7 +379,6 @@ private fun HoursSection(fc: Forecast, onHourly: () -> Unit) {
                     WeatherIcon(h.code, isDay = h.isDay, size = 22.dp, cloudColor = if (isNow) Color.White else Pw.Muted)
                     Text(deg(h.temp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = fg)
                     if (h.precipProb >= 20) Text("${h.precipProb}%", fontSize = 11.sp, color = if (isNow) Color.White else Pw.Blue)
-                    ModelDots(fc.rainOutlook, h.time)
                 }
             }
         }
@@ -717,11 +714,10 @@ private fun NowcastCard(nc: Nowcast) {
 
 /** The models' rain outlook: what, when, how sure, and the way to the side-by-side view. */
 @Composable
-internal fun OutlookCard(ot: ps.weather.data.OutlookText, onOpen: () -> Unit) {
+internal fun OutlookCard(ot: ps.weather.data.OutlookText) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (Pw.glass) Pw.BlueTint else Color(0xFFF3F8FC))
-            .border(1.dp, if (Pw.glass) Pw.Blue.copy(alpha = 0.32f) else Color(0xFFCFE2F1), RoundedCornerShape(20.dp))
-            .clickable(role = Role.Button, onClick = onOpen).padding(16.dp),
+            .border(1.dp, if (Pw.glass) Pw.Blue.copy(alpha = 0.32f) else Color(0xFFCFE2F1), RoundedCornerShape(20.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -729,11 +725,7 @@ internal fun OutlookCard(ot: ps.weather.data.OutlookText, onOpen: () -> Unit) {
             Text(ot.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(ot.detail, fontSize = 13.sp, color = Pw.Muted, lineHeight = 20.sp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            ConfidencePill(ot.confidence, ot.confidenceShort)
-            Spacer(Modifier.weight(1f))
-            Text("التفاصيل", color = Pw.Link, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-        }
+        ConfidencePill(ot.confidence, ot.chance)
     }
 }
 
@@ -769,19 +761,6 @@ internal fun RadarCard(w: ps.weather.data.RainWatch) {
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(Pw.Muted.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
-        }
-    }
-}
-
-/** Under an hour: one dot a model, filled for each that sees rain in it. */
-@Composable
-private fun ModelDots(ol: ps.weather.data.RainOutlook?, time: LocalDateTime) {
-    if (ol == null || ol.agree < 1) return
-    val i = ol.times.indexOf(time).takeIf { it >= 0 } ?: return
-    val n = ol.counts[i]
-    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        repeat(ol.total) { k ->
-            Box(Modifier.size(4.dp).clip(CircleShape).background(if (k < n) Pw.Link else Pw.Muted.copy(alpha = 0.3f)))
         }
     }
 }
@@ -831,4 +810,11 @@ private fun EarlyWarningCard(a: ps.weather.data.AlertRecord, onOpen: () -> Unit 
             }
         }
     }
+}
+
+/** How likely the rain is, in a coloured pill. */
+@Composable
+internal fun ConfidencePill(confidence: String, text: String) {
+    val bg = when (confidence) { "high" -> Color(0x382FBF71); "medium" -> Color(0x3DE0A020); else -> Color(0x38D0503A) }
+    Text(text, fontSize = 12.sp, modifier = Modifier.clip(RoundedCornerShape(50)).background(bg).padding(horizontal = 10.dp, vertical = 3.dp))
 }

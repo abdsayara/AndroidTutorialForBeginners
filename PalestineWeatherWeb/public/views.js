@@ -324,7 +324,6 @@ function homeBody(fc, air, prayer) {
       ${weatherIcon(h.code, { isDay: h.isDay, size: 22, cloudColor: i === 0 ? '#fff' : 'var(--muted)' })}
       <span class="t">${F.deg(h.temp)}</span>
       ${h.precipProb >= 20 ? `<span class="p">${h.precipProb}%</span>` : ''}
-      ${modelDots(fc.rainOutlook, h.time)}
     </div>`).join('');
 
   // Today's bar carries a dot at the temperature right now.
@@ -352,13 +351,13 @@ function homeBody(fc, air, prayer) {
       <div class="row tiny muted"><span class="grow">الآن</span><span>بعد ساعتين</span></div>
     </section>` : '';
 
-  // Two or more models see rain the forecast alone may miss (the nowcast speaks for the next two hours).
+  // Rain most models agree on (the nowcast speaks for the next two hours).
   const ot = nc ? null : outlookText(fc.rainOutlook, nowIso);
   const outlook = ot ? `
-    <section class="card nowcast outlook" aria-label="المطر حسب النماذج">
+    <section class="card nowcast outlook" aria-label="المطر المتوقع">
       <div class="row">${icon('drop', 20)}<strong class="grow">${esc(ot.title)}</strong></div>
       <div class="small">${esc(ot.detail)}</div>
-      <div class="row"><span class="ol-conf ${ot.confidence}" title="${esc(ot.confidenceText)}">${esc(ot.confidenceShort)}</span><span class="grow"></span><a class="link-btn" href="/rain" data-link>التفاصيل</a></div>
+      <div class="row"><span class="ol-conf ${ot.confidence}">${esc(ot.chance)}</span></div>
     </section>` : '';
 
   // The UV index now (nothing at night), with the day's highest beside it when it differs.
@@ -640,67 +639,6 @@ function radarCard(w) {
     <div class="row">${icon('drop', 20)}<strong class="grow">${esc(title)}</strong></div>
     <div class="small muted">${esc(move)}من صور الرادار · تتحدّث كل 5 دقائق</div>
     ${near.length ? `<div class="radar-eta">${near.map((r) => `<span><b>${esc(r.name)}</b> ${esc(when(r))}</span>`).join('')}</div>` : ''}`;
-}
-
-// ---------------------------------------------------------------- rain: the models side by side
-
-/** Under an hour: one dot a model, filled for each that sees rain in it. */
-function modelDots(ol, time) {
-  if (!ol || ol.agree < 1) return '';
-  const n = ol.hours.find((x) => x.time === time)?.count;
-  if (n == null) return '';
-  return `<span class="md" title="${n} من ${ol.total} نماذج ترى مطراً">${Array.from({ length: ol.total }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
-}
-
-async function rainModels(el, ctx, cancelled) {
-  const city = ctx.city;
-  el.innerHTML = `<div class="page">${header('متى يبدأ المطر؟', city.name, { back: true })}<div id="slot"></div></div>`;
-  const slot = el.querySelector('#slot');
-  const draw = (fc) => {
-    const ol = fc.rainOutlook;
-    if (!ol) {
-      slot.innerHTML = '<section class="card"><p class="muted">مقارنة النماذج غير متاحة الآن. جرّب بعد قليل.</p></section>';
-      return;
-    }
-    const nowIso = fc.current.time;
-    const ot = outlookText(ol, nowIso);
-    const n = ol.times.length;
-    const cell = (mm) => (mm == null ? 'none' : mm >= 2 ? 'r3' : mm >= 0.7 ? 'r2' : mm >= 0.2 ? 'r1' : '');
-    const inBand = (t) => ot && t >= ol.from && t <= ol.to;
-    // Every sixth hour named along the bottom.
-    const axis = ol.times.map((t, i) => `<span>${i % 6 === 0 ? F.hourLabel(t) : ''}</span>`).join('');
-    const rows = ol.models.map((m) => `
-      <div class="rm-row${m.sees ? '' : ' dry'}">
-        <span class="rm-name" title="${esc(m.label)}">${esc(m.id === 'best_match' ? m.label : m.label.split(' ')[0])}</span>
-        <div class="rm-cells" style="--n:${n}">${m.precip.map((mm, i) => `<i class="${cell(mm)}${inBand(ol.times[i]) ? ' band' : ''}" title="${F.hourLabel(ol.times[i])}: ${mm ?? '—'} ملم"></i>`).join('')}</div>
-        <span class="rm-sum">${m.total} ملم</span>
-      </div>`).join('');
-    const line = (k, v) => `<div class="row"><span class="muted" style="width:72px">${k}</span><strong class="grow">${v}</strong></div>`;
-    slot.innerHTML = `
-      <section class="card">
-        <h2>كل نموذج ومتى يرى المطر</h2>
-        <p class="small muted">الساعات الـ${n} القادمة · المربع الأزرق = ساعة ممطرة${ot ? ' · الإطار الأصفر = بداية المطر حسب أغلب النماذج' : ''}</p>
-        <div class="rm">${rows}
-          <div class="rm-row"><span class="rm-name"></span><div class="rm-axis" style="--n:${n}">${axis}</div><span class="rm-sum"></span></div>
-        </div>
-        <div class="rm-key small muted"><i class="r1"></i> خفيف <i class="r2"></i> متوسط <i class="r3"></i> غزير</div>
-      </section>
-      <section class="card">
-        <h2>الخلاصة</h2>
-        ${ot ? `${line('البداية', esc(ot.title.replace(/^(مطر محتمل|أمطار متوقعة) /, '')) + ` <span class="muted small">(${ol.from === ol.to ? F.hourLabel(ol.from) : `${F.hourLabel(ol.from)} – ${F.hourLabel(ol.to)}`})</span>`)}
-          ${line('الأغزر', `نحو ${F.hourLabel(ol.peak)} ${esc(F.relativeDay(ol.peak))}`)}
-          ${line('الكمية', `${ol.amountMin === ol.amountMax ? ol.amountMin : `${ol.amountMin} – ${ol.amountMax}`} ملم`)}
-          ${line('الاتفاق', `${ol.agree} من ${ol.total} نماذج <span class="ol-conf ${ot.confidence}">${esc(ot.confidenceText)}</span>`)}`
-        : `<p>${ol.agree === 1 ? 'نموذج واحد فقط يرى مطراً، والبقية لا — لا نتوقع مطراً يُذكر.' : 'لا يرى أي نموذج مطراً يُذكر في الساعات القادمة.'}</p>`}
-      </section>
-      <section class="card"><p class="small muted">نقارن توقع الموقع بنموذجين عالميين آخرين: الأوروبي والأمريكي (بيانات Open-Meteo). عندما يتفق اثنان أو أكثر على المطر ننبّهك، حتى لو بقي التوقع الأساسي جافاً. وعندما يقترب المطر فعلاً، يتولى الرادار التوقيت الدقيق.</p></section>`;
-  };
-  const run = async () => {
-    const fc = await load(slot, `/api/forecast?${ctx.placeQuery()}`, () => '', cancelled);
-    if (fc) draw(fc);
-  };
-  run();
-  return actions(el, { retry: run });
 }
 
 // ---------------------------------------------------------------- hourly
@@ -1706,7 +1644,6 @@ async function farmSetup(el, ctx, cancelled) {
 export const views = {
   '/': home,
   '/hourly': hourly,
-  '/rain': rainModels,
   '/cities': cities,
   '/farming': farming,
   '/more': more,

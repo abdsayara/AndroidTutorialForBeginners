@@ -107,24 +107,31 @@ export function whenWords(iso, nowIso) {
   return `غداً ${DAY_PART(h)}`;
 }
 
+/** The hour after this one, as a local time string. */
+const nextHour = (iso) => new Date(Date.parse(`${String(iso).slice(0, 13)}:00Z`) + 3600e3).toISOString().slice(0, 16);
+
+/** How likely the rain is, said plainly. */
+export const CHANCE = { high: 'احتمال عالٍ', medium: 'احتمال متوسط', low: 'احتمال ضعيف' };
+
 /**
- * The models' rain outlook in words, or null when fewer than two of them see rain.
- * `title`: "مطر محتمل الليلة"; `detail`: how many agree, when it starts and how much.
+ * The majority's rain in words, or null when no hour has most models seeing rain.
+ * `title`: "أمطار متوقعة الليلة"; `detail`: when it starts, peaks and stops, and how much.
  */
 export function outlookText(ol, nowIso) {
-  if (!ol || ol.agree < 2 || !ol.from) return null;
-  const nowKey = String(nowIso).slice(0, 13);
-  const all = ol.agree === ol.total;
-  const started = ol.from.slice(0, 13) <= nowKey;
-  const title = started ? (all ? 'أمطار في هذه الساعات' : 'أمطار محتملة في هذه الساعات') : `${all ? 'أمطار متوقعة' : 'مطر محتمل'} ${whenWords(ol.from, nowIso)}`;
-  const range = ol.from === ol.to ? `نحو ${hour12(ol.from)}` : `بين ${hour12(ol.from)} و${hour12(ol.to)}`;
-  const amount = ol.amountMin === ol.amountMax ? `${ol.amountMin}` : `${ol.amountMin}–${ol.amountMax}`;
+  if (!ol?.from) return null;
+  const started = ol.from.slice(0, 13) <= String(nowIso).slice(0, 13);
+  const sure = ol.confidence === 'high';
+  const title = started
+    ? (sure ? 'أمطار في هذه الساعات' : 'أمطار محتملة في هذه الساعات')
+    : `${sure ? 'أمطار متوقعة' : ol.confidence === 'low' ? 'زخات خفيفة محتملة' : 'مطر محتمل'} ${whenWords(ol.from, nowIso)}`;
+  const steps = [started ? 'مستمرة الآن' : `تبدأ نحو ${hour12(ol.from)}`];
+  if (ol.peak && ol.peak !== ol.from && ol.peak !== ol.to) steps.push(`وتشتد نحو ${hour12(ol.peak)}`);
+  if (ol.to !== ol.from || started) steps.push(`وتتوقف قرابة ${hour12(nextHour(ol.to))}`);
   return {
     title,
-    detail: `${ol.agree} من ${ol.total} نماذج ${started ? 'ترى المطر الآن' : `تتوقع بدايته ${range}`} · نحو ${amount} ملم`,
+    detail: `${steps.join('، ')} · نحو ${ol.amount} ملم`,
     confidence: ol.confidence,
-    confidenceShort: { high: 'ثقة عالية', medium: 'ثقة متوسطة', low: 'ثقة منخفضة' }[ol.confidence],
-    confidenceText: { high: 'ثقة عالية — النماذج متفقة', medium: 'ثقة متوسطة — النماذج مختلفة في التوقيت', low: 'ثقة منخفضة — أغلب النماذج لا ترى مطراً' }[ol.confidence],
+    chance: CHANCE[ol.confidence],
   };
 }
 
@@ -133,7 +140,6 @@ export function summarize(fc, nowIso, watch = null) {
   const today = fc.days?.[0];
   const parts = [];
   const nowKey = String(nowIso ?? fc.current?.time ?? '').slice(0, 13);
-  const todayDate = String(nowIso ?? fc.current?.time ?? '').slice(0, 10);
   const next = (fc.hours ?? []).filter((h) => h.time.slice(0, 13) >= nowKey).slice(0, 24);
   const rain = next.find((h) => h.precipProb >= 50 && h.precip >= 0.2);
   // The 15-minute nowcast is the sharper reading for the next two hours: it wins.
@@ -143,13 +149,8 @@ export function summarize(fc, nowIso, watch = null) {
     parts.push(watch);
   } else if (nc) {
     parts.push(nc.kind === 'raining' ? 'مطر في هذه الأثناء' : 'مطر قريب خلال الساعتين القادمتين');
-  } else if (outlookText(fc.rainOutlook, nowIso ?? fc.current?.time) && !(rain && rain.time < fc.rainOutlook.from)) {
-    // Two or more models see rain: say it, even when the forecast alone stays dry or sees it later.
-    parts.push(outlookText(fc.rainOutlook, nowIso ?? fc.current?.time).title);
   } else if (rain) {
-    const h = Number(rain.time.slice(11, 13));
-    const when = rain.time.slice(0, 10) === todayDate ? `اليوم ${DAY_PART(h)}` : `غداً ${DAY_PART(h)}`;
-    parts.push(rain.time.slice(0, 13) === nowKey ? 'أمطار في هذه الساعات' : `أمطار متوقعة ${when}`);
+    parts.push(rain.time.slice(0, 13) === nowKey ? 'أمطار في هذه الساعات' : `أمطار متوقعة ${whenWords(rain.time, nowIso ?? fc.current?.time)}`);
   } else {
     parts.push('لا أمطار متوقعة في الساعات القادمة');
   }

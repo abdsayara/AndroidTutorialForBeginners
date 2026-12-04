@@ -45,7 +45,7 @@ test('summarize names the rain to come and the change from yesterday', () => {
     { time: '2026-11-10T13:00', precipProb: 10, precip: 0 },
     { time: '2026-11-10T21:00', precipProb: 70, precip: 1.2 },
   ];
-  assert.equal(summarize(fc({ hours, yesterday: { max: 17 } })), 'أمطار متوقعة اليوم ليلاً.');
+  assert.equal(summarize(fc({ hours, yesterday: { max: 17 } })), 'أمطار متوقعة الليلة.');
   const tomorrow = [{ time: '2026-11-11T08:00', precipProb: 80, precip: 2 }];
   assert.equal(summarize(fc({ hours: tomorrow, yesterday: null, days: [{ max: 36, min: 20 }] })), 'أمطار متوقعة غداً صباحاً، حرارة مرتفعة نهاراً.');
   assert.equal(summarize(fc({ yesterday: { max: 16 } })), 'لا أمطار متوقعة في الساعات القادمة، أدفأ من أمس بـدرجتين.');

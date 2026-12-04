@@ -95,10 +95,6 @@ fun localClock(t: java.time.Instant): String {
     return "${if (h == 0) 12 else h}:${"%02d".format(local.minute)} ${if (local.hour < 12) "ص" else "م"}"
 }
 
-private fun dayPart(h: Int) = when {
-    h < 5 -> "فجراً"; h < 11 -> "صباحاً"; h < 14 -> "ظهراً"; h < 17 -> "بعد الظهر"; h < 20 -> "مساءً"; else -> "ليلاً"
-}
-
 /** One or two short sentences a person would say about the day. */
 fun summarize(fc: Forecast, now: LocalDateTime = fc.currentTime ?: LocalDateTime.now(), watch: String? = null): String {
     val parts = ArrayList<String>()
@@ -112,13 +108,7 @@ fun summarize(fc: Forecast, now: LocalDateTime = fc.currentTime ?: LocalDateTime
         // Rain seen on its way wins over the model: it is observed, not forecast.
         watch != null -> parts += watch
         nc != null -> parts += if (nc.raining) "مطر في هذه الأثناء" else "مطر قريب خلال الساعتين القادمتين"
-        // Two or more models see rain: say it, even when the forecast alone stays dry or sees it later.
-        outlookText(fc.rainOutlook, now) != null && !(rain != null && fc.rainOutlook?.from != null && rain.time.isBefore(fc.rainOutlook.from)) ->
-            parts += outlookText(fc.rainOutlook, now)!!.title
-        rain != null -> parts += if (rain.time == hourNow) "أمطار في هذه الساعات" else {
-            val day = if (rain.time.toLocalDate() == now.toLocalDate()) "اليوم" else "غداً"
-            "أمطار متوقعة $day ${dayPart(rain.time.hour)}"
-        }
+        rain != null -> parts += if (rain.time == hourNow) "أمطار في هذه الساعات" else "أمطار متوقعة ${whenWords(rain.time, now)}"
         else -> parts += "لا أمطار متوقعة في الساعات القادمة"
     }
     val yMax = fc.yesterdayMax

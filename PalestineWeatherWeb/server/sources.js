@@ -78,26 +78,22 @@ function parseForecastLists(o, c, h, d) {
   };
 }
 
-// ---------------------------------------------------------------- rain: several models side by side
+// ---------------------------------------------------------------- rain: the majority of three models
 //
-// One model alone can miss rain the others see (or see it hours late). Asking two more for the
-// next day and a half, and counting how many agree, gives an earlier and more honest warning.
+// One model alone can miss rain the others see (or see it hours late). Two more are asked for the
+// next day and a half; an hour is rainy when most of the three see rain in it, and the forecast's
+// own hours are corrected to match. Which model said what is never shown, only what most agree on.
 
-/** The extra models asked, with the names shown. The site's own forecast ("best match") is the third. */
-export const RAIN_MODELS = [
-  ['ecmwf_ifs025', 'الأوروبي ECMWF'],
-  ['gfs_seamless', 'الأمريكي GFS'],
-];
-const BEST_MATCH = ['best_match', 'توقعنا الأساسي'];
-/** An hour is wet from this much rain (mm); a model "sees rain" from this much over the window. */
+/** The extra models asked. The site's own forecast ("best match") is the third. */
+export const RAIN_MODELS = ['ecmwf_ifs025', 'gfs_seamless'];
+/** An hour is wet from this much rain (mm). */
 const WET_MM = 0.2;
-const SEES_MM = 1;
 /** Hours ahead the models are compared over. */
 export const OUTLOOK_HOURS = 24;
 
 export function rainModelsUrl(lat, lon) {
   return `${FORECAST}?latitude=${lat}&longitude=${lon}&hourly=precipitation` +
-    `&models=${RAIN_MODELS.map(([id]) => id).join(',')}&forecast_hours=36&timezone=auto`;
+    `&models=${RAIN_MODELS.join(',')}&forecast_hours=36&timezone=auto`;
 }
 
 /** Each model's hourly rain, keyed by local time; a model with no numbers at all is left out. */
@@ -105,53 +101,84 @@ export function parseRainModels(o) {
   const h = o?.hourly ?? {};
   const times = h.time ?? [];
   const models = [];
-  for (const [id, label] of RAIN_MODELS) {
+  for (const id of RAIN_MODELS) {
     const v = h[`precipitation_${id}`];
     if (!Array.isArray(v) || !v.some((x) => num(x) != null)) continue;
-    models.push({ id, label, byTime: Object.fromEntries(times.map((t, i) => [t, num(v[i])])) });
+    models.push(Object.fromEntries(times.map((t, i) => [t, num(v[i])])));
   }
   return { models };
 }
 
 const round1 = (x) => Math.round(x * 10) / 10;
+const median = (xs) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+};
+
+/** The weather code for rain of this many mm in an hour. */
+const rainCode = (mm) => (mm >= 2 ? 65 : mm >= 0.7 ? 63 : 61);
+/** Rain, showers, thunder or snow already: the code says wet. */
+const wetCode = (code) => code >= 51;
 
 /**
- * The next day's rain as the models see it together: when it starts (the earliest and latest
- * start among the models that see rain), how much, how many agree, and each model's hours.
- * `agree` is 0 when no model sees rain worth saying.
+ * The next day's rain by majority: each hour of the window where most models see rain, the
+ * middle of their amounts, and when it starts, peaks and stops. Null with nothing to compare;
+ * `from` is missing when no hour has a majority.
  */
 export function rainOutlook(fc, rm, nowIso, hours = OUTLOOK_HOURS) {
   const nowKey = String(nowIso ?? fc?.current?.time ?? '').slice(0, 13);
   const window = (fc?.hours ?? []).filter((h) => h.time.slice(0, 13) >= nowKey).slice(0, hours);
   if (!window.length || !rm?.models?.length) return null;
-  const times = window.map((h) => h.time);
-  const best = { id: BEST_MATCH[0], label: BEST_MATCH[1], byTime: Object.fromEntries(window.map((h) => [h.time, h.precip])) };
-  const models = [...rm.models, best].map((m) => {
-    const precip = times.map((t) => (m.byTime[t] == null ? null : round1(m.byTime[t])));
-    const total = precip.reduce((a, b) => a + (b ?? 0), 0);
-    const wet = times.filter((_, i) => (precip[i] ?? 0) >= WET_MM);
-    const sees = total >= SEES_MM && wet.length > 0;
-    return { id: m.id, label: m.label, precip, total: round1(total), sees, start: sees ? wet[0] : null, end: sees ? wet.at(-1) : null };
-  });
-  const seeing = models.filter((m) => m.sees);
-  const perHour = times.map((t, i) => ({ time: t, count: models.filter((m) => (m.precip[i] ?? 0) >= WET_MM).length }));
-  const out = { times, models, hours: perHour, total: models.length, agree: seeing.length };
-  if (!seeing.length) return out;
-  const starts = seeing.map((m) => m.start).sort();
-  // The wettest hour by the average of the models that see rain.
-  const mean = times.map((_, i) => seeing.reduce((a, m) => a + (m.precip[i] ?? 0), 0) / seeing.length);
-  const peakAt = mean.indexOf(Math.max(...mean));
-  const totals = seeing.map((m) => m.total);
-  const share = seeing.length / models.length;
+  const all = [...rm.models, Object.fromEntries(window.map((h) => [h.time, h.precip]))];
+  const total = all.length;
+  const wet = [];
+  for (const h of window) {
+    const seen = all.map((m) => m[h.time]).filter((v) => v != null);
+    const count = seen.filter((v) => v >= WET_MM).length;
+    if (count * 2 > total) wet.push({ time: h.time, count, precip: round1(Math.max(WET_MM, median(seen))) });
+  }
+  const out = { total, hours: wet };
+  if (!wet.length) return out;
+  const peak = wet.reduce((a, b) => (b.precip > a.precip ? b : a));
+  const amount = round1(wet.reduce((a, h) => a + h.precip, 0));
+  const allAgree = wet.filter((h) => h.count === total).length / wet.length;
   return {
     ...out,
-    from: starts[0],
-    to: starts.at(-1),
-    peak: times[peakAt],
-    amountMin: Math.min(...totals),
-    amountMax: Math.max(...totals),
-    confidence: share >= 0.75 ? 'high' : share >= 0.5 ? 'medium' : 'low',
+    from: wet[0].time,
+    to: wet.at(-1).time,
+    peak: peak.time,
+    amount,
+    confidence: amount < 1 ? 'low' : allAgree >= 0.5 ? 'high' : 'medium',
   };
+}
+
+/**
+ * The forecast's hours corrected by the outlook: where most models see rain, the hour gets their
+ * amount, a probability that says so and a rainy sky; the days those hours fall on follow.
+ * Hours where only one model sees rain are left as they were.
+ */
+export function applyRainMajority(fc, ol) {
+  if (!ol?.hours?.length) return fc;
+  const byTime = new Map(ol.hours.map((h) => [h.time, h]));
+  const touched = new Set();
+  for (const h of fc.hours ?? []) {
+    const m = byTime.get(h.time);
+    if (!m) continue;
+    const prob = Math.min(95, (m.count === ol.total ? 85 : 60) + (m.precip >= 2 ? 5 : 0));
+    h.precip = m.precip;
+    h.precipProb = Math.max(h.precipProb ?? 0, prob);
+    if (!wetCode(h.code)) h.code = rainCode(m.precip);
+    touched.add(h.time.slice(0, 10));
+  }
+  for (const d of fc.days ?? []) {
+    if (!touched.has(d.date)) continue;
+    const day = fc.hours.filter((h) => h.time.slice(0, 10) === d.date);
+    const sum = round1(day.reduce((a, h) => a + (h.precip ?? 0), 0));
+    d.precipSum = Math.max(d.precipSum ?? 0, sum);
+    d.precipProbMax = Math.max(d.precipProbMax ?? 0, ...day.map((h) => h.precipProb ?? 0));
+    if (!wetCode(d.code) && d.precipSum >= 1) d.code = d.precipSum >= 5 ? 63 : 61;
+  }
+  return fc;
 }
 
 export function airUrl(lat, lon) {

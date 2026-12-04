@@ -128,7 +128,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
 
     '/api/forecast': async (q) => {
       const c = weatherPlace(requirePlace(q));
-      return cache.get(`forecast5_${c.id}`, 900, costly(async () => {
+      return cache.get(`forecast6_${c.id}`, 900, costly(async () => {
         // The other models' rain rides along; without them the forecast still stands on its own.
         const [o, models] = await Promise.all([
           cache.json(S.forecastUrl(c.lat, c.lon)),
@@ -136,7 +136,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
         ]);
         const fc = S.parseForecast(o);
         fc.rainOutlook = models ? S.rainOutlook(fc, S.parseRainModels(models), fc.current.time) : null;
-        return fc;
+        return S.applyRainMajority(fc, fc.rainOutlook);
       }));
     },
 

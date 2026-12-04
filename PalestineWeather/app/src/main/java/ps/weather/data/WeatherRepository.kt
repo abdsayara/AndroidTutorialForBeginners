@@ -58,7 +58,7 @@ data class Forecast(
     val yesterdayMax: Double? = null,
     /** The time of the current reading (local). */
     val currentTime: LocalDateTime? = null,
-    /** Rain over the next day as five models see it; null when the other models could not be reached. */
+    /** Rain over the next day by the majority of three models; null when the other models could not be reached. */
     val rainOutlook: RainOutlook? = null,
 ) {
     /** Index of the current hour in [hours]. */
@@ -103,7 +103,7 @@ object WeatherRepository {
         // The other models' rain rides along; without them the forecast still stands on its own.
         val models = runCatching { parseRainModels(Http.get(rainModelsUrl(lat, lon), "rainmodels_${lat}_$lon").value) }.getOrNull()
         return if (models == null) fc else fc.map { f ->
-            f.copy(rainOutlook = rainOutlook(f.hours, models, f.currentTime ?: LocalDateTime.now()))
+            applyRainMajority(f, rainOutlook(f.hours, models, f.currentTime ?: LocalDateTime.now()))
         }
     }
 
