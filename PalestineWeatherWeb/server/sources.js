@@ -80,15 +80,13 @@ function parseForecastLists(o, c, h, d) {
 
 // ---------------------------------------------------------------- rain: several models side by side
 //
-// One model alone can miss rain the others see (or see it hours late). Asking four more for the
+// One model alone can miss rain the others see (or see it hours late). Asking two more for the
 // next day and a half, and counting how many agree, gives an earlier and more honest warning.
 
-/** The extra models asked, with the names shown. The site's own forecast ("best match") is the fifth. */
+/** The extra models asked, with the names shown. The site's own forecast ("best match") is the third. */
 export const RAIN_MODELS = [
   ['ecmwf_ifs025', 'الأوروبي ECMWF'],
   ['gfs_seamless', 'الأمريكي GFS'],
-  ['icon_seamless', 'الألماني ICON'],
-  ['meteofrance_seamless', 'الفرنسي ARPEGE'],
 ];
 const BEST_MATCH = ['best_match', 'توقعنا الأساسي'];
 /** An hour is wet from this much rain (mm); a model "sees rain" from this much over the window. */

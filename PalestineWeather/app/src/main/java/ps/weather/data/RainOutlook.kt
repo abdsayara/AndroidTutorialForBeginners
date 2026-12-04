@@ -5,15 +5,13 @@ import java.time.LocalDateTime
 import kotlin.math.roundToInt
 
 // Rain as several models see it, side by side (the same reading as the website's /api/forecast).
-// One model alone can miss rain the others see, or see it hours late; four more for the next day
+// One model alone can miss rain the others see, or see it hours late; two more for the next day
 // and a half, and how many of them agree, give an earlier and more honest warning.
 
-/** The extra models asked, with the names shown. The app's own forecast ("best match") is the fifth. */
+/** The extra models asked, with the names shown. The app's own forecast ("best match") is the third. */
 val RAIN_MODELS = listOf(
     "ecmwf_ifs025" to "الأوروبي ECMWF",
     "gfs_seamless" to "الأمريكي GFS",
-    "icon_seamless" to "الألماني ICON",
-    "meteofrance_seamless" to "الفرنسي ARPEGE",
 )
 const val BEST_MATCH = "best_match"
 private const val BEST_MATCH_LABEL = "توقعنا الأساسي"

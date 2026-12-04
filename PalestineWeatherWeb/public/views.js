@@ -665,7 +665,7 @@ async function rainModels(el, ctx, cancelled) {
           ${line('الاتفاق', `${ol.agree} من ${ol.total} نماذج <span class="ol-conf ${ot.confidence}">${esc(ot.confidenceText)}</span>`)}`
         : `<p>${ol.agree === 1 ? 'نموذج واحد فقط يرى مطراً، والبقية لا — لا نتوقع مطراً يُذكر.' : 'لا يرى أي نموذج مطراً يُذكر في الساعات القادمة.'}</p>`}
       </section>
-      <section class="card"><p class="small muted">نقارن توقع الموقع بأربعة نماذج عالمية أخرى (بيانات Open-Meteo). عندما يتفق اثنان أو أكثر على المطر ننبّهك، حتى لو بقي التوقع الأساسي جافاً. وعندما يقترب المطر فعلاً، يتولى الرادار التوقيت الدقيق.</p></section>`;
+      <section class="card"><p class="small muted">نقارن توقع الموقع بنموذجين عالميين آخرين: الأوروبي والأمريكي (بيانات Open-Meteo). عندما يتفق اثنان أو أكثر على المطر ننبّهك، حتى لو بقي التوقع الأساسي جافاً. وعندما يقترب المطر فعلاً، يتولى الرادار التوقيت الدقيق.</p></section>`;
   };
   const run = async () => {
     const fc = await load(slot, `/api/forecast?${ctx.placeQuery()}`, () => '', cancelled);
