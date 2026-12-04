@@ -47,6 +47,7 @@ object PwIcons {
     val StarFilled = icon("starFilled", "M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z", filled = true)
     val Play = icon("play", "M17 5v14L6 12z", filled = true)
     val Pause = icon("pause", "M6 5h4v14H6zM14 5h4v14h-4z", filled = true)
+    val Check = icon("check", "M5 12.5l4.5 4.5L19 7.5")
     val Plus = icon("plus", "M12 5v14M5 12h14")
     val Minus = icon("minus", "M5 12h14")
     val Close = icon("close", "M6 6l12 12M18 6L6 18")

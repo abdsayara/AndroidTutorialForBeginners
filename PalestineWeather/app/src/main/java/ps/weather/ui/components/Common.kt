@@ -32,6 +32,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -164,13 +166,21 @@ fun <T> PillRow(options: List<T>, selected: T, label: (T) -> String, onSelect: (
 
 @Composable
 fun Toggle(on: Boolean, label: String, onChange: (Boolean) -> Unit) {
+    // On: a clear green with a tick; off: a dim grey. The same on the sky and in the light mode.
+    val green = Color(0xFF1FA855)
     Box(
         Modifier.size(52.dp, 32.dp).clip(RoundedCornerShape(16.dp))
-            .background(if (on) (if (Pw.glass) Pw.Ok else Pw.Brand) else if (Pw.glass) Color.White.copy(alpha = 0.25f) else Color(0xFFB9C3BC))
+            .background(if (on) green else Color(0x7378828C))
+            .border(1.dp, Color.White.copy(alpha = if (on) 0.5f else 0.35f), RoundedCornerShape(16.dp))
+            .semantics { stateDescription = if (on) "مُفعّل" else "مُعطّل" }
             .clickable(role = Role.Switch, onClickLabel = label) { onChange(!on) }
             .padding(3.dp),
         contentAlignment = if (on) Alignment.CenterStart else Alignment.CenterEnd,
-    ) { Box(Modifier.size(26.dp).clip(CircleShape).background(Color.White)) }
+    ) {
+        Box(Modifier.size(26.dp).clip(CircleShape).background(if (on) Color.White else Color(0xFFD9DEE3)), contentAlignment = Alignment.Center) {
+            if (on) Icon(PwIcons.Check, null, tint = green, modifier = Modifier.size(16.dp))
+        }
+    }
 }
 
 @Composable
