@@ -232,6 +232,7 @@ private fun PlaceCard(p: Item, showCategory: Boolean, onClick: () -> Unit) {
             val meta = listOfNotNull(
                 if (showCategory) cat?.name else null,
                 p.kind?.takeIf { it != cat?.name },
+                p.locality,
                 DirectoryRepository.cityName(p.city),
                 p.km?.let { if (it < 1) "${(it * 1000).toInt()} م" else String.format(Locale.US, "%.1f كم", it) },
             ).distinct().joinToString(" · ")
@@ -281,7 +282,7 @@ fun PlaceScreen(id: Long, onBack: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             val p = (load as? Load.Ok)?.value
-            ScreenHeader(p?.name ?: "دليل فلسطين", p?.let { listOfNotNull(it.kind, DirectoryRepository.cityName(it.city)).joinToString(" · ") }, onBack)
+            ScreenHeader(p?.name ?: "دليل فلسطين", p?.let { listOfNotNull(it.kind, it.locality, DirectoryRepository.cityName(it.city)).distinct().joinToString(" · ") }, onBack)
         }
         item {
             LoadBox(load, refresh) { p ->

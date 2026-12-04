@@ -34,6 +34,7 @@ object DirectoryRepository {
         "salfit" to "سلفيت",
         "jericho" to "أريحا",
         "tubas" to "طوباس",
+        "northgaza" to "شمال غزة",
         "gaza" to "غزة",
         "deirbalah" to "دير البلح",
         "khanyounis" to "خان يونس",
@@ -45,7 +46,7 @@ object DirectoryRepository {
 
     data class Item(
         val id: Long, val name: String, val category: String, val kind: String?, val city: String?,
-        val address: String?, val phone: String?, val open: Boolean?, val km: Double?,
+        val address: String?, val phone: String?, val open: Boolean?, val km: Double?, val locality: String? = null,
     )
 
     data class Page(val total: Int, val items: List<Item>)
@@ -59,6 +60,7 @@ object DirectoryRepository {
         val phones: List<String>, val whatsapp: String?, val website: String?, val facebook: String?,
         val email: String?, val cuisine: String?, val hours: List<HoursRow>, val hoursText: String?,
         val open: Boolean?, val today: Int, val verified: Boolean, val sources: List<Source>,
+        val locality: String? = null,
     )
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
@@ -87,7 +89,7 @@ object DirectoryRepository {
                 arr!!.getJSONObject(i).let {
                     Item(
                         it.optLong("id"), it.optString("name"), it.optString("category"), it.str("kind"), it.str("city"),
-                        it.str("address"), it.str("phone"), it.bool("open"), it.dbl("km"),
+                        it.str("address"), it.str("phone"), it.bool("open"), it.dbl("km"), it.str("locality"),
                     )
                 }
             })
@@ -113,7 +115,8 @@ object DirectoryRepository {
                 },
                 p.str("hoursText"), p.bool("open"), p.optInt("today", -1), p.optBoolean("verified"),
                 sources.list { i -> sources!!.getJSONObject(i).let { Source(it.optString("name"), it.optString("url")) } }
-                    .filter { it.url.startsWith("https://") },
+                    .filter { it.url.startsWith("https://") || it.url.startsWith("http://") },
+                p.str("locality"),
             )
         }
 
