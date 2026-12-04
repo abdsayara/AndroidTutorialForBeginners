@@ -6,9 +6,10 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-export const SNAPSHOT = path.join(ROOT, 'data', 'directory.json');
+export const SNAPSHOT = path.join(ROOT, 'data', 'directory.json.gz');
 
 // The publishable key only reads the active places (row-level security); it is meant to be public.
 export const DB_URL = process.env.DIRECTORY_URL ?? 'https://punxhbziwpaystcfupth.supabase.co';
@@ -163,20 +164,33 @@ export function palestineClock(date = new Date()) {
 
 /** Every active place, read from our database page by page. */
 export async function fetchAll(fetchImpl = fetch) {
-  const all = [];
-  for (let offset = 0; ; offset += 1000) {
-    const res = await fetchImpl(`${DB_URL}/rest/v1/places?select=${COLS}&status=eq.active&order=id&limit=1000&offset=${offset}`,
-      { headers: { apikey: DB_KEY, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+  const PAGE = 1000;
+  const get = async (offset, count = false) => {
+    const res = await fetchImpl(`${DB_URL}/rest/v1/places?select=${COLS}&status=eq.active&order=id&limit=${PAGE}&offset=${offset}`, {
+      headers: { apikey: DB_KEY, Accept: 'application/json', ...(count ? { Prefer: 'count=exact' } : {}) },
+      signal: AbortSignal.timeout(20000),
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status} from the directory database`);
-    const page = await res.json();
-    all.push(...page);
-    if (page.length < 1000) break;
+    const total = count ? Number(res.headers.get?.('content-range')?.split('/')[1]) : null;
+    return { rows: await res.json(), total };
+  };
+  // The first page tells how many there are; the rest are fetched a few at a time, side by side.
+  const first = await get(0, true);
+  const all = [...first.rows];
+  if (first.rows.length === PAGE) {
+    const offsets = [];
+    if (Number.isFinite(first.total)) for (let o = PAGE; o < first.total; o += PAGE) offsets.push(o);
+    else for (let o = PAGE; ; o += PAGE) { const p = await get(o); all.push(...p.rows); if (p.rows.length < PAGE) break; }
+    for (let i = 0; i < offsets.length; i += 8) {
+      const pages = await Promise.all(offsets.slice(i, i + 8).map((o) => get(o)));
+      for (const p of pages) all.push(...p.rows);
+    }
   }
   if (!all.length) throw new Error('the directory is empty');
   return all;
 }
 
-export const readSnapshot = async () => JSON.parse(await readFile(SNAPSHOT, 'utf8'));
+export const readSnapshot = async () => JSON.parse(gunzipSync(await readFile(SNAPSHOT)).toString('utf8'));
 
 /** Places made ready for searching: the normalised names and the parsed hours, once. */
 export function prepare(rows) {

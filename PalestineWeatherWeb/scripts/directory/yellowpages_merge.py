@@ -37,8 +37,9 @@ CITY = {
     'بيت لحم': 'bethlehem', 'طولكرم': 'tulkarm', 'جنين': 'jenin', 'قلقيلية': 'qalqilya', 'سلفيت': 'salfit',
     'أريحا': 'jericho', 'اريحا': 'jericho', 'أريحا والأغوار': 'jericho', 'طوباس': 'tubas', 'القدس': 'jerusalem',
     'غزة': 'gaza', 'شمال غزة': 'northgaza', 'خان يونس': 'khanyounis', 'رفح': 'rafah', 'دير البلح': 'deirbalah',
-    'الوسطى': 'deirbalah',
+    'الوسطى': 'deirbalah', 'غزة الوسطى': 'deirbalah', 'المحافظة الوسطى': 'deirbalah',
 }
+OUTSIDE = {'عمان', 'يافا', 'حيفا', 'عكا', 'الناصرة', 'اللد', 'الرملة', 'بئر السبع'}
 
 FOOD = set(range(596, 629)) - {605} | {208, 599, 606}
 MAP = [
@@ -127,6 +128,8 @@ updates, inserts, cities = {}, [], collections.Counter()
 for r in yp.values():
     area = r.get('area') or ''
     district = area.split(',')[-1].strip() if area else None
+    if district in OUTSIDE:
+        continue
     city = CITY.get(district)
     cities[district or '—'] += 1
     ph = phones(r['info'].get('هاتف', []) + r['info'].get('موبايل', []) + r['info'].get('جوال', []))
