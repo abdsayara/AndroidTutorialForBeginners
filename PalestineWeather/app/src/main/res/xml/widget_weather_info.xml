@@ -10,6 +10,7 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
     android:initialLayout="@layout/widget_weather"
+    android:previewImage="@drawable/widget_preview"
     android:previewLayout="@layout/widget_weather"
     android:description="@string/widget_description"
     android:widgetCategory="home_screen" />
