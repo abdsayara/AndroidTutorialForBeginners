@@ -1283,3 +1283,8 @@ html:root[data-theme="light"] .link-btn.danger { color: var(--red); }
 .rm-key { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
 .rm-key i { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }
 @media (max-width: 420px) { .rm-name { width: 80px; font-size: 12px; } .rm-sum { width: 44px; } }
+
+/* ---------------------------------------------------------------- rain on its way (the radar) */
+.radar { display: flex; flex-direction: column; gap: 8px; }
+.radar-eta { display: flex; flex-wrap: wrap; gap: 6px; }
+.radar-eta span { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: rgba(127, 127, 127, 0.16); }

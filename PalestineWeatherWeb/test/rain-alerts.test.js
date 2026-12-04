@@ -26,3 +26,10 @@ test('an old radar picture sends nothing; areas not alerted for a day are forgot
   assert.equal(plan(view, {}, Date.parse(at) + 45 * 60_000).sends.length, 0);
   assert.deepEqual(plan({ at, areas: {} }, { haifa: now - 2 * 86400_000 }, now).state, {});
 });
+
+test('rain more than half an hour away waits; the direction rides along', () => {
+  const far = { at, motion: { from: 'الغرب', speed: 30 }, areas: { hebron: { state: 'soon', minutes: 70, level: 1 }, gaza: { state: 'soon', minutes: 25, level: 2 } } };
+  const { sends } = plan(far, {}, now);
+  assert.deepEqual(sends.map((s) => s.topic), ['rain_gaza']);
+  assert.equal(sends[0].body, 'أمطار متوسطة تقترب من منطقتك خلال نحو 25 دقيقة، قادمة من الغرب');
+});

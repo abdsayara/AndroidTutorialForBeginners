@@ -207,3 +207,45 @@ test('on an unsettled day with the radar out of reach, the answer is "off", not 
     assert.equal(one.data.state, 'off');
   } finally { await done(); }
 });
+
+// ---------------------------------------------------------------- two hours ahead
+
+import { movement, LEAD_MINUTES } from '../server/nowcast.js';
+import { rainWatchText, localClock } from '../public/insights.js';
+
+test('rain an hour and more away is seen, with the time it arrives', () => {
+  assert.equal(LEAD_MINUTES, 120);
+  const p = at(250, 150);
+  // 120 px west, moving 1.5 px a minute east: about 75 minutes away.
+  const r = rainAt(frame(130, 150, 10), p.lat, p.lon, { vx: 1.5, vy: 0 });
+  assert.equal(r.state, 'soon');
+  assert.ok(r.minutes >= 65 && r.minutes <= 80, String(r.minutes));
+  const frames = [
+    { time: T - 30 * MIN, frame: frame(85, 150, 20) },
+    { time: T - 10 * MIN, frame: frame(115, 150, 20) },
+    { time: T, frame: frame(130, 150, 20) },
+  ];
+  const v = assess(frames, [p], T + MIN);
+  assert.equal(v.results.x.state, 'soon');
+  assert.equal(v.results.x.eta, new Date(T + v.results.x.minutes * MIN).toISOString());
+  assert.equal(v.motion.from, 'الغرب');
+  assert.ok(v.motion.speed > 0);
+});
+
+test('the rain’s direction and speed in words', () => {
+  assert.equal(movement({ vx: 1, vy: 0 }, 0.6).from, 'الغرب');          // moving east
+  assert.equal(movement({ vx: 0, vy: 1 }, 0.6).from, 'الشمال');         // moving south
+  assert.equal(movement({ vx: 1, vy: -1 }, 0.6).from, 'الجنوب الغربي'); // moving north-east
+  assert.equal(movement({ vx: 1, vy: 0 }, 0.6).speed, 36);
+});
+
+test('arrival in words: minutes when close, a clock time past the half hour', () => {
+  const pic = '2026-12-04T17:00:00.000Z'; // 7:00 p.m. in Palestine
+  const now = Date.parse(pic) + 2 * MIN;
+  assert.equal(localClock('2026-12-04T17:40:00.000Z'), '7:40 م');
+  assert.equal(rainWatchText({ state: 'soon', minutes: 20, level: 2, at: pic }, now), 'أمطار متوسطة تقترب من منطقتك خلال نحو 20 دقيقة');
+  assert.equal(rainWatchText({ state: 'soon', minutes: 70, level: 1, at: pic, eta: '2026-12-04T18:10:00.000Z' }, now),
+    'أمطار خفيفة تقترب من منطقتك خلال نحو ساعة و10 دقائق (نحو 8:10 م)');
+  assert.equal(rainWatchText({ state: 'soon', minutes: 90, level: 1, at: pic, eta: '2026-12-04T18:30:00.000Z' }, now),
+    'أمطار خفيفة تقترب من منطقتك خلال نحو ساعة ونصف (نحو 8:30 م)');
+});

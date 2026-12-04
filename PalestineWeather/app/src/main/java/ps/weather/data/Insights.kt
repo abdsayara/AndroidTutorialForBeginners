@@ -73,9 +73,26 @@ fun rainWatchText(w: RainWatch?, nowMs: Long = System.currentTimeMillis()): Stri
     val kind = RAIN_KIND.getOrNull(w.level)?.takeIf { it.isNotEmpty() } ?: RAIN_KIND[1]
     return when (w.state) {
         "now" -> "أمطار $kind تهطل الآن في منطقتك"
-        "soon" -> "أمطار $kind تقترب من منطقتك " + if (w.minutes <= 5) "خلال دقائق" else "خلال نحو ${w.minutes} ${if (w.minutes <= 10) "دقائق" else "دقيقة"}"
+        "soon" -> "أمطار $kind تقترب من منطقتك ${arrivalWords(w.minutes, w.eta)}"
         else -> null
     }
+}
+
+/** «خلال نحو 20 دقيقة», «خلال نحو ساعة و10 دقائق (نحو 7:40 م)»: when rain on its way arrives. */
+fun arrivalWords(minutes: Int, eta: java.time.Instant?): String {
+    if (minutes <= 5) return "خلال دقائق"
+    val span = if (minutes <= 10) "$minutes دقائق" else minutesText(minutes).replace(Regex("(\\d+) دقيقة$")) { m ->
+        if (m.groupValues[1].toInt() <= 10) "${m.groupValues[1]} دقائق" else m.value
+    }
+    // Past the half hour a clock time reads better than a count of minutes.
+    return "خلال نحو $span" + if (minutes > 30 && eta != null) " (نحو ${localClock(eta)})" else ""
+}
+
+/** An instant as Palestine's clock time: «7:40 م». */
+fun localClock(t: java.time.Instant): String {
+    val local = t.atZone(java.time.ZoneId.of("Asia/Hebron")).toLocalTime()
+    val h = local.hour % 12
+    return "${if (h == 0) 12 else h}:${"%02d".format(local.minute)} ${if (local.hour < 12) "ص" else "م"}"
 }
 
 private fun dayPart(h: Int) = when {

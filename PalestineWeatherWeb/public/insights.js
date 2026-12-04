@@ -68,8 +68,24 @@ export function rainWatchText(r, now = Date.now()) {
   if (!r || !r.at || now - Date.parse(r.at) > 30 * 60_000) return null;
   const kind = RAIN_KIND[r.level] ?? RAIN_KIND[1];
   if (r.state === 'now') return `أمطار ${kind} تهطل الآن في منطقتك`;
-  if (r.state === 'soon') return `أمطار ${kind} تقترب من منطقتك ${r.minutes <= 5 ? 'خلال دقائق' : `خلال نحو ${r.minutes} ${r.minutes <= 10 ? 'دقائق' : 'دقيقة'}`}`;
+  if (r.state === 'soon') return `أمطار ${kind} تقترب من منطقتك ${arrivalWords(r)}`;
   return null;
+}
+
+/** «خلال نحو 20 دقيقة», «خلال نحو ساعة و10 دقائق (نحو 7:40)»: when rain on its way arrives. */
+export function arrivalWords(r) {
+  if (r.minutes <= 5) return 'خلال دقائق';
+  const span = r.minutes <= 10 ? `${r.minutes} دقائق` : minutesText(r.minutes).replace(/(\d+) دقيقة$/, (m, n) => (Number(n) <= 10 ? `${n} دقائق` : m));
+  // Past the half hour a clock time reads better than a count of minutes.
+  return `خلال نحو ${span}${r.minutes > 30 && r.eta ? ` (نحو ${localClock(r.eta)})` : ''}`;
+}
+
+/** An ISO instant as Palestine's clock time: «7:40 م». */
+export function localClock(iso) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hebron', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  const h = Number(parts.hour);
+  return `${h % 12 === 0 ? 12 : h % 12}:${parts.minute} ${h < 12 ? 'ص' : 'م'}`;
 }
 
 const DAY_PART = (h) => (h < 5 ? 'فجراً' : h < 11 ? 'صباحاً' : h < 14 ? 'ظهراً' : h < 17 ? 'بعد الظهر' : h < 20 ? 'مساءً' : 'ليلاً');

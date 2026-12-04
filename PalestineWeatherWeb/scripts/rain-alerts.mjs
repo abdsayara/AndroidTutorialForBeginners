@@ -1,5 +1,5 @@
 // Rain-on-its-way alerts: asks the website which areas have rain falling or coming within half an
-// hour (read from the radar, on unsettled days only), and sends each such area's phones a
+// hour (read from the radar, which sees two hours ahead, on unsettled days only), and sends each such area's phones a
 // notification through Firebase, to the topic «rain_<city id>». At most one alert an area every
 // two hours. Run every few minutes by GitHub Actions (.github/workflows/rain-radar-alerts.yml).
 //
@@ -12,6 +12,7 @@ import { createSign } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { CITIES } from '../server/cities.js';
 import { rainWatchText } from '../public/insights.js';
+import { NOTIFY_MINUTES } from '../server/nowcast.js';
 
 const SITE = process.env.SITE ?? 'https://palestine-weather.vercel.app';
 const STATE_FILE = process.env.STATE_FILE ?? 'rain-alerts-state.json';
@@ -24,9 +25,12 @@ export function plan(view, state, now = Date.now()) {
   for (const c of CITIES) {
     const r = view.areas?.[c.id];
     if (!r || (r.state !== 'now' && r.state !== 'soon')) continue;
+    // The radar looks two hours ahead; phones hear of it once it is half an hour away.
+    if (r.state === 'soon' && r.minutes > NOTIFY_MINUTES) continue;
     if (now - (state[c.id] ?? 0) < GAP_MS) continue;
-    const body = rainWatchText({ ...r, at: view.at }, now);
-    if (!body) continue;
+    const said = rainWatchText({ ...r, at: view.at }, now);
+    if (!said) continue;
+    const body = view.motion?.from ? `${said}، قادمة من ${view.motion.from}` : said;
     sends.push({
       topic: `rain_${c.id}`,
       title: r.state === 'now' ? `أمطار في ${c.name}` : `أمطار تقترب من ${c.name}`,

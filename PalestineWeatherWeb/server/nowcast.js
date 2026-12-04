@@ -1,10 +1,10 @@
-// Rain coming in the next half hour, read from the rain radar (IMS, a picture every five minutes).
+// Rain coming in the next two hours, read from the rain radar (IMS, a picture every five minutes).
 //
 // Only on unsettled days: when the forecast gives no chance of rain anywhere near, the radar is not
 // read at all. Otherwise, for a place:
 //  - "now": rain covers the ground around it in the latest picture;
 //  - "soon": rain is moving towards it and, at the speed it moved over the last half hour, reaches
-//    it within 30 minutes;
+//    it within two hours (with the time it arrives, where it comes from and how fast);
 // and either must also hold in the picture ten minutes earlier, so a single stray echo (or the
 // radar's own interference) does not raise an alarm.
 
@@ -13,7 +13,9 @@ import { RADAR_BBOX } from './imagery.js';
 import { CITIES } from './cities.js';
 
 /** How far ahead to look (minutes). */
-export const LEAD_MINUTES = 30;
+export const LEAD_MINUTES = 120;
+/** Phones are told when the rain is this close (minutes). */
+export const NOTIFY_MINUTES = 30;
 /** A picture older than this means the radar is off or late: say nothing. */
 const MAX_AGE_MIN = 25;
 /** Around a place (km): rain "here" must cover at least this share of the disc. */
@@ -181,12 +183,33 @@ export function assess(frames, places, now = Date.now()) {
 
   for (const p of places) {
     const now1 = rainAt(latest.frame, p.lat, p.lon, velocity);
-    if (now1.state === 'none' || earlier === latest) { results[p.id] = now1; continue; }
+    if (now1.state === 'none' || earlier === latest) { results[p.id] = withEta(now1, latest.time); continue; }
     // The same rain ten minutes earlier: here already, or on its way (a little further out).
     const before = rainAt(earlier.frame, p.lat, p.lon, velocity, LEAD_MINUTES + gap + 5);
-    results[p.id] = before.state === 'none' ? { state: 'none' } : now1;
+    results[p.id] = before.state === 'none' ? { state: 'none' } : withEta(now1, latest.time);
   }
-  return { at: new Date(latest.time).toISOString(), results };
+  const out = { at: new Date(latest.time).toISOString(), results };
+  if (velocity) out.motion = movement(velocity, kmPerPixel(latest.frame.width));
+  return out;
+}
+
+/** Rain on its way, with the time it arrives (ISO, from the picture's time). */
+function withEta(r, pictureMs) {
+  return r.state === 'soon' ? { ...r, eta: new Date(pictureMs + r.minutes * 60_000).toISOString() } : r;
+}
+
+const FROM = ['الشمال', 'الشمال الشرقي', 'الشرق', 'الجنوب الشرقي', 'الجنوب', 'الجنوب الغربي', 'الغرب', 'الشمال الغربي'];
+
+/**
+ * The rain's movement in words: where it comes from and how fast (km/h).
+ * `velocity` in pixels a minute, x east and y south.
+ */
+export function movement(velocity, km) {
+  const speed = Math.round(Math.hypot(velocity.vx, velocity.vy) * km * 60);
+  // The bearing it moves towards (clockwise from north), turned round: where it comes from.
+  const towards = (Math.atan2(velocity.vx, -velocity.vy) * 180) / Math.PI;
+  const from = (towards + 180 + 360) % 360;
+  return { speed, from: FROM[Math.round(from / 45) % 8] };
 }
 
 // ---------------------------------------------------------------- unsettled weather

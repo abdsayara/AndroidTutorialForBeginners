@@ -149,15 +149,41 @@ object StationsRepository {
  * The radar's reading for a place: state is "now", "soon" (in [minutes]), "none", "off" (no
  * recent picture) or "stable" (settled weather: not read). [level] 1 light, 2 moderate, 3 heavy.
  */
-data class RainWatch(val state: String, val minutes: Int, val level: Int, val at: Instant?)
+data class RainWatch(
+    val state: String,
+    val minutes: Int,
+    val level: Int,
+    val at: Instant?,
+    /** When rain on its way arrives. */
+    val eta: Instant? = null,
+    /** Where the rain comes from («الغرب») and how fast (km/h), when its movement is known. */
+    val from: String? = null,
+    val speed: Int = 0,
+    /** The radar's reading for the nearest listed cities. */
+    val nearby: List<NearbyRain> = emptyList(),
+) {
+    val wet: Boolean get() = state == "now" || state == "soon"
+}
+
+data class NearbyRain(val name: String, val state: String, val minutes: Int, val eta: Instant?) {
+    val wet: Boolean get() = state == "now" || state == "soon"
+}
+
+private fun JSONObject.instant(k: String): Instant? =
+    optString(k).takeIf { it.isNotBlank() && it != "null" }?.let { runCatching { Instant.parse(it) }.getOrNull() }
 
 object RainWatchRepository {
     suspend fun watch(lat: Double, lon: Double): RainWatch? = runCatching {
         val body = Http.get("$API/nowcast?lat=${"%.3f".format(java.util.Locale.US, lat)}&lon=${"%.3f".format(java.util.Locale.US, lon)}", "nowcast").value
         val d = JSONObject(body).getJSONObject("data")
+        val m = d.optJSONObject("motion")
+        val near = d.optJSONArray("nearby")
         RainWatch(
-            d.optString("state"), d.optInt("minutes"), d.optInt("level"),
-            d.optString("at").takeIf { it.isNotBlank() && it != "null" }?.let { runCatching { Instant.parse(it) }.getOrNull() },
+            d.optString("state"), d.optInt("minutes"), d.optInt("level"), d.instant("at"), d.instant("eta"),
+            m?.optString("from")?.takeIf { it.isNotBlank() }, m?.optInt("speed") ?: 0,
+            if (near == null) emptyList() else List(near.length()) { i ->
+                near.getJSONObject(i).let { NearbyRain(it.optString("name"), it.optString("state"), it.optInt("minutes"), it.instant("eta")) }
+            },
         )
     }.getOrNull()
 }

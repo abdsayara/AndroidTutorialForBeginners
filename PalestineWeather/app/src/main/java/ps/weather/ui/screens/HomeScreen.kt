@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -142,11 +144,11 @@ fun HomeScreen(
     val air by produceState<AirInfo?>(null, city.id) { value = WeatherRepository.air(city.lat, city.lon) }
     // Rain on its way (the radar), asked only while the weather is unsettled; a new reading every five minutes.
     val fcNow = (load as? Load.Ok)?.value
-    val watch by produceState<String?>(null, city.id, fcNow) {
+    val watch by produceState<ps.weather.data.RainWatch?>(null, city.id, fcNow) {
         value = null
         val fc = fcNow ?: return@produceState
         while (isUnsettled(fc)) {
-            value = rainWatchText(RainWatchRepository.watch(city.lat, city.lon))
+            value = RainWatchRepository.watch(city.lat, city.lon)
             kotlinx.coroutines.delay(5 * 60_000L)
         }
     }
@@ -209,7 +211,7 @@ fun HomeScreen(
 
 @Composable
 private fun HomeContent(
-    fc: Forecast, watch: String?, air: AirInfo?, prayer: PrayerDay?, onHourly: () -> Unit, onOpenRoads: () -> Unit,
+    fc: Forecast, watch: ps.weather.data.RainWatch?, air: AirInfo?, prayer: PrayerDay?, onHourly: () -> Unit, onOpenRoads: () -> Unit,
     order: List<String>, hidden: Set<String>, onChange: (List<String>, Set<String>) -> Unit,
     onPrayer: () -> Unit, prefs: Prefs,
     onSatellite: () -> Unit, onReport: (Int) -> Unit, onReports: () -> Unit, onAlerts: () -> Unit,
@@ -281,14 +283,18 @@ private fun HomeContent(
             HeroChip(PwIcons.Wind, "${c.windSpeed.roundToInt()} كم/س ${windDirectionName(c.windDirection)}", Modifier.weight(1f))
         }
         HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
-        Text(summarize(fc, watch = watch), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.White, lineHeight = 24.sp)
+        Text(summarize(fc, watch = rainWatchText(watch)), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.White, lineHeight = 24.sp)
     }
 
     dustAlert(air)?.let { DustCard(it) }
     val nc = rainNowcast(fc.minutely, fc.currentTime ?: LocalDateTime.now())
     nc?.let { NowcastCard(it) }
     // Two or more models see rain the forecast alone may miss (the nowcast speaks for the next two hours).
-    if (nc == null) outlookText(fc.rainOutlook, fc.currentTime ?: LocalDateTime.now())?.let { OutlookCard(it, onRain) }
+    // The radar's reading: rain here or at the cities around, with when it arrives.
+    val fresh = watch?.takeIf { it.at != null && System.currentTimeMillis() - it.at.toEpochMilli() <= 30 * 60_000L }
+    if (fresh != null && (fresh.wet || fresh.nearby.any { it.wet })) RadarCard(fresh)
+    // Rain the radar sees coming here speaks louder than the models' guess.
+    if (nc == null && fresh?.wet != true) outlookText(fc.rainOutlook, fc.currentTime ?: LocalDateTime.now())?.let { OutlookCard(it, onRain) }
 
     val nowTime = fc.currentTime ?: LocalDateTime.now()
     // The sections the person keeps, in the order they chose.
@@ -727,6 +733,42 @@ internal fun OutlookCard(ot: ps.weather.data.OutlookText, onOpen: () -> Unit) {
             ConfidencePill(ot.confidence, ot.confidenceShort)
             Spacer(Modifier.weight(1f))
             Text("التفاصيل", color = Pw.Link, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        }
+    }
+}
+
+/** Rain on the radar: the sentence for this place, where it comes from, and the nearby cities' arrival times. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun RadarCard(w: ps.weather.data.RainWatch) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(if (Pw.glass) Pw.BlueTint else Color(0xFFF3F8FC))
+            .border(1.dp, if (Pw.glass) Pw.Blue.copy(alpha = 0.32f) else Color(0xFFCFE2F1), RoundedCornerShape(20.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(PwIcons.Drop, null, tint = Pw.Link, modifier = Modifier.size(20.dp))
+            Text(rainWatchText(w, w.at?.toEpochMilli() ?: System.currentTimeMillis()) ?: "أمطار على الرادار قريبة من منطقتك", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
+        }
+        val move = w.from?.let { "قادمة من $it" + (if (w.speed >= 5) " بسرعة نحو ${w.speed} كم/س" else "") + " · " } ?: ""
+        Text("${move}من صور الرادار · تتحدّث كل 5 دقائق", fontSize = 13.sp, color = Pw.Muted, lineHeight = 20.sp)
+        val near = w.nearby.filter { it.wet }.sortedBy { it.minutes }
+        if (near.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            near.forEach { r ->
+                val whenText = when {
+                    r.state == "now" -> "تمطر الآن"
+                    r.minutes <= 30 || r.eta == null -> ps.weather.data.arrivalWords(r.minutes, r.eta).replace("خلال نحو ", "بعد ")
+                    else -> "نحو ${ps.weather.data.localClock(r.eta)}"
+                }
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(r.name) }
+                        append(" $whenText")
+                    },
+                    fontSize = 13.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Pw.Muted.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }

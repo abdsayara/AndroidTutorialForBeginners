@@ -4,7 +4,7 @@ import * as F from './format.js';
 import { esc } from './format.js';
 import { icon, starFilled, weatherIcon } from './icons.js';
 import { OUTER, REGION_LINES, LAKES } from './shape.js';
-import { minutesText, rainNowcast, summarize, outlookText, isUnsettled, rainWatchText, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard, sunDay, moonPhase, wearKind, wearItems } from './insights.js';
+import { minutesText, rainNowcast, summarize, outlookText, arrivalWords, localClock, isUnsettled, rainWatchText, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard, sunDay, moonPhase, wearKind, wearItems } from './insights.js';
 import { wearAvatar } from './avatar.js';
 
 // ---------------------------------------------------------------- helpers
@@ -422,6 +422,7 @@ function homeBody(fc, air, prayer) {
     </section>
 ${dustCard(air)}
 ${nowcast}
+    <section class="card nowcast radar" id="radar-card" hidden aria-live="polite" aria-label="المطر على الرادار"></section>
 ${outlook}
 ${homeOrder().filter((id) => !hidden.has(id)).map((id) => sections[id]).join('\n')}
     <div class="center"><button class="link-btn" data-action="customize">${icon('edit', 16)} تخصيص الرئيسية</button></div>
@@ -495,6 +496,15 @@ async function home(el, ctx, cancelled) {
   const showWatch = () => {
     const line = el.querySelector('.hero-summary');
     if (line && last) line.textContent = summarize(last[0].data, last[0].data.current.time, rainWatchText(watch));
+    const card = el.querySelector('#radar-card');
+    if (card) {
+      const html = radarCard(watch);
+      card.hidden = !html;
+      card.innerHTML = html;
+    }
+    // Rain the radar sees coming here speaks louder than the models' guess.
+    const ol = el.querySelector('.outlook');
+    if (ol) ol.hidden = wet(watch);
   };
   const askWatch = async () => {
     if (!last || !isUnsettled(last[0].data, last[0].data.current.time)) { watch = null; return; }
@@ -612,6 +622,24 @@ async function home(el, ctx, cancelled) {
   // The radar has a new picture every five minutes.
   const watchTick = setInterval(askWatch, 5 * 60_000);
   return () => { clearInterval(tick); clearInterval(watchTick); off(); };
+}
+
+// ---------------------------------------------------------------- rain on its way (the radar)
+
+const wet = (r) => r && (r.state === 'now' || r.state === 'soon');
+
+/** The radar's reading for this place and the cities around it; empty when no rain is near. */
+function radarCard(w) {
+  if (!w?.at || Date.now() - Date.parse(w.at) > 30 * 60_000) return '';
+  const near = (w.nearby ?? []).filter(wet).sort((a, b) => (a.minutes ?? 0) - (b.minutes ?? 0));
+  if (!wet(w) && !near.length) return '';
+  const title = rainWatchText(w) ?? 'أمطار على الرادار قريبة من منطقتك';
+  const move = w.motion ? `قادمة من ${w.motion.from}${w.motion.speed >= 5 ? ` بسرعة نحو ${w.motion.speed} كم/س` : ''} · ` : '';
+  const when = (r) => (r.state === 'now' ? 'تمطر الآن' : r.minutes <= 30 ? arrivalWords(r).replace('خلال نحو ', 'بعد ') : `نحو ${localClock(r.eta)}`);
+  return `
+    <div class="row">${icon('drop', 20)}<strong class="grow">${esc(title)}</strong></div>
+    <div class="small muted">${esc(move)}من صور الرادار · تتحدّث كل 5 دقائق</div>
+    ${near.length ? `<div class="radar-eta">${near.map((r) => `<span><b>${esc(r.name)}</b> ${esc(when(r))}</span>`).join('')}</div>` : ''}`;
 }
 
 // ---------------------------------------------------------------- rain: the models side by side

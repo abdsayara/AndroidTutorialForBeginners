@@ -111,6 +111,10 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     for (const f of picked) frames.push({ time: f.ms, frame: await radarMap(f.file) });
     return NC.assess(frames, places);
   };
+  // The listed cities nearest a place (within 45 km), closest first.
+  const nearbyCities = (lat, lon, n = 4) => CITIES
+    .map((c) => ({ c, d: Math.hypot(c.lat - lat, (c.lon - lon) * Math.cos((lat * Math.PI) / 180)) * 111 }))
+    .filter((x) => x.d <= 45 && x.d > 1).sort((a, b) => a.d - b.d).slice(0, n).map((x) => x.c);
   const costly = (load) => async () => {
     if (!budget.take()) throw new HttpError(429, 'busy, try again shortly');
     return load();
@@ -209,15 +213,20 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       return { binary: await radarFrame(file), type: 'image/png', cdnSeconds: 86400 };
     },
 
-    // Rain coming to a place within half an hour, by the radar (only when the weather is unsettled).
+    // Rain coming to a place within two hours, by the radar (only when the weather is unsettled),
+    // with the nearest cities' arrival times and the rain's direction and speed.
     '/api/nowcast': async (q) => {
       const p = requirePlace(q);
-      const key = `nowcast_${p.lat.toFixed(2)}_${p.lon.toFixed(2)}`;
+      const key = `nowcast2_${p.lat.toFixed(2)}_${p.lon.toFixed(2)}`;
       const r = await cache.get(key, 120, async () => {
         const area = nearestCity(p.lat, p.lon).city;
         if (!(await unsettled())[area.id]) return { state: 'stable', at: null };
-        const { at, results } = await radarView([{ id: 'here', lat: p.lat, lon: p.lon }]);
-        return { ...results.here, at };
+        const near = nearbyCities(p.lat, p.lon);
+        const { at, results, motion } = await radarView([{ id: 'here', lat: p.lat, lon: p.lon }, ...near]);
+        return {
+          ...results.here, at, motion: motion ?? null,
+          nearby: near.map((c) => ({ id: c.id, name: c.name, ...results[c.id] })),
+        };
       });
       return { ...r, cdnSeconds: 120 };
     },
@@ -228,8 +237,8 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
         const calm = await unsettled();
         const open = CITIES.filter((c) => calm[c.id]);
         if (!open.length) return { at: null, areas: Object.fromEntries(CITIES.map((c) => [c.id, { state: 'stable' }])) };
-        const { at, results } = await radarView(open);
-        return { at, areas: Object.fromEntries(CITIES.map((c) => [c.id, results[c.id] ?? { state: 'stable' }])) };
+        const { at, results, motion } = await radarView(open);
+        return { at, motion: motion ?? null, areas: Object.fromEntries(CITIES.map((c) => [c.id, results[c.id] ?? { state: 'stable' }])) };
       });
       return { ...r, cdnSeconds: 120 };
     },
