@@ -35,6 +35,15 @@ export const DIR_CITIES = [
   { id: 'bethlehem', name: 'بيت لحم', lat: 31.705, lon: 35.202 },
   { id: 'tulkarm', name: 'طولكرم', lat: 32.311, lon: 35.028 },
   { id: 'jenin', name: 'جنين', lat: 32.461, lon: 35.296 },
+  { id: 'jerusalem', name: 'القدس', lat: 31.778, lon: 35.235 },
+  { id: 'qalqilya', name: 'قلقيلية', lat: 32.190, lon: 34.970 },
+  { id: 'salfit', name: 'سلفيت', lat: 32.085, lon: 35.180 },
+  { id: 'jericho', name: 'أريحا', lat: 31.857, lon: 35.444 },
+  { id: 'tubas', name: 'طوباس', lat: 32.321, lon: 35.369 },
+  { id: 'gaza', name: 'غزة', lat: 31.502, lon: 34.467 },
+  { id: 'deirbalah', name: 'دير البلح', lat: 31.418, lon: 34.351 },
+  { id: 'khanyounis', name: 'خان يونس', lat: 31.346, lon: 34.306 },
+  { id: 'rafah', name: 'رفح', lat: 31.297, lon: 34.243 },
 ];
 
 /** The finer type of a place, in Arabic. */
@@ -54,7 +63,7 @@ const KINDS = {
   chemist: 'مواد صحية', bag: 'حقائب', boutique: 'بوتيك', variety_store: 'أدوات منزلية', household: 'أدوات منزلية', kiosk: 'كشك', mall: 'مجمع تجاري',
   department_store: 'متجر كبير', tobacco: 'دخان', copyshop: 'تصوير ومطبعة', photo: 'تصوير', dairy: 'ألبان', nuts: 'محمص', spices: 'بهارات', tyres: 'إطارات',
 };
-export const kindName = (k) => KINDS[k] ?? null;
+export const kindName = (k) => KINDS[k] ?? (/[\u0600-\u06FF]/.test(k ?? '') ? k : null);
 
 const DIAC = /[ً-ْٰـ]/g;
 /** Arabic and Latin names made comparable: no diacritics, one form of alef, taa marbuta and yaa. */

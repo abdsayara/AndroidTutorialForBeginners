@@ -29,6 +29,15 @@ object DirectoryRepository {
         "bethlehem" to "بيت لحم",
         "tulkarm" to "طولكرم",
         "jenin" to "جنين",
+        "jerusalem" to "القدس",
+        "qalqilya" to "قلقيلية",
+        "salfit" to "سلفيت",
+        "jericho" to "أريحا",
+        "tubas" to "طوباس",
+        "gaza" to "غزة",
+        "deirbalah" to "دير البلح",
+        "khanyounis" to "خان يونس",
+        "rafah" to "رفح",
     )
 
     fun cityName(id: String?) = CITIES.firstOrNull { it.first == id }?.second
