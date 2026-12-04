@@ -47,35 +47,10 @@ export function rainNowcast(minutely, nowIso) {
   return { kind: 'starts', text, steps };
 }
 
-// ---------------------------------------------------------------- rain on its way (the radar)
-
-const RAIN_KIND = ['', 'خفيفة', 'متوسطة', 'غزيرة'];
-
-/** Unsettled weather over the next 12 hours: only then is it worth asking about rain on its way. */
-export function isUnsettled(fc, nowIso) {
-  const key = String(nowIso ?? fc?.current?.time ?? '').slice(0, 13);
-  const next = (fc?.hours ?? []).filter((h) => h.time.slice(0, 13) >= key).slice(0, 12);
-  return next.some((h) => (h.precipProb ?? 0) >= 20 || (h.precip ?? 0) >= 0.1
-    || (h.code >= 51 && h.code <= 67) || (h.code >= 80 && h.code <= 82) || h.code >= 95);
-}
-
-/**
- * The sentence for rain seen falling or moving in: «أمطار خفيفة تهطل الآن في منطقتك»,
- * «أمطار متوسطة تقترب من منطقتك خلال نحو 20 دقيقة». Null for anything else, or a reading
- * over half an hour old.
- */
-export function rainWatchText(r, now = Date.now()) {
-  if (!r || !r.at || now - Date.parse(r.at) > 30 * 60_000) return null;
-  const kind = RAIN_KIND[r.level] ?? RAIN_KIND[1];
-  if (r.state === 'now') return `أمطار ${kind} تهطل الآن في منطقتك`;
-  if (r.state === 'soon') return `أمطار ${kind} تقترب من منطقتك ${r.minutes <= 5 ? 'خلال دقائق' : `خلال نحو ${r.minutes} ${r.minutes <= 10 ? 'دقائق' : 'دقيقة'}`}`;
-  return null;
-}
-
 const DAY_PART = (h) => (h < 5 ? 'فجراً' : h < 11 ? 'صباحاً' : h < 14 ? 'ظهراً' : h < 17 ? 'بعد الظهر' : h < 20 ? 'مساءً' : 'ليلاً');
 
 /** One or two short sentences a person would say about the day. */
-export function summarize(fc, nowIso, watch = null) {
+export function summarize(fc, nowIso) {
   const today = fc.days?.[0];
   const parts = [];
   const nowKey = String(nowIso ?? fc.current?.time ?? '').slice(0, 13);
@@ -84,10 +59,7 @@ export function summarize(fc, nowIso, watch = null) {
   const rain = next.find((h) => h.precipProb >= 50 && h.precip >= 0.2);
   // The 15-minute nowcast is the sharper reading for the next two hours: it wins.
   const nc = rainNowcast(fc.minutely, nowIso ?? fc.current?.time);
-  // Rain seen on its way wins over the model: it is observed, not forecast.
-  if (watch) {
-    parts.push(watch);
-  } else if (nc) {
+  if (nc) {
     parts.push(nc.kind === 'raining' ? 'مطر في هذه الأثناء' : 'مطر قريب خلال الساعتين القادمتين');
   } else if (rain) {
     const h = Number(rain.time.slice(11, 13));

@@ -143,25 +143,6 @@ object StationsRepository {
     }
 }
 
-// ---------------------------------------------------------------- rain on its way (the radar)
-
-/**
- * The radar's reading for a place: state is "now", "soon" (in [minutes]), "none", "off" (no
- * recent picture) or "stable" (settled weather: not read). [level] 1 light, 2 moderate, 3 heavy.
- */
-data class RainWatch(val state: String, val minutes: Int, val level: Int, val at: Instant?)
-
-object RainWatchRepository {
-    suspend fun watch(lat: Double, lon: Double): RainWatch? = runCatching {
-        val body = Http.get("$API/nowcast?lat=${"%.3f".format(java.util.Locale.US, lat)}&lon=${"%.3f".format(java.util.Locale.US, lon)}", "nowcast").value
-        val d = JSONObject(body).getJSONObject("data")
-        RainWatch(
-            d.optString("state"), d.optInt("minutes"), d.optInt("level"),
-            d.optString("at").takeIf { it.isNotBlank() && it != "null" }?.let { runCatching { Instant.parse(it) }.getOrNull() },
-        )
-    }.getOrNull()
-}
-
 // ---------------------------------------------------------------- alerts across Palestine
 
 /** The website's current alerts for all of Palestine (rain, frost, heat, wind, quakes), as history records. */

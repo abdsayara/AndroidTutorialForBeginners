@@ -4,7 +4,7 @@ import * as F from './format.js';
 import { esc } from './format.js';
 import { icon, starFilled, weatherIcon } from './icons.js';
 import { OUTER, REGION_LINES, LAKES } from './shape.js';
-import { minutesText, rainNowcast, summarize, isUnsettled, rainWatchText, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard, sunDay, moonPhase, wearKind, wearItems } from './insights.js';
+import { minutesText, rainNowcast, summarize, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard, sunDay, moonPhase, wearKind, wearItems } from './insights.js';
 import { wearAvatar } from './avatar.js';
 
 // ---------------------------------------------------------------- helpers
@@ -479,19 +479,6 @@ async function home(el, ctx, cancelled) {
   const slot = el.querySelector('#slot');
   let last = null;
   let editing = false;
-  // Rain on its way to this place (asked only while the weather is unsettled), shown in the hero's sentence.
-  let watch = null;
-  const showWatch = () => {
-    const line = el.querySelector('.hero-summary');
-    if (line && last) line.textContent = summarize(last[0].data, last[0].data.current.time, rainWatchText(watch));
-  };
-  const askWatch = async () => {
-    if (!last || !isUnsettled(last[0].data, last[0].data.current.time)) { watch = null; return; }
-    try {
-      watch = (await api(`/api/nowcast?${ctx.placeQuery()}`)).data;
-      if (!cancelled()) showWatch();
-    } catch { /* no reading: the forecast's sentence stays */ }
-  };
   const draw = () => {
     const [fc, air, prayer] = last;
     lastForecast = fc.data;
@@ -502,7 +489,6 @@ async function home(el, ctx, cancelled) {
     const SKY_HEX = { day: '#1F74B0', night: '#16304F', dusk: '#A44F27', cloudy: '#4A6476', fog: '#5E707B', rain: '#2E4A60', storm: '#213042', snow: '#4B6E8C' };
     document.getElementById('theme-color')?.setAttribute('content', SKY_HEX[sky] ?? '#1F74B0');
     slot.innerHTML = staleBanner(fc) + `<div class="page" style="max-width:none">${homeBody(fc.data, air?.data, prayer?.data)}</div>`;
-    showWatch();
     loadBulletin(slot.querySelector('#bulletin'), cancelled);
     loadRoadsHome(slot.querySelector('#roads-home'), cancelled);
     markBell(el.querySelector('#bell'), cancelled);
@@ -530,7 +516,6 @@ async function home(el, ctx, cancelled) {
       if (!city.region && fc.data.elevation != null && city.elevation !== fc.data.elevation) ctx.setPlace({ ...city, elevation: fc.data.elevation }, { go: false });
       last = [fc, air, prayer];
       draw();
-      askWatch();
     } catch {
       if (!cancelled()) slot.innerHTML = errorBox();
     }
@@ -598,9 +583,7 @@ async function home(el, ctx, cancelled) {
       draw();
     },
   });
-  // The radar has a new picture every five minutes.
-  const watchTick = setInterval(askWatch, 5 * 60_000);
-  return () => { clearInterval(tick); clearInterval(watchTick); off(); };
+  return () => { clearInterval(tick); off(); };
 }
 
 // ---------------------------------------------------------------- hourly
