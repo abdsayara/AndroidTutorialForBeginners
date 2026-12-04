@@ -213,7 +213,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     },
 
     // The same for every listed city at once: read by the scheduled rain alerts.
-    '/api/nowcast/areas': async () => {
+    '/api/nowcast-areas': async () => {
       const r = await cache.get('nowcast_areas', 120, async () => {
         const calm = await unsettled();
         const open = CITIES.filter((c) => calm[c.id]);

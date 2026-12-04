@@ -80,7 +80,7 @@ async function send(account, token, m) {
 
 async function main() {
   const state = JSON.parse(await readFile(STATE_FILE, 'utf8').catch(() => '{}'));
-  const res = await fetch(`${SITE}/api/nowcast/areas`, { signal: AbortSignal.timeout(50_000) });
+  const res = await fetch(`${SITE}/api/nowcast-areas`, { signal: AbortSignal.timeout(50_000) });
   if (!res.ok) throw new Error(`nowcast: HTTP ${res.status}`);
   const view = (await res.json()).data;
   const states = Object.values(view.areas ?? {}).map((a) => a.state);

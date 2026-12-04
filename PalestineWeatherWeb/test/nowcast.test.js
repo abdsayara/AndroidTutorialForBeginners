@@ -192,7 +192,7 @@ test('on a settled day the radar is not read at all', async () => {
   try {
     const one = await routes['/api/nowcast'](new URLSearchParams('lat=31.53&lon=35.1'));
     assert.equal(one.data.state, 'stable');
-    const all = await routes['/api/nowcast/areas'](new URLSearchParams());
+    const all = await routes['/api/nowcast-areas'](new URLSearchParams());
     assert.ok(Object.values(all.data.areas).every((a) => a.state === 'stable'));
     assert.deepEqual([...new Set(asked)], ['api.open-meteo.com']);
   } finally { await done(); }
