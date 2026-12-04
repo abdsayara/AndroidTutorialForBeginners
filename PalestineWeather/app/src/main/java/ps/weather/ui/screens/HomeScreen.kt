@@ -257,7 +257,7 @@ private fun HomeContent(
     // Hero
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-            .background(if (Pw.glass) Color.White.copy(alpha = 0.14f) else heroColor)
+            .background(if (Pw.glass) (if (Pw.bright) Color(0xFF041424).copy(alpha = 0.32f) else Color.White.copy(alpha = 0.14f)) else heroColor)
             .border(1.dp, if (Pw.glass) Color.White.copy(alpha = 0.2f) else Color.Transparent, RoundedCornerShape(28.dp))
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),

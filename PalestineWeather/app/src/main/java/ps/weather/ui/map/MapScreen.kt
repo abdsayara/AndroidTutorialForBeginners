@@ -518,7 +518,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                     if (granted) locate()
                     else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                }, background = Pw.Brand, tint = Color.White)
+                }, background = Pw.Action, tint = Pw.OnAction)
             }
             Legend(layer, Modifier.align(Alignment.TopStart).padding(10.dp))
             ScaleBar(scale, Modifier.align(Alignment.BottomEnd).padding(10.dp))
@@ -533,7 +533,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                 MapLayer.QUAKES -> quakeLoad is Load.Loading
                 else -> gridLoad is Load.Loading
             }
-            if (loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Pw.Brand)
+            if (loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = if (Pw.glass) Color.White else Pw.Brand)
         }
 
         mapMessage?.let {
@@ -680,7 +680,7 @@ private fun CityPanel(city: City, now: CityNow?, onOpen: () -> Unit) {
             )
         }
         Text(now?.let { deg(it.temp) } ?: "—", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-        RoundIconButton(PwIcons.Forward, "تفاصيل ${city.name}", onOpen, background = Pw.Brand, tint = Color.White)
+        RoundIconButton(PwIcons.Forward, "تفاصيل ${city.name}", onOpen, background = Pw.Action, tint = Pw.OnAction)
     }
 }
 
@@ -717,7 +717,7 @@ private fun TimePanel(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RoundIconButton(if (playing) PwIcons.Pause else PwIcons.Play, if (playing) "إيقاف" else "تشغيل", onPlay, background = Pw.Brand, tint = Color.White)
+            RoundIconButton(if (playing) PwIcons.Pause else PwIcons.Play, if (playing) "إيقاف" else "تشغيل", onPlay, background = Pw.Action, tint = Pw.OnAction)
             Column(Modifier.weight(1f)) {
                 Text(
                     if (k >= last) "آخر صورة · ${clock.format(imagery.times[k])}" else "قبل $ago د · ${clock.format(imagery.times[k])}",
@@ -725,7 +725,7 @@ private fun TimePanel(
                 )
                 Slider(
                     value = frameIdx, onValueChange = onFrame, valueRange = 0f..last.toFloat().coerceAtLeast(0.01f),
-                    colors = SliderDefaults.colors(thumbColor = Pw.Brand, activeTrackColor = Pw.Brand, inactiveTrackColor = Pw.Line),
+                    colors = if (Pw.glass) SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Pw.Link, inactiveTrackColor = Color.White.copy(alpha = 0.45f)) else SliderDefaults.colors(thumbColor = Pw.Brand, activeTrackColor = Pw.Brand, inactiveTrackColor = Color(0xFF17324A).copy(alpha = 0.25f)),
                     modifier = Modifier.semantics { contentDescription = "الوقت" },
                 )
                 Row {
