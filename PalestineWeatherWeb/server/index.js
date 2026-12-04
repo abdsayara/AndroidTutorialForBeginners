@@ -14,6 +14,7 @@ import * as R from './roads.js';
 import * as SAT from './satellite.js';
 import * as IMG from './imagery.js';
 import * as NC from './nowcast.js';
+import * as RN from './radar-now.js';
 import * as FARM from './farm.js';
 import * as W from './watan.js';
 import * as WU from './wunderground.js';
@@ -122,23 +123,51 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   // Villages, towns and cities ship with the site (scripts/build-places.py, from lists of Arab towns and villages):
   // the live Overpass servers proved too unreliable to depend on.
   const fetchPlaces = async () => JSON.parse(await readFile(new URL('./data/places.json', import.meta.url), 'utf8'));
+  // Rain coming to a place within two hours, by the radar (only when the weather is unsettled),
+  // with the nearest cities' arrival times and the rain's direction and speed.
+  const nowcastAt = (p) => cache.get(`nowcast2_${p.lat.toFixed(2)}_${p.lon.toFixed(2)}`, 120, async () => {
+    const area = nearestCity(p.lat, p.lon).city;
+    if (!(await unsettled())[area.id]) return { state: 'stable', at: null };
+    const near = nearbyCities(p.lat, p.lon);
+    const { at, results, motion } = await radarView([{ id: 'here', lat: p.lat, lon: p.lon }, ...near]);
+    return {
+      ...results.here, at, motion: motion ?? null,
+      nearby: near.map((c) => ({ id: c.id, name: c.name, ...results[c.id] })),
+    };
+  });
+  // The same for every listed city at once: read by the map and the scheduled rain alerts.
+  const nowcastAreas = () => cache.get('nowcast_areas', 120, async () => {
+    const calm = await unsettled();
+    const open = CITIES.filter((c) => calm[c.id]);
+    if (!open.length) return { at: null, areas: Object.fromEntries(CITIES.map((c) => [c.id, { state: 'stable' }])) };
+    const { at, results, motion } = await radarView(open);
+    return { at, motion: motion ?? null, areas: Object.fromEntries(CITIES.map((c) => [c.id, results[c.id] ?? { state: 'stable' }])) };
+  });
+  /** The radar's reading, or null when it cannot be had (the forecast then stands as it is). */
+  const radarOrNull = (promise) => promise.then((r) => r.data ?? r).catch(() => null);
+
+  const forecastFor = (c) => cache.get(`forecast6_${c.id}`, 900, costly(async () => {
+    // The other models' rain rides along; without them the forecast still stands on its own.
+    const [o, models] = await Promise.all([
+      cache.json(S.forecastUrl(c.lat, c.lon)),
+      cache.json(S.rainModelsUrl(c.lat, c.lon)).catch(() => null),
+    ]);
+    const fc = S.parseForecast(o);
+    fc.rainOutlook = models ? S.rainOutlook(fc, S.parseRainModels(models), fc.current.time) : null;
+    return S.applyRainMajority(fc, fc.rainOutlook);
+  }));
   const placesList = async () => (await cache.get('places2', 7 * 86400, fetchPlaces)).data;
   return {
     '/api/cities': async () => ({ data: { cities: CITIES, regions: REGIONS, demo, liveAlerts: !!alerts.live } }),
 
     '/api/forecast': async (q) => {
-      const c = weatherPlace(requirePlace(q));
-      return cache.get(`forecast6_${c.id}`, 900, costly(async () => {
-        // The other models' rain rides along; without them the forecast still stands on its own.
-        const [o, models] = await Promise.all([
-          cache.json(S.forecastUrl(c.lat, c.lon)),
-          cache.json(S.rainModelsUrl(c.lat, c.lon)).catch(() => null),
-        ]);
-        const fc = S.parseForecast(o);
-        fc.rainOutlook = models ? S.rainOutlook(fc, S.parseRainModels(models), fc.current.time) : null;
-        return S.applyRainMajority(fc, fc.rainOutlook);
-      }));
+      const p = requirePlace(q);
+      const c = weatherPlace(p);
+      // Rain "now" is the radar's: read it beside the cached forecast and correct this hour by it.
+      const [r, radar] = await Promise.all([forecastFor(c), radarOrNull(nowcastAt(p))]);
+      return { ...r, data: RN.radarCorrect(r.data, radar), cdnSeconds: 120 };
     },
+
 
     '/api/air': async (q) => {
       const c = weatherPlace(requirePlace(q));
@@ -146,10 +175,18 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     },
 
     // Both corrected by the majority of three models where the other two can be reached.
-    '/api/now': async () => cache.get('cities_now2', 900, async () => {
-      const [o, models] = await Promise.all([cache.json(S.citiesNowUrl()), cache.json(S.citiesRainUrl()).catch(() => null)]);
-      return S.parseCitiesNow(o, undefined, models);
-    }),
+    '/api/now': async () => {
+      const [r, radar] = await Promise.all([
+        cache.get('cities_now2', 900, async () => {
+          const [o, models] = await Promise.all([cache.json(S.citiesNowUrl()), cache.json(S.citiesRainUrl()).catch(() => null)]);
+          return S.parseCitiesNow(o, undefined, models);
+        }),
+        radarOrNull(nowcastAreas()),
+      ]);
+      // Rain "now" on the map is the radar's too.
+      const areas = radar?.areas ?? {};
+      return { ...r, data: Object.fromEntries(Object.entries(r.data).map(([id, n]) => [id, RN.radarCorrectNow(n, areas[id])])), cdnSeconds: 120 };
+    },
 
     '/api/grid': async () => cache.get('grid3', 1800, async () => {
       const [o, models] = await Promise.all([cache.json(S.gridUrl()), cache.json(S.gridRainUrl()).catch(() => null)]);
@@ -222,33 +259,10 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
 
     // Rain coming to a place within two hours, by the radar (only when the weather is unsettled),
     // with the nearest cities' arrival times and the rain's direction and speed.
-    '/api/nowcast': async (q) => {
-      const p = requirePlace(q);
-      const key = `nowcast2_${p.lat.toFixed(2)}_${p.lon.toFixed(2)}`;
-      const r = await cache.get(key, 120, async () => {
-        const area = nearestCity(p.lat, p.lon).city;
-        if (!(await unsettled())[area.id]) return { state: 'stable', at: null };
-        const near = nearbyCities(p.lat, p.lon);
-        const { at, results, motion } = await radarView([{ id: 'here', lat: p.lat, lon: p.lon }, ...near]);
-        return {
-          ...results.here, at, motion: motion ?? null,
-          nearby: near.map((c) => ({ id: c.id, name: c.name, ...results[c.id] })),
-        };
-      });
-      return { ...r, cdnSeconds: 120 };
-    },
+    '/api/nowcast': async (q) => ({ ...(await nowcastAt(requirePlace(q))), cdnSeconds: 120 }),
 
     // The same for every listed city at once: read by the scheduled rain alerts.
-    '/api/nowcast-areas': async () => {
-      const r = await cache.get('nowcast_areas', 120, async () => {
-        const calm = await unsettled();
-        const open = CITIES.filter((c) => calm[c.id]);
-        if (!open.length) return { at: null, areas: Object.fromEntries(CITIES.map((c) => [c.id, { state: 'stable' }])) };
-        const { at, results, motion } = await radarView(open);
-        return { at, motion: motion ?? null, areas: Object.fromEntries(CITIES.map((c) => [c.id, results[c.id] ?? { state: 'stable' }])) };
-      });
-      return { ...r, cdnSeconds: 120 };
-    },
+    '/api/nowcast-areas': async () => ({ ...(await nowcastAreas()), cdnSeconds: 120 }),
 
     // Farm alerts (مزرعتي): what the setup offers, and one farm's next day and a half.
     '/api/farm-catalog': async () => ({ data: FARM.catalog(), cdnSeconds: 86400 }),

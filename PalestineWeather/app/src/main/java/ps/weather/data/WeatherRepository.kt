@@ -102,8 +102,11 @@ object WeatherRepository {
         val fc = Http.get(url, "forecast4_${lat}_$lon").map { parseForecast(JSONObject(it)) }
         // The other models' rain rides along; without them the forecast still stands on its own.
         val models = runCatching { parseRainModels(Http.get(rainModelsUrl(lat, lon), "rainmodels_${lat}_$lon").value) }.getOrNull()
-        return if (models == null) fc else fc.map { f ->
-            applyRainMajority(f, rainOutlook(f.hours, models, f.currentTime ?: LocalDateTime.now()))
+        // Rain "now" is the radar's: this hour is corrected by it.
+        val radar = RainWatchRepository.watch(lat, lon)
+        return fc.map { f ->
+            val majority = if (models == null) f else applyRainMajority(f, rainOutlook(f.hours, models, f.currentTime ?: LocalDateTime.now()))
+            radarCorrect(majority, radar)
         }
     }
 
@@ -141,6 +144,8 @@ object WeatherRepository {
             "&hourly=precipitation_probability,precipitation&forecast_hours=1&timezone=auto"
         // The other two models' rain this hour: where most of the three see rain, the city shows it.
         val others = runCatching { asArray(Http.get(url.substringBefore("&current=") + "&hourly=precipitation&models=${RAIN_MODELS.joinToString(",")}&forecast_hours=1&timezone=auto", "cities_rain").value) }.getOrNull()
+        // Rain "now" on the map is the radar's too.
+        val radar = runCatching { JSONObject(Http.get("${PlacesRepository.API}/nowcast-areas", "nowcast_areas").value).getJSONObject("data").getJSONObject("areas") }.getOrNull()
         return Http.get(url, "cities_now2").map { body ->
             val arr = asArray(body)
             cities.indices.associate { i ->
@@ -150,7 +155,9 @@ object WeatherRepository {
                 val m = others?.optJSONObject(i)?.optJSONObject("hourly")?.let { oh ->
                     majorityRain(listOf(h.optJSONArray("precipitation")?.optDouble(0, Double.NaN)) + RAIN_MODELS.map { oh.optJSONArray("precipitation_$it")?.optDouble(0, Double.NaN) })
                 }
-                val (prob, code) = correctHour(h.getJSONArray("precipitation_probability").optInt(0, 0), c.optInt("weather_code", 0), m)
+                val (prob0, code0) = correctHour(h.getJSONArray("precipitation_probability").optInt(0, 0), c.optInt("weather_code", 0), m)
+                val r = radar?.optJSONObject(cities[i].id)
+                val (code, prob) = radarCorrectNow(code0, prob0, r?.optString("state"), r?.optInt("level") ?: 0)
                 cities[i].id to CityNow(
                     temp = c.optDouble("temperature_2m", 0.0),
                     wind = c.optDouble("wind_speed_10m", 0.0),
