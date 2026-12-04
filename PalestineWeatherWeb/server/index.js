@@ -16,6 +16,7 @@ import * as IMG from './imagery.js';
 import * as NC from './nowcast.js';
 import * as RN from './radar-now.js';
 import * as M from './markets.js';
+import * as DIR from './directory.js';
 import * as FARM from './farm.js';
 import * as W from './watan.js';
 import * as WU from './wunderground.js';
@@ -74,6 +75,18 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   // a budget, so the weather sources' allowance cannot be spent by a flood of made-up ones.
   const radarFrames = new Map();
   const radarMaps = new Map();
+  // «دليل فلسطين»: read from our database hourly; without it, the last copy, then the one shipped with the site.
+  let prepared = null;
+  const directory = async () => {
+    let r;
+    try {
+      r = await cache.get('directory', 3600, () => DIR.fetchAll(cache.fetch));
+    } catch {
+      r = { data: await DIR.readSnapshot(), fetchedAt: 0, stale: false };
+    }
+    if (prepared?.at !== r.fetchedAt) prepared = { at: r.fetchedAt, places: DIR.prepare(r.data) };
+    return { places: prepared.places, r: { fetchedAt: r.fetchedAt || Date.now(), stale: r.stale } };
+  };
   // One radar picture from IMS (a name from its list). A frame never changes: the newest few dozen stay in memory.
   const radarFrame = async (file) => {
     const hit = radarFrames.get(file);
@@ -235,6 +248,33 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
         },
         cdnSeconds: 900,
       };
+    },
+
+    // «دليل فلسطين»: our own copy of the places, searched here.
+    '/api/directory': async (q) => {
+      const cat = q.get('cat') || null;
+      const city = q.get('city') || null;
+      if (cat && !DIR.CATEGORIES.some((c) => c.id === cat)) throw new HttpError(400, 'unknown category');
+      if (city && !DIR.DIR_CITIES.some((c) => c.id === city)) throw new HttpError(400, 'unknown city');
+      const text = (q.get('q') ?? '').slice(0, 60);
+      const lat = q.has('lat') ? Number(q.get('lat')) : NaN;
+      const lon = q.has('lon') ? Number(q.get('lon')) : NaN;
+      if (q.has('lat') && !S.inBounds(lat, lon)) throw new HttpError(400, 'lat/lon outside Palestine');
+      const offset = Math.min(Math.max(0, Number(q.get('offset')) || 0), 10000);
+      const { places, r } = await directory();
+      return { data: DIR.search(places, { cat, city, q: text, lat, lon, open: q.get('open') === '1', offset, limit: 30 }), fetchedAt: r.fetchedAt, stale: r.stale, cdnSeconds: 300 };
+    },
+    '/api/directory-meta': async () => {
+      const { places, r } = await directory();
+      return { data: DIR.counts(places), fetchedAt: r.fetchedAt, stale: r.stale, cdnSeconds: 3600 };
+    },
+    '/api/place': async (q) => {
+      const id = Number(q.get('id'));
+      if (!Number.isInteger(id) || id < 1) throw new HttpError(400, 'bad id');
+      const { places, r } = await directory();
+      const p = places.find((x) => x.id === id);
+      if (!p) throw new HttpError(404, 'not found');
+      return { data: DIR.details(p), fetchedAt: r.fetchedAt, stale: r.stale, cdnSeconds: 300 };
     },
 
     '/api/news': async (q) => {

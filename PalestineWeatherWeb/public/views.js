@@ -9,16 +9,16 @@ import { wearAvatar } from './avatar.js';
 
 // ---------------------------------------------------------------- helpers
 
-const spinner = '<div class="loading" role="status" aria-label="جارٍ التحميل"><div class="spinner"></div></div>';
+export const spinner = '<div class="loading" role="status" aria-label="جارٍ التحميل"><div class="spinner"></div></div>';
 
-const staleBanner = (r) => (r.stale
+export const staleBanner = (r) => (r.stale
   ? `<div class="banner" role="status">تعذّر التحديث — تُعرض آخر بيانات محفوظة (${esc(new Date(r.fetchedAt).toLocaleString('ar', { dateStyle: 'short', timeStyle: 'short' }))})</div>`
   : '');
 
-const errorBox = (retryAction = 'retry') =>
+export const errorBox = (retryAction = 'retry') =>
   `<div class="empty">لا يمكن جلب البيانات الآن ولا توجد نسخة محفوظة.<br><button class="pill" data-action="${retryAction}">إعادة المحاولة</button></div>`;
 
-function header(title, subtitle, { back = false, actions = '', logo = false } = {}) {
+export function header(title, subtitle, { back = false, actions = '', logo = false } = {}) {
   return `<header class="header">
     ${logo ? '<img class="header-logo" src="/logo.svg" width="54" height="41" alt="">' : ''}
     ${back ? `<a class="icon-btn" href="${typeof back === 'string' ? back : '/more'}" data-link aria-label="رجوع">${icon('back')}</a>` : ''}
@@ -39,7 +39,7 @@ function toggleTheme() {
 const themeButton = () => `<button class="icon-btn" data-action="theme" aria-pressed="${isLight()}" aria-label="${isLight() ? 'العودة إلى الوضع الأساسي' : 'الوضع الفاتح'}">${icon(isLight() ? 'moon' : 'sun')}</button>`;
 
 /** Wire delegated `data-action` clicks; returns the cleanup. */
-function actions(el, handlers) {
+export function actions(el, handlers) {
   const ac = new AbortController();
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-action]');
@@ -879,6 +879,7 @@ function more(el) {
     ['/reports', 'news', 'التقارير اليومية'],
     ['/stations', 'thermo', 'محطات الطقس'],
     ['/currency', 'coins', 'أسعار العملات'],
+    ['/directory', 'book', 'دليل فلسطين: مطاعم، محلات، وزارات'],
     ['/welcome', 'star', 'تعرّف على طقس الوطن', true],
     ['/about', 'info', 'عن التطبيق والشركة المطوّرة'],
   ];

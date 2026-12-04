@@ -1283,3 +1283,38 @@ html:root[data-theme="light"] .link-btn.danger { color: var(--red); }
 .mk-tr { display: grid; grid-template-columns: 60px 1fr 1fr; padding: 9px 2px; border-top: 1px solid var(--line); font-size: 15px; }
 .mk-tr.h { font-size: 12px; color: var(--muted); }
 .mk-fuel .rate { gap: 8px; }
+
+/* ---------------------------------------------------------------- دليل فلسطين */
+.dir-search { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px; color: var(--muted); }
+.dir-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 15px; padding: 10px 0; outline: none; }
+.dir-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 10px 0 2px; align-items: center; }
+.dir-chips::-webkit-scrollbar { display: none; }
+.dir-chips .pill { white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.dir-filter { margin-bottom: 6px; }
+.dir-card { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 10px 12px; margin-top: 10px; }
+.dir-main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; color: inherit; text-decoration: none; }
+.dir-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; flex: none; background: rgba(255, 255, 255, .12); }
+.dir-name { display: block; font-weight: 700; font-size: 15px; }
+.dir-sub { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dir-km { font-size: 12px; color: var(--muted); flex: none; }
+.dir-call { width: 40px; height: 40px; border-radius: 50%; background: #2F80D0; color: #fff; display: grid; place-items: center; flex: none; }
+.dir-open { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 99px; background: rgba(47, 191, 113, .25); margin-inline-start: 4px; white-space: nowrap; vertical-align: 2px; }
+.dir-open.closed { background: rgba(208, 80, 58, .25); }
+.dir-more { display: block; margin: 14px auto 0; }
+.dir-add { display: flex; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 12px; border-radius: 14px; border: 1px dashed var(--muted); margin: 14px 0 10px; color: var(--ink); text-decoration: none; font-size: 14px; }
+.dir-hero { background: var(--card); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; }
+.dir-map { display: block; position: relative; height: 160px; overflow: hidden; direction: ltr; background: #d9e2e8; }
+.dir-tiles { position: absolute; left: 50%; top: 50%; }
+.dir-tiles img { position: absolute; max-width: none; }
+.dir-pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -100%); font-size: 30px; }
+.dir-attr { position: absolute; right: 4px; bottom: 2px; font-size: 10px; color: #333; background: rgba(255, 255, 255, .7); padding: 0 4px; border-radius: 4px; }
+.dir-body { padding: 14px 16px; }
+.dir-body h2 { margin: 0; font-size: 20px; }
+.dir-kind { margin-top: 4px; }
+.dir-acts { display: grid; gap: 8px; margin: 14px 0 6px; }
+.dir-acts a { display: flex; flex-direction: column; align-items: center; gap: 4px; background: rgba(127, 127, 127, .15); border-radius: 14px; padding: 10px 4px; font-size: 12px; color: var(--ink); text-decoration: none; font-size: 13px; }
+.dir-row { display: flex; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 14px; align-items: flex-start; }
+.dir-row .k { width: 84px; flex: none; color: var(--muted); font-size: 13px; }
+.dir-row a { color: inherit; }
+.dir-hours { display: grid; grid-template-columns: 1fr auto; row-gap: 5px; column-gap: 10px; font-size: 13px; }
+.dir-hours .now { font-weight: 700; }

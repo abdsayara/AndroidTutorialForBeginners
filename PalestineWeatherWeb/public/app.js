@@ -5,6 +5,7 @@ import { esc } from './format.js';
 import { views, farmQuery } from './views.js';
 import { mountMap } from './map.js';
 import { mountSky } from './sky.js';
+import { directoryViews } from './directory.js';
 
 const TABS = [
   { path: '/', label: 'الرئيسية', icon: 'home' },
@@ -21,8 +22,9 @@ const MORE = [
   { path: '/reports', label: 'التقارير اليومية', icon: 'news' },
   { path: '/stations', label: 'محطات الطقس', icon: 'thermo' },
   { path: '/currency', label: 'أسعار العملات', icon: 'coins' },
+  { path: '/directory', label: 'دليل فلسطين', icon: 'book' },
 ];
-const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/about': 'عن التطبيق', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي' };
+const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/about': 'عن التطبيق', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي', '/place': 'دليل فلسطين' };
 
 const state = { cities: [], regions: {}, city: null, liveAlerts: false };
 let cleanup = null;
@@ -84,7 +86,7 @@ function navigate(path) {
 
 function navHtml(items, withLabels) {
   const here = location.pathname;
-  const tabFor = MORE.some((m) => m.path === here) || ['/report', '/farm', '/farm-setup'].includes(here) ? '/more' : here;
+  const tabFor = MORE.some((m) => m.path === here) || ['/report', '/farm', '/farm-setup', '/place'].includes(here) ? '/more' : here;
   return items.map((t) => {
     const current = withLabels ? t.path === here : t.path === tabFor;
     return `<a href="${t.path}" data-link ${current ? 'aria-current="page"' : ''}>${icon(t.icon, 22)}<span>${t.label}</span></a>`;
@@ -107,7 +109,7 @@ async function render() {
   document.documentElement.dataset.page = path === '/' ? 'home' : path.slice(1);
   document.title = path === '/' ? 'طقس الوطن' : `${TITLES[path]} — طقس الوطن`;
   main.innerHTML = '';
-  const view = path === '/map' ? mountMap : views[path];
+  const view = path === '/map' ? mountMap : (directoryViews[path] ?? views[path]);
   const result = await view(main, ctx, () => id !== renderId);
   if (id === renderId && typeof result === 'function') cleanup = result;
   else if (typeof result === 'function') result();
