@@ -1,7 +1,7 @@
 // App shell: routing, navigation, and browser notifications for new alerts.
 import { api, settings } from './api.js';
 import { icon } from './icons.js';
-import { esc } from './format.js';
+import { esc, deg, weatherText } from './format.js';
 import { views, farmQuery } from './views.js';
 import { mountMap } from './map.js';
 import { mountSky } from './sky.js';
@@ -151,6 +151,82 @@ async function checkAlerts() {
   } catch { /* offline */ }
 }
 
+// Daily notifications, the same as the app's: prayer, morning summary, currency and rain soon.
+// The browser can only send them while the site is open in a tab.
+
+/** Today's date and minutes since midnight in Palestine time. */
+function palestineNow() {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Hebron', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, min: Number(parts.hour) * 60 + Number(parts.minute) };
+}
+
+/** Sends a notification once per key (keys older than two days are dropped). */
+function sendOnce(key, title, body) {
+  const sent = settings.sent;
+  if (sent[key]) return;
+  new Notification(title, { body, icon: '/favicon.svg', tag: key });
+  const cutoff = Date.now() - 2 * 864e5;
+  settings.sent = Object.fromEntries([...Object.entries(sent).filter(([, t]) => t > cutoff), [key, Date.now()]]);
+}
+
+let prayerCache = null;
+let lastRain = 0;
+
+async function checkDaily() {
+  if (!settings.notify || !('Notification' in window) || Notification.permission !== 'granted' || !state.city) return;
+  const { day, min } = palestineNow();
+  const place = state.city.name;
+  const q = ctx.placeQuery();
+  if (settings.prayer) {
+    try {
+      if (!prayerCache || prayerCache.day !== day || prayerCache.q !== q) {
+        prayerCache = { day, q, times: (await api(`/api/prayer?${q}`)).data.times };
+      }
+      for (const t of prayerCache.times) {
+        if (!settings.prayerChosen.includes(t.name)) continue;
+        const [h, m] = t.time.split(':').map(Number);
+        const left = h * 60 + m - min;
+        if (left > 0 && left <= 15) sendOnce(`prayer-${day}-${t.name}`, `اقترب موعد صلاة ${t.name}`, `${place} · الأذان الساعة ${t.time}`);
+      }
+    } catch { /* offline */ }
+  }
+  if (settings.morning && min >= 7 * 60 && min <= 10 * 60 + 30 && !settings.sent[`morning-${day}`]) {
+    try {
+      const { data } = await api(`/api/forecast?${q}`);
+      const d0 = data.days?.[0];
+      const rain = d0?.precipProbMax >= 40 ? ` احتمال المطر ${d0.precipProbMax}٪.` : '';
+      sendOnce(`morning-${day}`, `صباح الخير · ${place}`,
+        `${deg(data.current?.temp)} الآن، ${weatherText(data.current?.code)}. العظمى ${deg(d0?.max)} والصغرى ${deg(d0?.min)}.${rain}`);
+    } catch { /* offline */ }
+  }
+  if (settings.currency && min >= 9 * 60 && min <= 12 * 60 && !settings.sent[`currency-${day}`]) {
+    try {
+      const sh = (await api('/api/markets')).data.shekel;
+      const line = (label, code) => {
+        const now = sh?.[code]?.mid;
+        if (now == null) return null;
+        const prev = sh.previous?.[code]?.mid;
+        const diff = prev == null ? '' : ` (${now >= prev ? '▲' : '▼'} ${Math.abs(now - prev).toFixed(2)})`;
+        return `${label} ${now.toFixed(2)} ₪${diff}`;
+      };
+      const body = [line('الدولار', 'USD'), line('الدينار', 'JOD')].filter(Boolean).join(' · ');
+      if (body) sendOnce(`currency-${day}`, 'أسعار العملات اليوم', body);
+    } catch { /* offline */ }
+  }
+  if (settings.rainSoon && Date.now() - lastRain >= 15 * 60 * 1000) {
+    lastRain = Date.now();
+    try {
+      const { data } = await api(`/api/nowcast?${q}`);
+      if (data.state === 'soon') {
+        const when = data.minutes ? `خلال نحو ${data.minutes} دقيقة` : 'خلال دقائق';
+        sendOnce(`rain-${day}-${Math.floor(min / 120)}`, `المطر قادم · ${place}`, `يُتوقع نزول المطر ${when}.`);
+      }
+    } catch { /* offline */ }
+  }
+}
+
 // ---------------------------------------------------------------- first visit
 
 /** First visit: a sheet slides up, a hand waves hello, and asks for the person's town. */
@@ -219,4 +295,6 @@ document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageEle
   welcome();
   checkAlerts();
   setInterval(checkAlerts, 10 * 60 * 1000);
+  checkDaily();
+  setInterval(checkDaily, 60 * 1000);
 })();

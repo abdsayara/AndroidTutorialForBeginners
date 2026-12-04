@@ -811,16 +811,56 @@ const ALERT_TYPES = {
   heat: ['حر', 'حرارة فوق 35°'],
   wind: ['رياح وغبار', 'رياح قوية'],
   quake: ['زلازل', 'هزات بقوة 3 فأكثر'],
+  early: ['إنذار مبكر', 'إنذارات عاجلة قبل الحالات الخطرة'],
+  general: ['عام', 'أخبار وتنويهات عامة'],
 };
+/** The daily notifications, as in the app (same names, same times). */
+const DAILY = {
+  morning: ['الملخص الصباحي', 'كل يوم نحو الساعة 7 صباحاً'],
+  rainSoon: ['المطر قادم', 'قبل نزوله بدقائق، لمكانك المختار'],
+  prayer: ['أوقات الصلاة', 'قبل كل صلاة بربع ساعة'],
+  currency: ['أسعار العملات', 'الدولار والدينار مقابل الشيكل، كل يوم الساعة 9 صباحاً'],
+};
+export const PRAYERS = ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'];
+
+const toggleRow = (action, k, on, label, hint) => `
+      <div class="toggle-row"><div class="grow"><div class="bold small">${label}</div><div class="muted tiny">${hint}</div></div>
+        <button class="switch" role="switch" data-action="${action}" data-k="${k}" aria-checked="${on}" aria-label="${label}"></button></div>`;
+
+/** The prayers to be told of: one chip each, under the prayer switch. */
+export const prayerChips = () => `<div class="prayer-chips" role="group" aria-label="الصلوات">${PRAYERS.map((n) =>
+  `<button type="button" class="pill" data-action="pray" data-name="${n}" aria-pressed="${settings.prayerChosen.includes(n)}">${n}</button>`).join('')}</div>`;
+
+/** One daily notification's switch, for the prayer and currency pages too. */
+export const dailyToggle = (k) => {
+  const [label, hint] = DAILY[k];
+  const blocked = !('Notification' in window);
+  return `<section class="card flush list">${toggleRow('daily', k, settings[k] && settings.notify && !blocked, `تنبيه ${label}`, blocked ? 'المتصفح لا يدعم الإشعارات' : `${hint} — ما دام الموقع مفتوحاً`)}
+    ${k === 'prayer' && settings.prayer ? prayerChips() : ''}</section>`;
+};
+
+/** Switches a daily notification; turning one on asks the browser for permission when needed. */
+export async function setDaily(k) {
+  const on = !(settings[k] && settings.notify);
+  if (on && (!settings.notify || Notification.permission !== 'granted')) {
+    settings.notify = (await Notification.requestPermission()) === 'granted';
+    if (!settings.notify) return;
+  }
+  settings[k] = on;
+}
+
+export function togglePrayer(name) {
+  const chosen = settings.prayerChosen;
+  settings.prayerChosen = chosen.includes(name) ? chosen.filter((n) => n !== name) : PRAYERS.filter((n) => n === name || chosen.includes(n));
+}
 
 function alertSettings() {
   const supported = 'Notification' in window;
   return `<section class="card flush list">
     <div class="toggle-row"><div class="grow"><h2>إشعارات المتصفح</h2><div class="muted tiny">${supported ? 'تصلك التنبيهات الجديدة ما دامت الصفحة مفتوحة' : 'المتصفح لا يدعم الإشعارات'}</div></div>
       <button class="switch" role="switch" data-action="notify" aria-checked="${settings.notify && supported && Notification.permission === 'granted'}" aria-label="إشعارات المتصفح" ${supported ? '' : 'disabled'}></button></div>
-    ${Object.entries(ALERT_TYPES).map(([k, [label, hint]]) => `
-      <div class="toggle-row"><div class="grow"><div class="bold small">${label}</div><div class="muted tiny">${hint}</div></div>
-        <button class="switch" role="switch" data-action="type" data-k="${k}" aria-checked="${settings.alertOn(k)}" aria-label="${label}"></button></div>`).join('')}
+    ${Object.entries(DAILY).map(([k, [label, hint]]) => toggleRow('opt', k, settings[k], label, hint) + (k === 'prayer' && settings.prayer ? prayerChips() : '')).join('')}
+    ${Object.entries(ALERT_TYPES).map(([k, [label, hint]]) => toggleRow('type', k, settings.alertOn(k), label, hint)).join('')}
   </section>`;
 }
 
@@ -860,6 +900,8 @@ async function farming(el, ctx, cancelled) {
   return actions(el, {
     retry: run,
     type: (t) => { settings.setAlertOn(t.dataset.k, !settings.alertOn(t.dataset.k)); redrawSettings(); },
+    opt: (t) => { settings[t.dataset.k] = !settings[t.dataset.k]; redrawSettings(); },
+    pray: (t) => { togglePrayer(t.dataset.name); redrawSettings(); },
     notify: async () => {
       if (settings.notify && Notification.permission === 'granted') settings.notify = false;
       else settings.notify = (await Notification.requestPermission()) === 'granted';
@@ -950,7 +992,8 @@ function about(el) {
 
 async function prayer(el, ctx, cancelled) {
   const city = ctx.city;
-  el.innerHTML = `<div class="page">${header('أوقات الصلاة', `${city.name} · ${F.arabicDate()}`, { back: true })}<div id="slot"></div></div>`;
+  el.innerHTML = `<div class="page">${header('أوقات الصلاة', `${city.name} · ${F.arabicDate()}`, { back: true })}<div id="slot"></div><div id="notify">${dailyToggle('prayer')}</div></div>`;
+  const redraw = () => { el.querySelector('#notify').innerHTML = dailyToggle('prayer'); };
   const slot = el.querySelector('#slot');
   const nowHm = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Hebron', hour: '2-digit', minute: '2-digit', hour12: false });
   const mins = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
@@ -984,7 +1027,11 @@ async function prayer(el, ctx, cancelled) {
   run();
   // Refresh the countdown every 30 s without refetching.
   const timer = setInterval(() => { if (data && !cancelled()) slot.innerHTML = view(data); }, 30_000);
-  const off = actions(el, { retry: run });
+  const off = actions(el, {
+    retry: run,
+    daily: async (t) => { await setDaily(t.dataset.k); redraw(); },
+    pray: (t) => { togglePrayer(t.dataset.name); redraw(); },
+  });
   return () => { clearInterval(timer); off(); };
 }
 
@@ -1464,7 +1511,7 @@ async function roads(el, ctx, cancelled) {
 // ---------------------------------------------------------------- currency
 
 async function currency(el, ctx, cancelled) {
-  el.innerHTML = `<div class="page">${header('أسعار العملات', 'الذهب والمحروقات', { back: true })}<div id="slot"></div></div>`;
+  el.innerHTML = `<div class="page">${header('أسعار العملات', 'الذهب والمحروقات', { back: true })}<div id="slot"></div><div id="notify">${dailyToggle('currency')}</div></div>`;
   const slot = el.querySelector('#slot');
   let from = 'USD';
   let amount = '100';
@@ -1524,7 +1571,11 @@ async function currency(el, ctx, cancelled) {
     el.querySelector('#amt').addEventListener('input', (e) => { amount = e.target.value.replace(/[^\d.,]/g, ''); result(); });
   };
   run();
-  return actions(el, { code: (t) => { from = t.dataset.c; result(); }, retry: run });
+  return actions(el, {
+    code: (t) => { from = t.dataset.c; result(); },
+    retry: run,
+    daily: async (t) => { await setDaily(t.dataset.k); el.querySelector('#notify').innerHTML = dailyToggle('currency'); },
+  });
 }
 
 // ---------------------------------------------------------------- مزرعتي (farm alerts)

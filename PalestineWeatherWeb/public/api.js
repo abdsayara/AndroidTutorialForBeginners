@@ -70,6 +70,20 @@ export const settings = {
   /** «مزرعتي»: {name, lat, lon, topo, crops: [{crop, system}]}, kept on this browser only; null until set up. */
   get farm() { return read('farm', null); },
   set farm(v) { write('farm', v); },
+  /** As in the app: the 7:00 summary and «المطر قادم» on by default; prayer and currency off until chosen. */
+  get morning() { return read('morning', true); },
+  set morning(v) { write('morning', v); },
+  get rainSoon() { return read('rainSoon', true); },
+  set rainSoon(v) { write('rainSoon', v); },
+  get prayer() { return read('prayer', false); },
+  set prayer(v) { write('prayer', v); },
+  get prayerChosen() { return read('prayerChosen', ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء']); },
+  set prayerChosen(v) { write('prayerChosen', v); },
+  get currency() { return read('currency', false); },
+  set currency(v) { write('currency', v); },
+  /** When each daily notification was last shown: one a day (or one a prayer, one a shower). */
+  get sent() { return read('sent', {}); },
+  set sent(v) { write('sent', v); },
   get seenAlerts() { return read('seenAlerts', []); },
   set seenAlerts(v) { write('seenAlerts', v.slice(0, 300)); },
 };
