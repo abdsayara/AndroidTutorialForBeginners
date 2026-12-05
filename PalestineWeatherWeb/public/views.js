@@ -482,7 +482,7 @@ async function home(el, ctx, cancelled) {
       actions: `${themeButton()}
                 <a class="icon-btn" id="bell" href="/alerts" data-link aria-label="التنبيهات">${icon('bell')}</a>
                 <button class="icon-btn" data-action="share" aria-label="مشاركة الطقس كصورة">${icon('share')}</button>
-                <button class="icon-btn" data-action="retry" aria-label="تحديث">${icon('refresh')}</button>
+                <button hidden data-ptr data-action="retry" aria-label="تحديث"></button>
                 <a class="icon-btn" href="/cities" data-link aria-label="تغيير المدينة">${icon('search')}</a>`,
     })}
     <div class="subtitle home-sub">${esc(subtitle(null))}</div>
@@ -542,7 +542,8 @@ async function home(el, ctx, cancelled) {
     }
   };
   const run = async () => {
-    slot.innerHTML = spinner;
+    // A refresh (pulled down) keeps the page as it is until the new data comes.
+    if (!last) slot.innerHTML = spinner;
     try {
       const [fc, air, prayer] = await Promise.all([
         api(`/api/forecast?${ctx.placeQuery()}`),
@@ -558,7 +559,7 @@ async function home(el, ctx, cancelled) {
       draw();
       askWatch();
     } catch {
-      if (!cancelled()) slot.innerHTML = errorBox();
+      if (!cancelled() && !last) slot.innerHTML = errorBox();
     }
   };
   run();
@@ -1318,7 +1319,7 @@ const clockOf = (iso) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { time
 
 async function stations(el, ctx, cancelled) {
   el.innerHTML = `<div class="page">${header('محطات الطقس', 'قراءات مباشرة من محطات الرصد', {
-    back: true, actions: `<button class="icon-btn" data-action="retry" aria-label="تحديث">${icon('refresh')}</button>`,
+    back: true, actions: '<button hidden data-ptr data-action="retry" aria-label="تحديث"></button>',
   })}<div id="slot"></div></div>`;
   const slot = el.querySelector('#slot');
   const card = (s) => {
@@ -1404,7 +1405,7 @@ async function roads(el, ctx, cancelled) {
   let data = null;
   el.innerHTML = `<div class="page">
     ${header('أحوال الطرق', 'حالة الحواجز في الاتجاهين، تتحدّث كل دقيقتين', {
-      actions: `<button class="icon-btn" data-action="retry" aria-label="تحديث">${icon('refresh')}</button>`,
+      actions: '<button hidden data-ptr data-action="retry" aria-label="تحديث"></button>',
     })}
     <div class="banner" role="note">الحالة قد تتغيّر في أي لحظة. انظر دائماً إلى وقت آخر تحديث وتحقّق قبل السفر.</div>
     <div id="slot"></div>

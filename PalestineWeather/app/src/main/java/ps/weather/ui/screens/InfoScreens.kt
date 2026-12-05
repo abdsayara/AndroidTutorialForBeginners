@@ -46,6 +46,7 @@ import ps.weather.ui.components.PwIcons
 import ps.weather.ui.components.RemoteImage
 import ps.weather.ui.components.RoundIconButton
 import ps.weather.ui.components.ScreenHeader
+import ps.weather.ui.components.PullRefresh
 import ps.weather.ui.components.rememberLoad
 import ps.weather.ui.theme.Pw
 import ps.weather.ui.windDirectionName
@@ -94,23 +95,25 @@ fun BulletinCard() {
 @Composable
 fun ReportsScreen(onOpen: (Int) -> Unit, onBack: () -> Unit) {
     val (load, refresh) = rememberLoad("reports") { ReportsRepository.list() }
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { ScreenHeader("التقارير اليومية", "تقارير الطقس والمناخ", onBack) { RoundIconButton(PwIcons.Refresh, "تحديث", refresh) } }
-        item {
-            LoadBox(load, refresh) { list ->
-                if (list.isEmpty()) Text("لا توجد تقارير الآن", color = Pw.Muted, modifier = Modifier.padding(20.dp))
-                list.forEach { r ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Pw.Card)
-                            .clickable(role = Role.Button) { onOpen(r.id) }.padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        r.image?.let { RemoteImage(it, Modifier.size(84.dp).clip(RoundedCornerShape(14.dp)), maxSide = 300) }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(r.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Pw.Link, lineHeight = 22.sp)
-                            r.excerpt?.let { Text(it, fontSize = 13.sp, color = Pw.Muted, maxLines = 2, lineHeight = 20.sp) }
-                            Text(listOfNotNull(r.tag, dateText(r.date)).joinToString(" · "), fontSize = 12.sp, color = Pw.Muted)
+    PullRefresh(load, refresh) {
+        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { ScreenHeader("التقارير اليومية", "تقارير الطقس والمناخ", onBack) }
+            item {
+                LoadBox(load, refresh) { list ->
+                    if (list.isEmpty()) Text("لا توجد تقارير الآن", color = Pw.Muted, modifier = Modifier.padding(20.dp))
+                    list.forEach { r ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Pw.Card)
+                                .clickable(role = Role.Button) { onOpen(r.id) }.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            r.image?.let { RemoteImage(it, Modifier.size(84.dp).clip(RoundedCornerShape(14.dp)), maxSide = 300) }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(r.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Pw.Link, lineHeight = 22.sp)
+                                r.excerpt?.let { Text(it, fontSize = 13.sp, color = Pw.Muted, maxLines = 2, lineHeight = 20.sp) }
+                                Text(listOfNotNull(r.tag, dateText(r.date)).joinToString(" · "), fontSize = 12.sp, color = Pw.Muted)
+                            }
                         }
                     }
                 }
@@ -187,15 +190,17 @@ private fun clockOf(i: Instant?) = i?.atZone(ZoneId.systemDefault())?.format(clo
 fun StationsScreen(onBack: () -> Unit) {
     val (load, refresh) = rememberLoad("stations") { StationsRepository.stations() }
     LaunchedEffect(Unit) { while (true) { delay(5 * 60_000L); refresh() } }
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { ScreenHeader("محطات الطقس", "قراءات مباشرة من محطات الرصد", onBack) { RoundIconButton(PwIcons.Refresh, "تحديث", refresh) } }
-        item { Text("تتحدّث القراءات كل بضع دقائق", fontSize = 13.sp, color = Pw.Muted) }
-        item {
-            LoadBox(load, refresh) { list ->
-                if (list.isEmpty()) Text("لا توجد محطات الآن", color = Pw.Muted, modifier = Modifier.padding(20.dp))
-                list.forEachIndexed { i, st ->
-                    StationCard(st)
-                    if (i == 1) ps.weather.ui.components.AdSlot("stations")
+    PullRefresh(load, refresh) {
+        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { ScreenHeader("محطات الطقس", "قراءات مباشرة من محطات الرصد", onBack) }
+            item { Text("تتحدّث القراءات كل بضع دقائق", fontSize = 13.sp, color = Pw.Muted) }
+            item {
+                LoadBox(load, refresh) { list ->
+                    if (list.isEmpty()) Text("لا توجد محطات الآن", color = Pw.Muted, modifier = Modifier.padding(20.dp))
+                    list.forEachIndexed { i, st ->
+                        StationCard(st)
+                        if (i == 1) ps.weather.ui.components.AdSlot("stations")
+                    }
                 }
             }
         }

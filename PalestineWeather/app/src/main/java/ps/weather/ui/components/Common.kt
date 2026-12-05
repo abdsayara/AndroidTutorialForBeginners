@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -50,23 +51,56 @@ import java.time.format.DateTimeFormatter
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
     data class Error(val message: String) : Load<Nothing>
-    data class Ok<T>(val value: T, val fromCache: Boolean, val savedAt: Long) : Load<T>
+    /** [refreshing]: the data shown while a fresh copy is fetched (pull to refresh, the timed refreshes). */
+    data class Ok<T>(val value: T, val fromCache: Boolean, val savedAt: Long, val refreshing: Boolean = false) : Load<T>
 }
 
-/** Runs [block] whenever [keys] change (or the returned refresh lambda is called). */
+/**
+ * Runs [block] whenever [keys] change (or the returned refresh lambda is called). A refresh keeps
+ * the data on screen while it fetches, and keeps it if the fetch fails; new keys start afresh.
+ */
 @Composable
 fun <T> rememberLoad(vararg keys: Any?, block: suspend () -> Fetched<T>): Pair<Load<T>, () -> Unit> {
     var nonce by remember { mutableIntStateOf(0) }
+    val keyList = keys.toList()
+    var loadedFor by remember { mutableStateOf<List<Any?>?>(null) }
     val state by produceState<Load<T>>(Load.Loading, *keys, nonce) {
-        value = Load.Loading
+        val prev = (value as? Load.Ok<T>)?.takeIf { loadedFor == keyList }
+        value = prev?.copy(refreshing = true) ?: Load.Loading
         value = try {
             val f = block()
+            loadedFor = keyList
             Load.Ok(f.value, f.fromCache, f.savedAt)
         } catch (e: Exception) {
-            Load.Error(e.message ?: "تعذّر تحميل البيانات")
+            prev?.copy(refreshing = false) ?: Load.Error(e.message ?: "تعذّر تحميل البيانات")
         }
     }
     return state to { nonce++ }
+}
+
+/**
+ * Pull down and let go to refresh. The circle shows only for a refresh the user pulled for,
+ * not for the timed ones, and not on a first load (the page has its own spinner then).
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun PullRefresh(load: Load<*>, onRefresh: () -> Unit, content: @Composable () -> Unit) {
+    var pulled by remember { mutableStateOf(false) }
+    val busy = load is Load.Loading || (load as? Load.Ok<*>)?.refreshing == true
+    androidx.compose.runtime.LaunchedEffect(busy) { if (!busy) pulled = false }
+    val state = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    val showing = pulled && busy
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = showing,
+        onRefresh = { pulled = true; onRefresh() },
+        state = state,
+        indicator = {
+            androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+                state = state, isRefreshing = showing, modifier = Modifier.align(Alignment.TopCenter),
+                containerColor = Color.White, color = Pw.Link,
+            )
+        },
+    ) { content() }
 }
 
 @Composable

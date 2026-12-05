@@ -53,6 +53,7 @@ import ps.weather.ui.components.PillButton
 import ps.weather.ui.components.PwIcons
 import ps.weather.ui.components.RoundIconButton
 import ps.weather.ui.components.ScreenHeader
+import ps.weather.ui.components.PullRefresh
 import ps.weather.ui.components.rememberLoad
 import ps.weather.ui.map.MapProjection
 import ps.weather.ui.map.PalestineShape
@@ -85,22 +86,22 @@ fun RoadsScreen() {
     var status by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
 
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            ScreenHeader("أحوال الطرق", "حالة الحواجز في الاتجاهين، تتحدّث كل دقيقتين") {
-                RoundIconButton(PwIcons.Refresh, "تحديث", refresh)
+    PullRefresh(load, refresh) {
+        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                ScreenHeader("أحوال الطرق", "حالة الحواجز في الاتجاهين، تتحدّث كل دقيقتين، واسحب للأسفل للتحديث")
             }
-        }
-        item {
-            Text(
-                "الحالة قد تتغيّر في أي لحظة. انظر دائماً إلى وقت آخر تحديث وتحقّق قبل السفر.",
-                fontSize = 13.sp, color = Pw.AmberInk,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Pw.AmberTint).padding(12.dp),
-            )
-        }
-        item {
-            LoadBox(load, refresh) { roads ->
-                RoadsBody(roads, city, status, query, { city = it }, { status = it }, { query = it })
+            item {
+                Text(
+                    "الحالة قد تتغيّر في أي لحظة. انظر دائماً إلى وقت آخر تحديث وتحقّق قبل السفر.",
+                    fontSize = 13.sp, color = Pw.AmberInk,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Pw.AmberTint).padding(12.dp),
+                )
+            }
+            item {
+                LoadBox(load, refresh) { roads ->
+                    RoadsBody(roads, city, status, query, { city = it }, { status = it }, { query = it })
+                }
             }
         }
     }

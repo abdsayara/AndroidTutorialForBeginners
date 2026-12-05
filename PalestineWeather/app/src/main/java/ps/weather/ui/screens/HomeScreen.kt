@@ -106,6 +106,7 @@ import ps.weather.ui.components.PwIcons
 import ps.weather.ui.components.RoundIconButton
 import ps.weather.ui.components.StatTile
 import ps.weather.ui.components.WeatherIcon
+import ps.weather.ui.components.PullRefresh
 import ps.weather.ui.components.rememberLoad
 import ps.weather.ui.deg
 import ps.weather.ui.elevationText
@@ -159,56 +160,56 @@ fun HomeScreen(
         value = runCatching { PrayerRepository.today().value }.getOrNull()
     }
 
-    LazyColumn(
-        contentPadding = PaddingValues(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        item {
-            Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painterResource(R.drawable.logo), contentDescription = null,
-                    modifier = Modifier.width(42.dp).height(32.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(PwIcons.Pin, null, tint = Pw.Link, modifier = Modifier.size(16.dp))
-                        Text(city.name, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    }
-                }
-                // The bell opens «التنبيهات السابقة»; a dot marks alerts not seen yet.
-                val unseen = remember(load) { prefs.hasUnseenAlerts() }
-                Box {
-                    RoundIconButton(PwIcons.Bell, if (unseen) "التنبيهات، فيها جديد" else "التنبيهات", onAlerts, size = 40.dp)
-                    if (unseen) Box(
-                        Modifier.align(Alignment.TopEnd).padding(6.dp).size(10.dp).clip(CircleShape)
-                            .background(Color(0xFFFF5A4E)).border(1.5.dp, Color.White, CircleShape),
+    PullRefresh(load, refresh) {
+        LazyColumn(
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item {
+                Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painterResource(R.drawable.logo), contentDescription = null,
+                        modifier = Modifier.width(42.dp).height(32.dp),
                     )
-                }
-                Spacer(Modifier.width(4.dp))
-                (load as? Load.Ok)?.value?.let { fc ->
-                    RoundIconButton(PwIcons.Share, "مشاركة الطقس كصورة", onClick = { ShareCard.share(context, city.name, fc) }, size = 40.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(PwIcons.Pin, null, tint = Pw.Link, modifier = Modifier.size(16.dp))
+                            Text(city.name, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                    }
+                    // The bell opens «التنبيهات السابقة»; a dot marks alerts not seen yet.
+                    val unseen = remember(load) { prefs.hasUnseenAlerts() }
+                    Box {
+                        RoundIconButton(PwIcons.Bell, if (unseen) "التنبيهات، فيها جديد" else "التنبيهات", onAlerts, size = 40.dp)
+                        if (unseen) Box(
+                            Modifier.align(Alignment.TopEnd).padding(6.dp).size(10.dp).clip(CircleShape)
+                                .background(Color(0xFFFF5A4E)).border(1.5.dp, Color.White, CircleShape),
+                        )
+                    }
                     Spacer(Modifier.width(4.dp))
+                    (load as? Load.Ok)?.value?.let { fc ->
+                        RoundIconButton(PwIcons.Share, "مشاركة الطقس كصورة", onClick = { ShareCard.share(context, city.name, fc) }, size = 40.dp)
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    RoundIconButton(PwIcons.Search, "تغيير المدينة", onPickCity, size = 40.dp)
                 }
-                RoundIconButton(PwIcons.Refresh, "تحديث", refresh, size = 40.dp)
-                Spacer(Modifier.width(4.dp))
-                RoundIconButton(PwIcons.Search, "تغيير المدينة", onPickCity, size = 40.dp)
+                Text(
+                    listOfNotNull(
+                        if (city.kind == PlaceKind.GPS) "موقعك الحالي" else null,
+                        if (city.isListed) null else city.area,
+                        elevationText(elevation),
+                        arabicDate(LocalDate.now()),
+                    ).joinToString(" · "),
+                    fontSize = 13.sp, color = Pw.Muted, modifier = Modifier.padding(top = 6.dp),
+                )
+                if (city.kind == PlaceKind.GPS && !city.confirmed) PlaceCheck(city.name.removePrefix("قرب "), onConfirmPlace, onFixPlace)
+                }
             }
-            Text(
-                listOfNotNull(
-                    if (city.kind == PlaceKind.GPS) "موقعك الحالي" else null,
-                    if (city.isListed) null else city.area,
-                    elevationText(elevation),
-                    arabicDate(LocalDate.now()),
-                ).joinToString(" · "),
-                fontSize = 13.sp, color = Pw.Muted, modifier = Modifier.padding(top = 6.dp),
-            )
-            if (city.kind == PlaceKind.GPS && !city.confirmed) PlaceCheck(city.name.removePrefix("قرب "), onConfirmPlace, onFixPlace)
+            item {
+                LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts, onWeatherMaps) }
             }
-        }
-        item {
-            LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts, onWeatherMaps) }
         }
     }
 }

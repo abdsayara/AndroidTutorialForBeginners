@@ -8,6 +8,7 @@ import { mountSky } from './sky.js';
 import { directoryViews } from './directory.js';
 import { weatherMaps } from './wmaps.js';
 import { placeAds } from './ads.js';
+import { mountPullToRefresh } from './ptr.js';
 
 /** A position less precise than this (metres) is shown as approximate. */
 const ROUGH_M = 1500;
@@ -343,6 +344,7 @@ document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageEle
   renderNav();
   const main = document.getElementById('main');
   main.innerHTML = '<div class="empty">جارٍ التحميل…</div>';
+  mountPullToRefresh(main);
   // A weak connection: try again a few times, then say so, with a button to try once more.
   for (let attempt = 1; ; attempt++) {
     try {
