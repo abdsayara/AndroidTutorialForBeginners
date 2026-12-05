@@ -46,7 +46,9 @@ test('exact coordinates, villages, search and reverse geocoding', async () => {
   assert.ok(places.body.data.length > 5);
   assert.ok(!places.body.data.some((p) => p[0] === 'عمّان' || p[0] === 'مكان في البحر'));
   const rev = await get('/api/reverse?lat=31.96&lon=35.198');
-  assert.match(rev.body.data.name, /قرية تجريبية/);
+  // Our own list names the place; an outside name that is not one of our places is not taken.
+  assert.equal(rev.body.data.name, 'بير زيت');
+  assert.equal(rev.body.data.area, 'رام الله');
   const search = await get('/api/search?q=' + encodeURIComponent('سلواد'));
   assert.ok(search.body.data.length >= 1);
   assert.equal((await get('/api/search?q=x')).status, 400);

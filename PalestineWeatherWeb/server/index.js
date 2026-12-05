@@ -511,17 +511,21 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
 
     '/api/reverse': async (q) => {
       const p = requirePlace(q);
-      const r = await cache.get(`reverse2_${p.id}`, 30 * 86400, costly(async () => {
-        const out = S.parseReverse(await cache.json(S.reverseUrl(p.lat, p.lon)), p.lat, p.lon);
-        if (!out.name) {
-          // OSM has some villages only in English (e.g. Ras Al-Joura): take the nearest Arabic
-          // village name from our places list, without waiting long for it.
-          const places = await Promise.race([placesList(), new Promise((res) => setTimeout(res, 8000, null))]).catch(() => null);
-          const near = S.nearestPlaceName(places, p.lat, p.lon);
-          if (near) return { name: near, area: out.area !== near ? out.area : null };
-        }
-        return out;
-      }));
+      const r = await cache.get(`reverse3_${p.id}`, 30 * 86400, async () => {
+        // Our own list first: always there, and only Palestinian places in it.
+        const places = await placesList().catch(() => null);
+        const local = S.localPlace(places, p.lat, p.lon);
+        // OpenStreetMap knows the villages' outlines, so near a border it can tell which side a
+        // point is on: its answer is taken only when it is one of our places, close by.
+        const osm = await Promise.race([
+          costly(async () => S.parseReverse(await cache.json(S.reverseUrl(p.lat, p.lon)), p.lat, p.lon))(),
+          new Promise((res) => setTimeout(res, 3500, null)),
+        ]).catch(() => null);
+        const osmOk = osm?.name && S.knownPlaceNear(places, osm.name, p.lat, p.lon, 4);
+        const name = S.cleanName(osmOk ? osm.name : local?.name ?? null);
+        const area = S.palestinianArea(p.lat, p.lon);
+        return { name, area: area !== name ? area : null, source: osmOk ? 'osm' : local ? 'list' : null };
+      });
       return { ...r, cdnSeconds: 86400 };
     },
 

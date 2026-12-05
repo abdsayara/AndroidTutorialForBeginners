@@ -1,5 +1,5 @@
 // Upstream data sources: URL builders and pure parsers (unit-tested in test/).
-import { CITIES, describePlace, areaCity } from './cities.js';
+import { CITIES, describePlace, areaCity, governorateAt } from './cities.js';
 import { OUTER } from '../public/shape.js';
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
@@ -462,7 +462,7 @@ const palestinianName = (s) => (isArabicName(s) && !ISRAELI_ADMIN.test(s) ? s : 
 
 /** The Palestinian city a place belongs to ("راس الجورة" → "الخليل", "ترمسعيا" → "رام الله"). */
 export const palestinianArea = (lat, lon) =>
-  (Number.isFinite(lat) && Number.isFinite(lon) ? areaCity(lat, lon).name : null);
+  (Number.isFinite(lat) && Number.isFinite(lon) ? governorateAt(lat, lon) ?? areaCity(lat, lon).name : null);
 
 export function parseReverse(o, lat = Number(o.lat), lon = Number(o.lon)) {
   const a = o.address ?? {};
@@ -477,6 +477,34 @@ export function parseReverse(o, lat = Number(o.lat), lon = Number(o.lon)) {
   // The area is the Palestinian town, governorate or city, never a council or district.
   const area = (town && town !== name ? town : null) ?? governorate ?? palestinianArea(lat, lon);
   return { name, area: area !== name ? area : null };
+}
+
+/**
+ * The place a point is in, from our own list (PCBS / OCHA communities and the Arab towns inside):
+ * the nearest one, a city counting from further away than a village. Null when none is near.
+ */
+export function localPlace(places, lat, lon) {
+  const reach = { c: 5, t: 3, v: 2.2 };
+  const k = Math.cos((lat * Math.PI) / 180);
+  let best = null;
+  let bestScore = Infinity;
+  for (const [name, la, lo, kind] of places ?? []) {
+    if (!cleanName(name)) continue;
+    const km = Math.hypot((la - lat) * 111.2, (lo - lon) * 111.2 * k);
+    const r = reach[kind] ?? 2.2;
+    if (km > r) continue;
+    // Distance measured against the place's reach: 1.5 km from a city beats 1.2 km from a hamlet.
+    const score = km / r;
+    if (score < bestScore) { best = { name, km, kind }; bestScore = score; }
+  }
+  return best;
+}
+
+/** True when `name` is one of our places within `maxKm` of the point (any spelling). */
+export function knownPlaceNear(places, name, lat, lon, maxKm = 5) {
+  const key = searchKey(name);
+  const k = Math.cos((lat * Math.PI) / 180);
+  return (places ?? []).some(([n, la, lo]) => searchKey(n) === key && Math.hypot((la - lat) * 111.2, (lo - lon) * 111.2 * k) <= maxKm);
 }
 
 /** Arabic name of the nearest village/town in our places list within `maxKm`, or null. */
@@ -519,3 +547,6 @@ export function searchPlaces(places, term) {
   return hits.sort((a, b) => a.order - b.order || a.name.length - b.name.length).slice(0, 30)
     .map(({ name, lat, lon }) => ({ name, lat, lon, area: palestinianArea(lat, lon), elevation: null, population: 0 }));
 }
+
+/** A name without the invisible direction marks and stray spaces some sources leave in it. */
+export const cleanName = (s) => (s == null ? null : String(s).replace(/[‎‏‪-‮⁦-⁩]/g, '').replace(/\s+/g, ' ').trim() || null);

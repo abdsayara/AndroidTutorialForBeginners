@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 // Cities shown in the app. Shared with the browser via /api/cities.
 
 export const REGIONS = {
@@ -53,6 +55,29 @@ const ANCHORS = [
   ['qalqilya', 32.17, 35.06], ['qalqilya', 32.16, 34.98],
   ['tubas', 32.28, 35.385], ['tubas', 32.33, 35.41], ['jericho', 31.95, 35.46],
 ].map(([id, lat, lon]) => ({ id, lat, lon }));
+
+// Points across the West Bank and Gaza, each tagged with its Palestinian governorate (Wikidata).
+const GOV = JSON.parse(readFileSync(new URL('./data/governorates.json', import.meta.url), 'utf8'));
+
+/**
+ * The Palestinian governorate a point lies in, by the governorates of the tagged points nearest it
+ * (the closest count most), or null outside the West Bank and Gaza.
+ */
+export function governorateAt(lat, lon) {
+  const k = Math.cos((lat * Math.PI) / 180);
+  const near = [];
+  for (const [la, lo, g] of GOV.points) {
+    const d = Math.hypot((la - lat) * 111.2, (lo - lon) * 111.2 * k);
+    if (d > 8) continue;
+    near.push([d, g]);
+  }
+  if (!near.length) return null;
+  near.sort((a, b) => a[0] - b[0]);
+  if (near[0][0] > 5) return null;
+  const votes = new Map();
+  for (const [d, g] of near.slice(0, 6)) votes.set(g, (votes.get(g) ?? 0) + 1 / Math.max(d, 0.15) ** 2);
+  return GOV.names[[...votes].sort((a, b) => b[1] - a[1])[0][0]];
+}
 
 /** The governorate city a West Bank place belongs to, else the nearest listed city. */
 export function areaCity(lat, lon) {
