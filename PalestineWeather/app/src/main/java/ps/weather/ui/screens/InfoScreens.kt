@@ -152,26 +152,28 @@ private fun blocks(html: String): List<Block> {
 @Composable
 fun ReportScreen(id: Int, onBack: () -> Unit) {
     val (load, refresh) = rememberLoad("report", id) { ReportsRepository.article(id) }
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { ScreenHeader("تقرير", null, onBack) }
-        item {
-            LoadBox(load, refresh) { a ->
-                val parts = remember(a.html) { blocks(a.html) }
-                Text(a.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
-                Text(listOfNotNull(a.tag, dateText(a.date)).joinToString(" · "), fontSize = 12.sp, color = Pw.Muted)
-                if (parts.none { it is Block.Pic }) a.image?.let {
-                    RemoteImage(it, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)))
-                }
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    parts.forEach { b ->
-                        when (b) {
-                            is Block.Para -> Text(b.text, fontSize = 15.sp, lineHeight = 27.sp)
-                            is Block.Pic -> RemoteImage(
-                                b.url, Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.FillWidth,
-                            )
+    PullRefresh(load, refresh) {
+        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { ScreenHeader("تقرير", null, onBack) }
+            item {
+                LoadBox(load, refresh) { a ->
+                    val parts = remember(a.html) { blocks(a.html) }
+                    Text(a.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
+                    Text(listOfNotNull(a.tag, dateText(a.date)).joinToString(" · "), fontSize = 12.sp, color = Pw.Muted)
+                    if (parts.none { it is Block.Pic }) a.image?.let {
+                        RemoteImage(it, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)))
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        parts.forEach { b ->
+                            when (b) {
+                                is Block.Para -> Text(b.text, fontSize = 15.sp, lineHeight = 27.sp)
+                                is Block.Pic -> RemoteImage(
+                                    b.url, Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.FillWidth,
+                                )
+                            }
                         }
                     }
                 }

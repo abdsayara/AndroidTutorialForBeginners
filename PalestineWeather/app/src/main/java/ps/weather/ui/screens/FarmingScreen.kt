@@ -40,6 +40,7 @@ import ps.weather.ui.components.SectionCard
 import ps.weather.ui.components.StatTile
 import ps.weather.ui.components.Toggle
 import ps.weather.ui.components.ScreenHeader
+import ps.weather.ui.components.PullRefresh
 import ps.weather.ui.components.rememberLoad
 import ps.weather.ui.relativeDayName
 import ps.weather.ui.theme.Pw
@@ -64,69 +65,71 @@ private fun suitability(d: DayPoint): Suitability = when {
 fun FarmingScreen(city: City, prefs: Prefs, onOpenFarm: () -> Unit, onBack: () -> Unit) {
     val (load, refresh) = rememberLoad(city.id) { WeatherRepository.forecast(city.lat, city.lon) }
 
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { ScreenHeader("الزراعة والتنبيهات", city.name, onBack) }
-        item { FarmCard(prefs, onOpenFarm) }
-        item { ps.weather.ui.components.AdSlot("farm", place = city) }
-        item {
-            LoadBox(load, refresh) { fc ->
-                val days = fc.days
-                val nextRain = days.drop(1).firstOrNull { it.precipProbMax >= 60 }
-                val nextFrost = days.firstOrNull { it.min <= 3 }
+    PullRefresh(load, refresh) {
+        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item { ScreenHeader("الزراعة والتنبيهات", city.name, onBack) }
+            item { FarmCard(prefs, onOpenFarm) }
+            item { ps.weather.ui.components.AdSlot("farm", place = city) }
+            item {
+                LoadBox(load, refresh) { fc ->
+                    val days = fc.days
+                    val nextRain = days.drop(1).firstOrNull { it.precipProbMax >= 60 }
+                    val nextFrost = days.firstOrNull { it.min <= 3 }
 
-                if (nextRain != null || nextFrost != null) {
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Pw.AmberTint).padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(PwIcons.Bell, null, tint = Pw.AmberInk, modifier = Modifier.size(24.dp))
-                        Column {
-                            if (nextRain != null) {
-                                Text("أمطار متوقعة ${relativeDayName(nextRain.date)}", fontWeight = FontWeight.SemiBold, color = Pw.AmberInk)
-                                Text("احتمال ${nextRain.precipProbMax}% — أنجز أعمالك الحقلية وغطِّ المحاصيل قبلها.", fontSize = 13.sp, color = Pw.AmberInk)
-                            }
-                            if (nextFrost != null) {
-                                Text("خطر صقيع ${relativeDayName(nextFrost.date)}", fontWeight = FontWeight.SemiBold, color = Pw.AmberInk)
-                                Text("الصغرى ${nextFrost.min.roundToInt()}° — احمِ الشتلات والمزروعات الحساسة.", fontSize = 13.sp, color = Pw.AmberInk)
-                            }
-                        }
-                    }
-                }
-
-                SectionCard {
-                    Text("ملاءمة الأيام للعمل في الأرض", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text("الأعمال الحقلية: مطر قليل ورياح هادئة وحرارة معتدلة", fontSize = 12.sp, color = Pw.Muted)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        days.take(5).forEach { d ->
-                            val s = suitability(d)
-                            Column(
-                                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(s.bg).padding(vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Text(relativeDayName(d.date), fontSize = 12.sp, color = s.fg, maxLines = 1)
-                                Text(s.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = s.fg, textAlign = TextAlign.Center, maxLines = 1)
+                    if (nextRain != null || nextFrost != null) {
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Pw.AmberTint).padding(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(PwIcons.Bell, null, tint = Pw.AmberInk, modifier = Modifier.size(24.dp))
+                            Column {
+                                if (nextRain != null) {
+                                    Text("أمطار متوقعة ${relativeDayName(nextRain.date)}", fontWeight = FontWeight.SemiBold, color = Pw.AmberInk)
+                                    Text("احتمال ${nextRain.precipProbMax}% — أنجز أعمالك الحقلية وغطِّ المحاصيل قبلها.", fontSize = 13.sp, color = Pw.AmberInk)
+                                }
+                                if (nextFrost != null) {
+                                    Text("خطر صقيع ${relativeDayName(nextFrost.date)}", fontWeight = FontWeight.SemiBold, color = Pw.AmberInk)
+                                    Text("الصغرى ${nextFrost.min.roundToInt()}° — احمِ الشتلات والمزروعات الحساسة.", fontSize = 13.sp, color = Pw.AmberInk)
+                                }
                             }
                         }
                     }
-                }
 
-                val rain3 = days.take(3).sumOf { it.precipSum }
-                val sprayDay = days.take(4).firstOrNull { it.precipProbMax < 20 && it.windMax < 15 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StatTile(
-                        "الري",
-                        if (rain3 >= 5) "أجّل الري — ${rain3.roundToInt()} ملم متوقعة" else "الري مناسب — لا أمطار مؤثرة",
-                        Modifier.weight(1f),
-                    )
-                    StatTile(
-                        "الرش والمبيدات",
-                        sprayDay?.let { "مناسب ${relativeDayName(it.date)}" } ?: "رياح أو أمطار — انتظر",
-                        Modifier.weight(1f),
-                    )
+                    SectionCard {
+                        Text("ملاءمة الأيام للعمل في الأرض", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("الأعمال الحقلية: مطر قليل ورياح هادئة وحرارة معتدلة", fontSize = 12.sp, color = Pw.Muted)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            days.take(5).forEach { d ->
+                                val s = suitability(d)
+                                Column(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(s.bg).padding(vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(relativeDayName(d.date), fontSize = 12.sp, color = s.fg, maxLines = 1)
+                                    Text(s.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = s.fg, textAlign = TextAlign.Center, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+
+                    val rain3 = days.take(3).sumOf { it.precipSum }
+                    val sprayDay = days.take(4).firstOrNull { it.precipProbMax < 20 && it.windMax < 15 }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatTile(
+                            "الري",
+                            if (rain3 >= 5) "أجّل الري — ${rain3.roundToInt()} ملم متوقعة" else "الري مناسب — لا أمطار مؤثرة",
+                            Modifier.weight(1f),
+                        )
+                        StatTile(
+                            "الرش والمبيدات",
+                            sprayDay?.let { "مناسب ${relativeDayName(it.date)}" } ?: "رياح أو أمطار — انتظر",
+                            Modifier.weight(1f),
+                        )
+                    }
                 }
             }
+            item { AlertToggles(prefs) }
         }
-        item { AlertToggles(prefs) }
     }
 }
 

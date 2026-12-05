@@ -70,6 +70,7 @@ import ps.weather.ui.components.PwIcons
 import ps.weather.ui.components.RoundIconButton
 import ps.weather.ui.components.ScreenHeader
 import ps.weather.ui.components.SectionCard
+import ps.weather.ui.components.PullRefresh
 import ps.weather.ui.components.rememberLoad
 import ps.weather.ui.theme.Pw
 
@@ -141,14 +142,16 @@ fun FarmScreen(prefs: Prefs, onEdit: () -> Unit, onBack: () -> Unit) {
     val farm = remember { prefs.farm }
     if (farm == null) { androidx.compose.runtime.LaunchedEffect(Unit) { onEdit() }; return }
     val (load, refresh) = rememberLoad(farm) { FarmRepository.report(farm) }
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            ScreenHeader("مزرعتي", "${farm.name} · ${TOPO_SHORT[farm.topo] ?: ""}", onBack) {
-                RoundIconButton(PwIcons.Edit, "تعديل مزرعتي", onEdit)
+    PullRefresh(load, refresh) {
+        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                ScreenHeader("مزرعتي", "${farm.name} · ${TOPO_SHORT[farm.topo] ?: ""}", onBack) {
+                    RoundIconButton(PwIcons.Edit, "تعديل مزرعتي", onEdit)
+                }
             }
-        }
-        item {
-            LoadBox(load, refresh) { r -> FarmReportView(r) }
+            item {
+                LoadBox(load, refresh) { r -> FarmReportView(r) }
+            }
         }
     }
 }

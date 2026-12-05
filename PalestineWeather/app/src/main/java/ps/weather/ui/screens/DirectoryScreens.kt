@@ -70,6 +70,7 @@ import ps.weather.ui.components.PillButton
 import ps.weather.ui.components.PwIcons
 import ps.weather.ui.components.RemoteImage
 import ps.weather.ui.components.ScreenHeader
+import ps.weather.ui.components.PullRefresh
 import ps.weather.ui.components.rememberLoad
 import ps.weather.ui.theme.Pw
 import java.util.Locale
@@ -127,90 +128,92 @@ fun DirectoryScreen(onOpen: (Long) -> Unit, onBack: () -> Unit) {
         if (granted.values.any { it }) locate() else message = "لم يُسمح بالوصول إلى موقعك — اسمح بذلك من إعدادات التطبيق"
     }
 
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { ScreenHeader("دليل فلسطين", "مطاعم، محلات، وزارات، شركات وخدمات", onBack) }
-        item {
-            OutlinedTextField(
-                value = query, onValueChange = { query = it.take(60) },
-                placeholder = { Text("ابحث باسم مطعم، محل، وزارة…") },
-                leadingIcon = { Icon(PwIcons.Search, null, tint = Pw.Muted) },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Pw.Card, unfocusedContainerColor = Pw.Card,
-                    focusedBorderColor = Pw.Ink, unfocusedBorderColor = Pw.Border,
-                    focusedTextColor = Pw.Ink, unfocusedTextColor = Pw.Ink, cursorColor = Pw.Ink,
-                    focusedPlaceholderColor = Pw.Faint, unfocusedPlaceholderColor = Pw.Faint,
-                ),
-            )
-        }
-        if (debounced.isEmpty()) item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DirectoryRepository.CATEGORIES.forEach { c -> PillButton("${c.emoji} ${c.name}", cat == c.id) { cat = c.id } }
+    PullRefresh(load, refresh) {
+        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { ScreenHeader("دليل فلسطين", "مطاعم، محلات، وزارات، شركات وخدمات", onBack) }
+            item {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it.take(60) },
+                    placeholder = { Text("ابحث باسم مطعم، محل، وزارة…") },
+                    leadingIcon = { Icon(PwIcons.Search, null, tint = Pw.Muted) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Pw.Card, unfocusedContainerColor = Pw.Card,
+                        focusedBorderColor = Pw.Ink, unfocusedBorderColor = Pw.Border,
+                        focusedTextColor = Pw.Ink, unfocusedTextColor = Pw.Ink, cursorColor = Pw.Ink,
+                        focusedPlaceholderColor = Pw.Faint, unfocusedPlaceholderColor = Pw.Faint,
+                    ),
+                )
             }
-        }
-        item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton(if (locating) "جارٍ التحديد…" else "📍 قريب مني", lat != null) {
-                    if (lat != null) { lat = null; lon = null }
-                    else if (!locating) {
-                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                        if (granted) locate()
-                        else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            if (debounced.isEmpty()) item {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DirectoryRepository.CATEGORIES.forEach { c -> PillButton("${c.emoji} ${c.name}", cat == c.id) { cat = c.id } }
+                }
+            }
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton(if (locating) "جارٍ التحديد…" else "📍 قريب مني", lat != null) {
+                        if (lat != null) { lat = null; lon = null }
+                        else if (!locating) {
+                            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            if (granted) locate()
+                            else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                        }
+                    }
+                    PillButton("🕒 مفتوح الآن", openNow) { openNow = !openNow }
+                    PillButton("كل المدن", city == null && lat == null) { city = null; lat = null; lon = null }
+                    DirectoryRepository.CITIES.forEach { (id, name) ->
+                        PillButton(name, city == id) { city = id; lat = null; lon = null }
                     }
                 }
-                PillButton("🕒 مفتوح الآن", openNow) { openNow = !openNow }
-                PillButton("كل المدن", city == null && lat == null) { city = null; lat = null; lon = null }
-                DirectoryRepository.CITIES.forEach { (id, name) ->
-                    PillButton(name, city == id) { city = id; lat = null; lon = null }
-                }
+                message?.let { Text(it, color = if (locating) Pw.Muted else Pw.Red, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
             }
-            message?.let { Text(it, color = if (locating) Pw.Muted else Pw.Red, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
-        }
-        // A featured place booked for this category, at the top of the results.
-        if (debounced.isEmpty()) item(key = "ad_$effCat") { ps.weather.ui.components.AdSlot("directory", category = effCat) }
-        item {
-            LoadBox(load, refresh) { page ->
-                val all = page.items + more
-                Text(
-                    if (page.total == 0) "لا توجد نتائج — جرّب كلمة أخرى أو مدينة أخرى" else "${page.total} نتيجة",
-                    fontSize = 13.sp, color = Pw.Muted,
-                )
-                all.forEach { PlaceCard(it, showCategory = effCat == null) { onOpen(it.id) } }
-                if (all.size < page.total) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        if (loadingMore) CircularProgressIndicator(color = Pw.Link)
-                        else PillButton("المزيد", selected = false) {
-                            loadingMore = true
-                            scope.launch {
-                                runCatching { DirectoryRepository.search(effCat, city, debounced, lat, lon, openNow, all.size) }
-                                    .onSuccess { more.addAll(it.value.items) }
-                                loadingMore = false
+            // A featured place booked for this category, at the top of the results.
+            if (debounced.isEmpty()) item(key = "ad_$effCat") { ps.weather.ui.components.AdSlot("directory", category = effCat) }
+            item {
+                LoadBox(load, refresh) { page ->
+                    val all = page.items + more
+                    Text(
+                        if (page.total == 0) "لا توجد نتائج — جرّب كلمة أخرى أو مدينة أخرى" else "${page.total} نتيجة",
+                        fontSize = 13.sp, color = Pw.Muted,
+                    )
+                    all.forEach { PlaceCard(it, showCategory = effCat == null) { onOpen(it.id) } }
+                    if (all.size < page.total) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (loadingMore) CircularProgressIndicator(color = Pw.Link)
+                            else PillButton("المزيد", selected = false) {
+                                loadingMore = true
+                                scope.launch {
+                                    runCatching { DirectoryRepository.search(effCat, city, debounced, lat, lon, openNow, all.size) }
+                                        .onSuccess { more.addAll(it.value.items) }
+                                    loadingMore = false
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-        item {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Pw.OkTint).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text("هل تملك نشاطاً تجارياً؟", fontWeight = FontWeight.Bold, color = Pw.Ink)
-                Text("أضف مطعمك أو محلك أو شركتك مجاناً مع الهاتف وساعات العمل والموقع.", fontSize = 13.sp, color = Pw.Muted)
-                PillButton("أضف نشاطك مجاناً", selected = true) {
-                    open(context, ADD_BUSINESS + Uri.encode("مرحباً، أريد إضافة نشاطي إلى دليل فلسطين في تطبيق طقس الوطن:\nالاسم:\nالمدينة:\nالهاتف:\nساعات العمل:"))
+            item {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Pw.OkTint).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("هل تملك نشاطاً تجارياً؟", fontWeight = FontWeight.Bold, color = Pw.Ink)
+                    Text("أضف مطعمك أو محلك أو شركتك مجاناً مع الهاتف وساعات العمل والموقع.", fontSize = 13.sp, color = Pw.Muted)
+                    PillButton("أضف نشاطك مجاناً", selected = true) {
+                        open(context, ADD_BUSINESS + Uri.encode("مرحباً، أريد إضافة نشاطي إلى دليل فلسطين في تطبيق طقس الوطن:\nالاسم:\nالمدينة:\nالهاتف:\nساعات العمل:"))
+                    }
                 }
             }
-        }
-        item {
-            Text(
-                "البيانات من خريطة الشارع المفتوحة © OpenStreetMap (ODbL) وويكي بيانات، محفوظة في قاعدة طقس الوطن.",
-                fontSize = 11.sp, color = Pw.Faint,
-            )
+            item {
+                Text(
+                    "البيانات من خريطة الشارع المفتوحة © OpenStreetMap (ODbL) وويكي بيانات، محفوظة في قاعدة طقس الوطن.",
+                    fontSize = 11.sp, color = Pw.Faint,
+                )
+            }
         }
     }
 }
@@ -281,36 +284,38 @@ private fun cuisineText(raw: String) =
 fun PlaceScreen(id: Long, onBack: () -> Unit) {
     val context = LocalContext.current
     val (load, refresh) = rememberLoad(id) { DirectoryRepository.place(id) }
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            val p = (load as? Load.Ok)?.value
-            ScreenHeader(p?.name ?: "دليل فلسطين", p?.let { listOfNotNull(it.kind, it.locality, DirectoryRepository.cityName(it.city)).distinct().joinToString(" · ") }, onBack)
-        }
-        item {
-            LoadBox(load, refresh) { p ->
-                p.open?.let { OpenBadge(it) }
-                if (p.lat != null && p.lon != null) MiniMap(p.lat, p.lon) {
-                    open(context, "https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=17/${p.lat}/${p.lon}")
+    PullRefresh(load, refresh) {
+        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item {
+                val p = (load as? Load.Ok)?.value
+                ScreenHeader(p?.name ?: "دليل فلسطين", p?.let { listOfNotNull(it.kind, it.locality, DirectoryRepository.cityName(it.city)).distinct().joinToString(" · ") }, onBack)
+            }
+            item {
+                LoadBox(load, refresh) { p ->
+                    p.open?.let { OpenBadge(it) }
+                    if (p.lat != null && p.lon != null) MiniMap(p.lat, p.lon) {
+                        open(context, "https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=17/${p.lat}/${p.lon}")
+                    }
+                    PlaceActions(context, p)
+                    PlaceDetails(context, p)
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(BorderStroke(1.dp, Pw.Border), RoundedCornerShape(16.dp))
+                            .clickable(role = Role.Button) {
+                                open(context, ADD_BUSINESS + Uri.encode("اقتراح تعديل في دليل فلسطين على «${p.name}» (رقم ${p.id}):\n"))
+                            }
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(PwIcons.Edit, null, tint = Pw.Link, modifier = Modifier.size(20.dp))
+                        Text("اقترح تعديلاً أو أضف معلومة ناقصة", color = Pw.Link, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (p.sources.isNotEmpty()) Text(
+                        "المصدر: " + p.sources.map { it.name }.distinct().joinToString("، ") + (if (p.verified) " · ✔ موثّق" else ""),
+                        fontSize = 11.sp, color = Pw.Faint,
+                        modifier = Modifier.clickable { open(context, p.sources.first().url) },
+                    )
                 }
-                PlaceActions(context, p)
-                PlaceDetails(context, p)
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).border(BorderStroke(1.dp, Pw.Border), RoundedCornerShape(16.dp))
-                        .clickable(role = Role.Button) {
-                            open(context, ADD_BUSINESS + Uri.encode("اقتراح تعديل في دليل فلسطين على «${p.name}» (رقم ${p.id}):\n"))
-                        }
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(PwIcons.Edit, null, tint = Pw.Link, modifier = Modifier.size(20.dp))
-                    Text("اقترح تعديلاً أو أضف معلومة ناقصة", color = Pw.Link, fontWeight = FontWeight.SemiBold)
-                }
-                if (p.sources.isNotEmpty()) Text(
-                    "المصدر: " + p.sources.map { it.name }.distinct().joinToString("، ") + (if (p.verified) " · ✔ موثّق" else ""),
-                    fontSize = 11.sp, color = Pw.Faint,
-                    modifier = Modifier.clickable { open(context, p.sources.first().url) },
-                )
             }
         }
     }

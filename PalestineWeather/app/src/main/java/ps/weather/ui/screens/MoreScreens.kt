@@ -66,6 +66,7 @@ import ps.weather.ui.components.PillRow
 import ps.weather.ui.components.PwIcons
 import ps.weather.ui.components.ScreenHeader
 import ps.weather.ui.components.SectionCard
+import ps.weather.ui.components.PullRefresh
 import ps.weather.ui.components.rememberLoad
 import ps.weather.ui.theme.Pw
 import java.time.Duration
@@ -139,66 +140,68 @@ fun PrayerScreen(city: City, prefs: Prefs, onBack: () -> Unit) {
     var now by remember { mutableStateOf(LocalTime.now()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = LocalTime.now() } }
 
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { ScreenHeader("أوقات الصلاة", "${city.name} · ${arabicDate(LocalDate.now())}", onBack) }
-        item {
-            LoadBox(load, refresh) { day ->
-                val prayers = day.times.filter { it.first != "الشروق" }
-                val next = prayers.firstOrNull { it.second.isAfter(now) } ?: prayers.first()
-                val untilMin = Duration.between(now, next.second).toMinutes().let { if (it < 0) it + 24 * 60 else it }
+    PullRefresh(load, refresh) {
+        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item { ScreenHeader("أوقات الصلاة", "${city.name} · ${arabicDate(LocalDate.now())}", onBack) }
+            item {
+                LoadBox(load, refresh) { day ->
+                    val prayers = day.times.filter { it.first != "الشروق" }
+                    val next = prayers.firstOrNull { it.second.isAfter(now) } ?: prayers.first()
+                    val untilMin = Duration.between(now, next.second).toMinutes().let { if (it < 0) it + 24 * 60 else it }
 
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Pw.Panel).padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(day.hijri, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
-                    Text("الصلاة القادمة", color = Color.White, fontSize = 15.sp)
-                    Text("${next.first} · ${clock(next.second)}", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
-                    Text(
-                        "بعد ${untilMin / 60} ساعة و ${untilMin % 60} دقيقة",
-                        color = Color.White, fontSize = 14.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 6.dp),
-                    )
-                }
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Pw.Panel).padding(22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(day.hijri, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp)
+                        Text("الصلاة القادمة", color = Color.White, fontSize = 15.sp)
+                        Text("${next.first} · ${clock(next.second)}", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            "بعد ${untilMin / 60} ساعة و ${untilMin % 60} دقيقة",
+                            color = Color.White, fontSize = 14.sp,
+                            modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 6.dp),
+                        )
+                    }
 
-                ps.weather.ui.components.AdSlot("prayer", place = city)
+                    ps.weather.ui.components.AdSlot("prayer", place = city)
 
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(horizontal = 16.dp)) {
-                    day.times.forEachIndexed { i, (name, t) ->
-                        if (i > 0) HorizontalDivider(color = Pw.Line)
-                        val isNext = name == next.first
-                        val past = t.isBefore(now) && !isNext
-                        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(if (isNext) Pw.Link else Color.Transparent))
-                            Text(
-                                name, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp),
-                                fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
-                                color = if (past) Pw.Faint else Pw.Ink,
-                            )
-                            Text(
-                                clock(t), fontSize = 17.sp,
-                                fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
-                                color = if (past) Pw.Faint else Pw.Ink,
-                            )
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(horizontal = 16.dp)) {
+                        day.times.forEachIndexed { i, (name, t) ->
+                            if (i > 0) HorizontalDivider(color = Pw.Line)
+                            val isNext = name == next.first
+                            val past = t.isBefore(now) && !isNext
+                            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(if (isNext) Pw.Link else Color.Transparent))
+                                Text(
+                                    name, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 12.dp),
+                                    fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (past) Pw.Faint else Pw.Ink,
+                                )
+                                Text(
+                                    clock(t), fontSize = 17.sp,
+                                    fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (past) Pw.Faint else Pw.Ink,
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
-        item {
-            val bearing = PrayerRepository.qiblaBearing(city.lat, city.lon)
-            SectionCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Icon(PwIcons.ArrowUp, null, tint = Pw.Link, modifier = Modifier.size(36.dp).rotate(bearing.toFloat()))
-                    Column {
-                        Text("اتجاه القبلة", fontSize = 12.sp, color = Pw.Muted)
-                        Text("${bearing.toInt()}° من الشمال", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            item {
+                val bearing = PrayerRepository.qiblaBearing(city.lat, city.lon)
+                SectionCard {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Icon(PwIcons.ArrowUp, null, tint = Pw.Link, modifier = Modifier.size(36.dp).rotate(bearing.toFloat()))
+                        Column {
+                            Text("اتجاه القبلة", fontSize = 12.sp, color = Pw.Muted)
+                            Text("${bearing.toInt()}° من الشمال", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
+            item { NotifyCard { PrayerToggle(prefs) } }
         }
-        item { NotifyCard { PrayerToggle(prefs) } }
     }
 }
 
@@ -354,87 +357,89 @@ fun CurrencyScreen(prefs: Prefs, onBack: () -> Unit) {
     var amount by rememberSaveable { mutableStateOf("100") }
     var from by rememberSaveable { mutableStateOf("USD") }
 
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { ScreenHeader("أسعار العملات", "الذهب والمحروقات", onBack) }
-        item {
-            LoadBox(load, refresh) { rates ->
-                if (rates.usd != null && rates.jod != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ShekelTile("الدولار", rates.usd, rates.usdBefore, Modifier.weight(1f))
-                    ShekelTile("الدينار", rates.jod, rates.jodBefore, Modifier.weight(1f))
-                }
-                rates.gold?.let { GoldCard(it) }
-                rates.fuel?.let { FuelCard(it) }
-                val rate = rates.ilsPer[from]
-                val n = amount.replace(',', '.').toDoubleOrNull() ?: 0.0
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Pw.Panel).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    OutlinedTextField(
-                        value = amount, onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' || c == ',' } },
-                        label = { Text("المبلغ") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, textDirection = TextDirection.Ltr),
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                            focusedLabelColor = Color.White, unfocusedLabelColor = Color.White.copy(alpha = 0.8f),
-                            focusedBorderColor = Color.White, unfocusedBorderColor = Color.White.copy(alpha = 0.4f),
-                            cursorColor = Color.White,
-                        ),
-                    )
-                    CurrencyRepository.CODES.map { it.first }.chunked(4).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            row.forEach { code ->
-                                val sel = code == from
-                                Box(
-                                    Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
-                                        .background(if (sel) Color.White else Color.White.copy(alpha = 0.12f))
-                                        .clickable(role = Role.RadioButton) { from = code },
-                                    contentAlignment = Alignment.Center,
-                                ) { Text(code, color = if (sel) Color(0xFF17324A) else Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+    PullRefresh(load, refresh) {
+        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            item { ScreenHeader("أسعار العملات", "الذهب والمحروقات", onBack) }
+            item {
+                LoadBox(load, refresh) { rates ->
+                    if (rates.usd != null && rates.jod != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ShekelTile("الدولار", rates.usd, rates.usdBefore, Modifier.weight(1f))
+                        ShekelTile("الدينار", rates.jod, rates.jodBefore, Modifier.weight(1f))
+                    }
+                    rates.gold?.let { GoldCard(it) }
+                    rates.fuel?.let { FuelCard(it) }
+                    val rate = rates.ilsPer[from]
+                    val n = amount.replace(',', '.').toDoubleOrNull() ?: 0.0
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Pw.Panel).padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = amount, onValueChange = { amount = it.filter { c -> c.isDigit() || c == '.' || c == ',' } },
+                            label = { Text("المبلغ") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, textDirection = TextDirection.Ltr),
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                                focusedLabelColor = Color.White, unfocusedLabelColor = Color.White.copy(alpha = 0.8f),
+                                focusedBorderColor = Color.White, unfocusedBorderColor = Color.White.copy(alpha = 0.4f),
+                                cursorColor = Color.White,
+                            ),
+                        )
+                        CurrencyRepository.CODES.map { it.first }.chunked(4).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                row.forEach { code ->
+                                    val sel = code == from
+                                    Box(
+                                        Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+                                            .background(if (sel) Color.White else Color.White.copy(alpha = 0.12f))
+                                            .clickable(role = Role.RadioButton) { from = code },
+                                        contentAlignment = Alignment.Center,
+                                    ) { Text(code, color = if (sel) Color(0xFF17324A) else Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp) }
+                                }
                             }
                         }
-                    }
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.2f))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val name = CurrencyRepository.CODES.firstOrNull { it.first == from }?.second ?: from
-                        Text("$amount $name =", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Text(
-                            if (rate == null) "—" else String.format(Locale.US, "%,.2f ₪", n * rate),
-                            color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
-                }
-
-                ps.weather.ui.components.AdSlot("currency")
-
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    CurrencyRepository.CODES.forEachIndexed { i, (code, name) ->
-                        if (i > 0) HorizontalDivider(color = Pw.Line)
-                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                Text(code, fontSize = 12.sp, color = Pw.Muted)
-                            }
-                            val r = rates.ilsPer[code]
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.2f))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val name = CurrencyRepository.CODES.firstOrNull { it.first == from }?.second ?: from
+                            Text("$amount $name =", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, modifier = Modifier.weight(1f))
                             Text(
-                                if (r == null) "—" else String.format(Locale.US, if (r < 1) "%.3f ₪" else "%.2f ₪", r),
-                                fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(96.dp),
-                                textAlign = TextAlign.End,
+                                if (rate == null) "—" else String.format(Locale.US, "%,.2f ₪", n * rate),
+                                color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
                             )
                         }
                     }
+
+                    ps.weather.ui.components.AdSlot("currency")
+
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        CurrencyRepository.CODES.forEachIndexed { i, (code, name) ->
+                            if (i > 0) HorizontalDivider(color = Pw.Line)
+                            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(code, fontSize = 12.sp, color = Pw.Muted)
+                                }
+                                val r = rates.ilsPer[code]
+                                Text(
+                                    if (r == null) "—" else String.format(Locale.US, if (r < 1) "%.3f ₪" else "%.2f ₪", r),
+                                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(96.dp),
+                                    textAlign = TextAlign.End,
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        (rates.bulletinDate?.let { "الدولار والدينار: نشرة سلطة النقد الفلسطينية ($it). بقية العملات أسعار مرجعية يومية." }
+                            ?: "أسعار مرجعية يومية (${rates.updated.take(16)}).") + " أسعار الصرافين تختلف قليلاً.",
+                        fontSize = 11.sp, color = Pw.Muted,
+                    )
                 }
-                Text(
-                    (rates.bulletinDate?.let { "الدولار والدينار: نشرة سلطة النقد الفلسطينية ($it). بقية العملات أسعار مرجعية يومية." }
-                        ?: "أسعار مرجعية يومية (${rates.updated.take(16)}).") + " أسعار الصرافين تختلف قليلاً.",
-                    fontSize = 11.sp, color = Pw.Muted,
-                )
             }
+            item { NotifyCard { CurrencyToggle(prefs) } }
         }
-        item { NotifyCard { CurrencyToggle(prefs) } }
     }
 }
 

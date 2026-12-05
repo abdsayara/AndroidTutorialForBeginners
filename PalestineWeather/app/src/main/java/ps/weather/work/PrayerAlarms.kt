@@ -102,5 +102,9 @@ class PrayerReceiver : BroadcastReceiver() {
 
 /** After a restart, an update or a change of the clock, the alarm is set again. */
 class PrayerRescheduler : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = PrayerAlarms.schedule(context)
+    override fun onReceive(context: Context, intent: Intent) {
+        PrayerAlarms.schedule(context)
+        // The prayer widget's own alarm too (a restart clears alarms; a new clock moves the times).
+        ps.weather.widget.InfoWidgets.prayerNow(context)
+    }
 }

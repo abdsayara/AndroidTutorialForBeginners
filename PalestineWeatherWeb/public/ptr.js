@@ -1,11 +1,15 @@
-// Pull to refresh: on a page that can be refreshed (its hidden [data-ptr] button), pulling down from
-// the top and letting go past the mark refreshes it, with a circle that follows the finger.
+// Pull to refresh, on every page: pulling down from the top and letting go past the mark refreshes
+// it, with a circle that follows the finger. A page with its own refresh (a hidden [data-ptr]
+// button) keeps what it shows while it fetches; any other page is drawn again from the start.
 import { icon } from './icons.js';
 
 const MARK = 70; // px of pull that refreshes
 const MAX = 110;
 
-export function mountPullToRefresh(main) {
+/** Pages where a pull would lose what the person is doing (a map being moved, a form being filled). */
+const NO_PULL = ['/map', '/farm-setup', '/satellite'];
+
+export function mountPullToRefresh(main, redraw) {
   if (typeof window === 'undefined' || !('ontouchstart' in window)) return;
   const dot = document.createElement('div');
   dot.className = 'ptr';
@@ -14,7 +18,8 @@ export function mountPullToRefresh(main) {
   document.body.append(dot);
   let startY = null;
   let pull = 0;
-  const target = () => main.querySelector('[data-ptr]');
+  const own = () => main.querySelector('[data-ptr]');
+  const can = () => !NO_PULL.includes(location.pathname) && !main.querySelector('input:focus, textarea:focus, select:focus');
   const show = (d, spin = false) => {
     dot.style.transform = `translate(-50%, ${Math.min(d, MAX) - 48}px) rotate(${d * 3}deg)`;
     dot.style.opacity = String(Math.min(1, d / MARK));
@@ -25,7 +30,7 @@ export function mountPullToRefresh(main) {
 
   window.addEventListener('touchstart', (e) => {
     // Only from the very top, with one finger, on a page that refreshes, and not inside a map.
-    if (window.scrollY > 0 || e.touches.length !== 1 || !target() || e.target.closest('.leaflet-container, .wm-stage, input, [data-no-ptr]')) return;
+    if (window.scrollY > 0 || e.touches.length !== 1 || !can() || e.target.closest('.leaflet-container, .wm-stage, input, [data-no-ptr]')) return;
     startY = e.touches[0].clientY;
     pull = 0;
   }, { passive: true });
@@ -40,11 +45,11 @@ export function mountPullToRefresh(main) {
 
   window.addEventListener('touchend', () => {
     if (startY == null) return;
-    const btn = target();
-    if (pull >= MARK && btn) {
+    if (pull >= MARK) {
       show(MARK, true);
       if (navigator.vibrate) navigator.vibrate(10);
-      btn.click();
+      const btn = own();
+      if (btn) btn.click(); else redraw();
       setTimeout(reset, 900);
     } else reset();
     startY = null;

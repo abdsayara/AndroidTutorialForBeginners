@@ -344,7 +344,7 @@ document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageEle
   renderNav();
   const main = document.getElementById('main');
   main.innerHTML = '<div class="empty">جارٍ التحميل…</div>';
-  mountPullToRefresh(main);
+  mountPullToRefresh(main, () => render());
   // A weak connection: try again a few times, then say so, with a button to try once more.
   for (let attempt = 1; ; attempt++) {
     try {

@@ -40,8 +40,18 @@ import kotlin.math.roundToInt
 
 class TomorrowWidget : InfoWidget()
 class CurrencyWidget : InfoWidget()
-class PrayerWidget : InfoWidget()
 class AlertsWidget : InfoWidget()
+
+/** The prayer times need no network: drawn at once, then again at each prayer's time (see [PrayerWidgetTick]). */
+class PrayerWidget : InfoWidget() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = InfoWidgets.prayerNow(context)
+    override fun onDisabled(context: Context) = InfoWidgets.cancelPrayerTick(context)
+}
+
+/** Rings at each prayer's time (and at midnight) to move «الصلاة القادمة» on, then sets the next. */
+class PrayerWidgetTick : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) = InfoWidgets.prayerNow(context)
+}
 
 /** A newly added widget: fill it now rather than wait for the next check. */
 open class InfoWidget : AppWidgetProvider() {
@@ -80,7 +90,7 @@ object InfoWidgets {
             val f = fc ?: runCatching { WeatherRepository.forecast(p.lat, p.lon).value }.getOrNull()
             if (f != null) tomorrow(context, p, f)
         }
-        if (ids(context, PrayerWidget::class.java).isNotEmpty()) prayer(context)
+        if (ids(context, PrayerWidget::class.java).isNotEmpty()) prayerNow(context)
         if (ids(context, CurrencyWidget::class.java).isNotEmpty()) {
             runCatching { CurrencyRepository.latest().value }.getOrNull()?.let { currency(context, it) }
         }
@@ -133,19 +143,37 @@ object InfoWidgets {
         )
     }
 
-    /** The day's prayer times, with the next one on top. */
-    private fun prayer(context: Context) {
-        val day = PrayerRepository.day(java.time.LocalDate.now(HEBRON))
+    /** The day's prayer times, with the next one on top; the next redraw is set for that prayer's time. */
+    fun prayerNow(context: Context) {
+        if (ids(context, PrayerWidget::class.java).isEmpty()) { cancelPrayerTick(context); return }
+        val today = java.time.LocalDate.now(HEBRON)
         val now = LocalTime.now(HEBRON)
+        val day = PrayerRepository.day(today)
         val prayers = day.times.filter { it.first != "الشروق" }
-        val next = prayers.firstOrNull { it.second.isAfter(now) } ?: prayers.first()
+        // After the evening prayer the next is tomorrow's dawn.
+        val upcoming = prayers.firstOrNull { it.second.isAfter(now) }
+        val next = upcoming ?: PrayerRepository.day(today.plusDays(1)).times.first()
         fun t(x: LocalTime) = String.format(Locale.US, "%d:%02d", x.hour, x.minute)
-        val rows = day.times.joinToString("\n") { (n, x) -> if (n == next.first) "◂ $n ${t(x)}" else "$n ${t(x)}" }
+        val rows = day.times.joinToString("\n") { (n, x) -> if (upcoming != null && n == next.first) "◂ $n ${t(x)}" else "$n ${t(x)}" }
         draw(
             context, PrayerWidget::class.java, "مواعيد الصلاة", day.hijri,
-            "${next.first} ${t(next.second)}", rows, R.drawable.widget_bg_night, "PRAYER",
+            "${if (upcoming == null) "${next.first} غداً" else next.first} ${t(next.second)}", rows, R.drawable.widget_bg_night, "PRAYER",
         )
+        // Redraw when this prayer comes in (a minute after), or at midnight for the new day's times.
+        val at = if (upcoming != null) today.atTime(upcoming.second).plusMinutes(1) else today.plusDays(1).atStartOfDay().plusMinutes(1)
+        val am = context.getSystemService(android.app.AlarmManager::class.java)
+        val millis = at.atZone(HEBRON).toInstant().toEpochMilli()
+        val pi = tickIntent(context)
+        if (ps.weather.work.PrayerAlarms.exact(context)) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC, millis, pi)
+        else am.setAndAllowWhileIdle(android.app.AlarmManager.RTC, millis, pi)
     }
+
+    private fun tickIntent(context: Context) = PendingIntent.getBroadcast(
+        context, 7200, Intent(context, PrayerWidgetTick::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    fun cancelPrayerTick(context: Context) = context.getSystemService(android.app.AlarmManager::class.java).cancel(tickIntent(context))
 
     /** The dollar, the dinar and the euro in shekels, with the change from the day before. */
     private fun currency(context: Context, r: ps.weather.data.Rates) {

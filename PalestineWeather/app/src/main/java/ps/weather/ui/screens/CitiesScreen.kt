@@ -56,6 +56,7 @@ import ps.weather.ui.components.Load
 import ps.weather.ui.components.OfflineBanner
 import ps.weather.ui.components.PillButton
 import ps.weather.ui.components.PwIcons
+import ps.weather.ui.components.PullRefresh
 import ps.weather.ui.components.rememberLoad
 import ps.weather.ui.deg
 import ps.weather.ui.elevationText
@@ -66,7 +67,7 @@ import ps.weather.ui.weatherText
 fun CitiesScreen(prefs: Prefs, current: City, fixing: Boolean = false, onSelect: (City) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val (load, _) = rememberLoad("citiesNow") { WeatherRepository.citiesNow(CITIES) }
+    val (load, refresh) = rememberLoad("citiesNow") { WeatherRepository.citiesNow(CITIES) }
     var query by rememberSaveable { mutableStateOf("") }
     var region by rememberSaveable { mutableStateOf<Region?>(null) }
     var favorites by remember { mutableStateOf(prefs.favorites) }
@@ -110,107 +111,109 @@ fun CitiesScreen(prefs: Prefs, current: City, fixing: Boolean = false, onSelect:
         .filter { query.isBlank() || it.name.contains(query.trim()) }
         .sortedByDescending { it.id in favorites }
 
-    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text("المدن والقرى", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("ابحث عن مدينة أو بلدة أو قرية") },
-                leadingIcon = { Icon(PwIcons.Search, null, tint = Pw.Muted) },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Pw.Card, unfocusedContainerColor = Pw.Card,
-                    focusedBorderColor = Pw.Ink, unfocusedBorderColor = Pw.Border,
-                    focusedTextColor = Pw.Ink, unfocusedTextColor = Pw.Ink, cursorColor = Pw.Ink,
-                    focusedPlaceholderColor = Pw.Faint, unfocusedPlaceholderColor = Pw.Faint,
-                ),
-            )
-        }
-        item {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
-                    .border(BorderStroke(1.dp, Pw.Link.copy(alpha = 0.7f)), RoundedCornerShape(16.dp))
-                    .clickable(role = Role.Button, enabled = !locating) {
-                        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                        if (granted) locate()
-                        else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                    }
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(PwIcons.Locate, null, tint = Pw.Link, modifier = Modifier.size(20.dp))
-                Text("استخدم موقعي الدقيق", color = Pw.Link, fontWeight = FontWeight.SemiBold)
-            }
-            message?.let {
-                Text(it, color = if (locating) Pw.Muted else Pw.Red, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-            }
-        }
-        if (fixing) item {
-            Text(
-                "ابحث عن اسم قريتك أو حيّك واختره، أو اختر مدينتك من القائمة. سنتذكّر اختيارك في المرة القادمة التي نحدّد فيها موقعك هنا.",
-                fontSize = 14.sp, color = androidx.compose.ui.graphics.Color(0xFFFFC870),
-            )
-        }
-        if (!current.isListed) {
-            item { Text("الموقع المختار", fontSize = 13.sp, color = Pw.Muted) }
-            item { PlaceRow(current, selected = true) { onSelect(current) } }
-        }
-        if (query.trim().length >= 2) {
-            item { Text("قرى وبلدات", fontSize = 13.sp, color = Pw.Muted) }
-            when {
-                searching -> item { Text("جارٍ البحث…", fontSize = 13.sp, color = Pw.Muted) }
-                searchFailed -> item { Text("تعذّر البحث الآن — تحقق من الاتصال", fontSize = 13.sp, color = Pw.Red) }
-                found.isEmpty() -> item { Text("لا توجد قرى بهذا الاسم", fontSize = 13.sp, color = Pw.Muted) }
-                else -> items(found, key = { "f_" + it.id }) { p -> PlaceRow(p, selected = p.id == current.id) { onSelect(p) } }
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("الكل", region == null) { region = null }
-                Region.entries.forEach { r -> PillButton(r.label, region == r) { region = r } }
-            }
-        }
-        if (load is Load.Ok && load.fromCache) item { OfflineBanner(load.savedAt) }
-        // The page's ad goes after the fifth city.
-        listOf(list.take(5), list.drop(5)).forEachIndexed { part, cities ->
-        if (part == 1 && list.size >= 5) item(key = "ad") { ps.weather.ui.components.AdSlot("cities", place = current) }
-        items(cities, key = { it.id }) { city ->
-            val n = now[city.id]
-            val fav = city.id in favorites
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp))
-                    .background(if (city.id == current.id) Pw.BrandTint else Pw.Card)
-                    .clickable(role = Role.Button) { onSelect(city) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(city.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        listOfNotNull(city.region.label, n?.let { weatherText(it.code) }, elevationText(n?.elevation)).joinToString(" · "),
-                        fontSize = 12.sp, color = Pw.Muted,
-                    )
-                }
-                Icon(
-                    if (fav) PwIcons.StarFilled else PwIcons.Star,
-                    contentDescription = if (fav) "إزالة من المفضلة" else "إضافة إلى المفضلة",
-                    tint = if (fav) Pw.Amber else Pw.Muted,
-                    modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
-                        .clickable(role = Role.Button) {
-                            favorites = if (fav) favorites - city.id else favorites + city.id
-                            prefs.favorites = favorites
-                        }
-                        .padding(11.dp),
+    PullRefresh(load, refresh) {
+        LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { Text("المدن والقرى", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("ابحث عن مدينة أو بلدة أو قرية") },
+                    leadingIcon = { Icon(PwIcons.Search, null, tint = Pw.Muted) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Pw.Card, unfocusedContainerColor = Pw.Card,
+                        focusedBorderColor = Pw.Ink, unfocusedBorderColor = Pw.Border,
+                        focusedTextColor = Pw.Ink, unfocusedTextColor = Pw.Ink, cursorColor = Pw.Ink,
+                        focusedPlaceholderColor = Pw.Faint, unfocusedPlaceholderColor = Pw.Faint,
+                    ),
                 )
-                Text(n?.let { deg(it.temp) } ?: "—", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp))
             }
-        }
+            item {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
+                        .border(BorderStroke(1.dp, Pw.Link.copy(alpha = 0.7f)), RoundedCornerShape(16.dp))
+                        .clickable(role = Role.Button, enabled = !locating) {
+                            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            if (granted) locate()
+                            else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                        }
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(PwIcons.Locate, null, tint = Pw.Link, modifier = Modifier.size(20.dp))
+                    Text("استخدم موقعي الدقيق", color = Pw.Link, fontWeight = FontWeight.SemiBold)
+                }
+                message?.let {
+                    Text(it, color = if (locating) Pw.Muted else Pw.Red, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+            if (fixing) item {
+                Text(
+                    "ابحث عن اسم قريتك أو حيّك واختره، أو اختر مدينتك من القائمة. سنتذكّر اختيارك في المرة القادمة التي نحدّد فيها موقعك هنا.",
+                    fontSize = 14.sp, color = androidx.compose.ui.graphics.Color(0xFFFFC870),
+                )
+            }
+            if (!current.isListed) {
+                item { Text("الموقع المختار", fontSize = 13.sp, color = Pw.Muted) }
+                item { PlaceRow(current, selected = true) { onSelect(current) } }
+            }
+            if (query.trim().length >= 2) {
+                item { Text("قرى وبلدات", fontSize = 13.sp, color = Pw.Muted) }
+                when {
+                    searching -> item { Text("جارٍ البحث…", fontSize = 13.sp, color = Pw.Muted) }
+                    searchFailed -> item { Text("تعذّر البحث الآن — تحقق من الاتصال", fontSize = 13.sp, color = Pw.Red) }
+                    found.isEmpty() -> item { Text("لا توجد قرى بهذا الاسم", fontSize = 13.sp, color = Pw.Muted) }
+                    else -> items(found, key = { "f_" + it.id }) { p -> PlaceRow(p, selected = p.id == current.id) { onSelect(p) } }
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PillButton("الكل", region == null) { region = null }
+                    Region.entries.forEach { r -> PillButton(r.label, region == r) { region = r } }
+                }
+            }
+            if (load is Load.Ok && load.fromCache) item { OfflineBanner(load.savedAt) }
+            // The page's ad goes after the fifth city.
+            listOf(list.take(5), list.drop(5)).forEachIndexed { part, cities ->
+            if (part == 1 && list.size >= 5) item(key = "ad") { ps.weather.ui.components.AdSlot("cities", place = current) }
+            items(cities, key = { it.id }) { city ->
+                val n = now[city.id]
+                val fav = city.id in favorites
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp))
+                        .background(if (city.id == current.id) Pw.BrandTint else Pw.Card)
+                        .clickable(role = Role.Button) { onSelect(city) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(city.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            listOfNotNull(city.region.label, n?.let { weatherText(it.code) }, elevationText(n?.elevation)).joinToString(" · "),
+                            fontSize = 12.sp, color = Pw.Muted,
+                        )
+                    }
+                    Icon(
+                        if (fav) PwIcons.StarFilled else PwIcons.Star,
+                        contentDescription = if (fav) "إزالة من المفضلة" else "إضافة إلى المفضلة",
+                        tint = if (fav) Pw.Amber else Pw.Muted,
+                        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(22.dp))
+                            .clickable(role = Role.Button) {
+                                favorites = if (fav) favorites - city.id else favorites + city.id
+                                prefs.favorites = favorites
+                            }
+                            .padding(11.dp),
+                    )
+                    Text(n?.let { deg(it.temp) } ?: "—", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp))
+                }
+            }
+            }
         }
     }
 }
