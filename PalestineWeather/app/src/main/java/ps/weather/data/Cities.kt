@@ -34,6 +34,8 @@ data class City(
     val accuracyM: Int? = null,
     /** Metres above sea level, when the source gives it (search results). */
     val elevation: Double? = null,
+    /** A located place the person said is right (or corrected): not asked about again. */
+    val confirmed: Boolean = false,
 ) {
     val isListed: Boolean get() = kind == PlaceKind.CITY
 }

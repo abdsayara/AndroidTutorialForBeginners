@@ -261,6 +261,13 @@ function fieldWork(hours, now, sys, found, topoId, wet) {
  * @param {{now: string, hours: object[]}} fc  from parseFarmHours
  * @param {{name?: string, topo: string, crops: {crop: string, system: string}[]}} farm
  */
+/** The farm's hours brought to its own height (the forecast is for a point about a kilometre off). */
+export function atHeight(fc, elevation) {
+  if (elevation == null || fc?.elevation == null || Math.abs(elevation - fc.elevation) < 15) return fc;
+  const k = -0.0065 * (elevation - fc.elevation);
+  return { ...fc, elevation, hours: fc.hours.map((h) => ({ ...h, temp: h.temp == null ? h.temp : Math.round((h.temp + k) * 10) / 10 })) };
+}
+
 /**
  * The rain the IMS stations near a farm measured: the middle of the readings within 15 km
  * (two at least), when the readings are less than three hours old. Null otherwise.

@@ -132,6 +132,9 @@ private fun App(initialSub: Sub?) {
     var reportId by rememberSaveable { mutableStateOf(0) }
     var placeId by rememberSaveable { mutableStateOf(0L) }
     var welcome by remember { mutableStateOf(!prefs.welcomed) }
+    // Picking the right place after «لا، اختر مكاني»: the next place chosen is remembered for that spot.
+    var fixing by remember { mutableStateOf(false) }
+    LaunchedEffect(tab, sub) { if (tab != Tab.CITIES || sub != null) fixing = false }
     LaunchedEffect(Pw.sky) { prefs.lastSky = Pw.sky.name }
 
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -210,9 +213,16 @@ private fun App(initialSub: Sub?) {
                         onReports = { sub = Sub.REPORTS },
                         // Keep a village / GPS point's height so the cities page can show it too.
                         onElevation = { e -> if (!city.isListed && city.elevation != e) { city = city.copy(elevation = e); prefs.select(city) } },
+                        // «نعم» is remembered for this spot too, so the next location here is not asked about.
+                        onConfirmPlace = { city = prefs.saveFix(city, city).copy(elevation = city.elevation); prefs.select(city) },
+                        onFixPlace = { fixing = true; tab = Tab.CITIES },
                     )
                     Tab.MAP -> MapScreen(city, onOpenCity = ::selectCity)
-                    Tab.CITIES -> CitiesScreen(prefs, city, onSelect = ::selectCity)
+                    Tab.CITIES -> CitiesScreen(prefs, city, fixing = fixing && city.kind == ps.weather.data.PlaceKind.GPS, onSelect = { c ->
+                        val gps = city
+                        if (fixing && gps.kind == ps.weather.data.PlaceKind.GPS && c.id != gps.id) selectCity(prefs.saveFix(gps, c)) else selectCity(c)
+                        fixing = false
+                    })
                     Tab.ROADS -> RoadsScreen()
                     Tab.MORE -> MoreScreen(prefs, onOpen = { sub = it })
                 }

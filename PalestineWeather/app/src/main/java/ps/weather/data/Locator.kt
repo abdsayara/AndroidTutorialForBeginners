@@ -75,6 +75,7 @@ object Locator {
         val (name, area) = PlacesRepository.reverse(loc.latitude, loc.longitude)
         // A rough position cannot name a village for sure.
         val shown = name?.let { if (loc.accuracy > ROUGH_M) "قرب $it" else it }
-        return Result.success(placeAt(shown, loc.latitude, loc.longitude, PlaceKind.GPS, area, loc.accuracy.toInt()))
+        val place = placeAt(shown, loc.latitude, loc.longitude, PlaceKind.GPS, area, loc.accuracy.toInt())
+        return Result.success(Prefs(context.applicationContext).applyFix(place))
     }
 }

@@ -51,6 +51,7 @@ class Prefs(context: Context) {
                 area = o.optString("area").takeIf { !o.isNull("area") },
                 accuracyM = if (o.has("acc")) o.getInt("acc") else null,
                 elevation = if (o.has("elev")) o.getDouble("elev") else null,
+                confirmed = o.optBoolean("conf", false),
             )
         }
     }.getOrNull() ?: cityById(cityId)
@@ -64,8 +65,44 @@ class Prefs(context: Context) {
                 .put("region", place.region.name).put("kind", place.kind.name).put("area", place.area ?: JSONObject.NULL)
             place.accuracyM?.let { o.put("acc", it) }
             place.elevation?.let { o.put("elev", it) }
+            if (place.confirmed) o.put("conf", true)
             sp.edit().putString("place", o.toString()).apply()
         }
+    }
+
+    /**
+     * Places corrected after a location: where the device said the person was, and the place they
+     * chose instead (newest first). A later location within 1.5 km of one takes that place's name.
+     */
+    private fun placeFixes(): List<JSONObject> = runCatching {
+        val a = org.json.JSONArray(sp.getString("place_fixes", "[]"))
+        List(a.length()) { a.getJSONObject(it) }
+    }.getOrDefault(emptyList())
+
+    private fun km(lat1: Double, lon1: Double, lat2: Double, lon2: Double) =
+        Math.hypot((lat1 - lat2) * 111.2, (lon1 - lon2) * 111.2 * Math.cos(Math.toRadians(lat1)))
+
+    /** A place the person corrected here before stands in for what the device named. */
+    fun applyFix(p: City): City {
+        val f = placeFixes().firstOrNull { km(it.getDouble("lat"), it.getDouble("lon"), p.lat, p.lon) <= 1.5 } ?: return p
+        val plat = f.getDouble("plat"); val plon = f.getDouble("plon")
+        // Their own position when close to the place they chose; the place's when the device was far off.
+        val near = km(p.lat, p.lon, plat, plon) <= 3
+        return p.copy(
+            lat = if (near) p.lat else plat, lon = if (near) p.lon else plon,
+            name = f.getString("name"), area = f.optString("area").takeIf { !f.isNull("area") && it.isNotBlank() },
+            confirmed = true,
+        )
+    }
+
+    /** Remembers that at the device's position `from` the person is really in `to`; the corrected place. */
+    fun saveFix(from: City, to: City): City {
+        val fix = JSONObject().put("lat", from.lat).put("lon", from.lon).put("name", to.name)
+            .put("area", to.area ?: JSONObject.NULL).put("plat", to.lat).put("plon", to.lon)
+        val kept = placeFixes().filter { km(it.getDouble("lat"), it.getDouble("lon"), from.lat, from.lon) > 0.5 }
+        val all = org.json.JSONArray().put(fix).also { a -> kept.take(19).forEach { a.put(it) } }
+        sp.edit().putString("place_fixes", all.toString()).apply()
+        return applyFix(from)
     }
 
     var favorites: Set<String>

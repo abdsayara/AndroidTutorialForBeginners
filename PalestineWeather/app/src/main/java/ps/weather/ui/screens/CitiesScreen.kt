@@ -63,7 +63,7 @@ import ps.weather.ui.theme.Pw
 import ps.weather.ui.weatherText
 
 @Composable
-fun CitiesScreen(prefs: Prefs, current: City, onSelect: (City) -> Unit) {
+fun CitiesScreen(prefs: Prefs, current: City, fixing: Boolean = false, onSelect: (City) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val (load, _) = rememberLoad("citiesNow") { WeatherRepository.citiesNow(CITIES) }
@@ -149,6 +149,12 @@ fun CitiesScreen(prefs: Prefs, current: City, onSelect: (City) -> Unit) {
             message?.let {
                 Text(it, color = if (locating) Pw.Muted else Pw.Red, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             }
+        }
+        if (fixing) item {
+            Text(
+                "ابحث عن اسم قريتك أو حيّك واختره، أو اختر مدينتك من القائمة. سنتذكّر اختيارك في المرة القادمة التي نحدّد فيها موقعك هنا.",
+                fontSize = 14.sp, color = androidx.compose.ui.graphics.Color(0xFFFFC870),
+            )
         }
         if (!current.isListed) {
             item { Text("الموقع المختار", fontSize = 13.sp, color = Pw.Muted) }

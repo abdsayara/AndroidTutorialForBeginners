@@ -85,10 +85,11 @@ export const ctx = {
         try { ({ name, area } = (await api(`/api/reverse?lat=${lat}&lon=${lon}`)).data); } catch { /* offline: fall back below */ }
         // A rough position (Wi-Fi, network, a computer) cannot name a village for sure.
         const rough = accuracy > ROUGH_M;
-        resolve({
+        const found = {
           id: 'gps', kind: 'gps', lat, lon, accuracy,
           name: name ? (rough ? `قرب ${name}` : name) : `قرب ${near.name}`, area: area || near.name,
-        });
+        };
+        resolve(ctx.applyFix(found));
       };
       // Long enough for the GPS to settle; sooner when a precise reading arrives.
       const timer = setTimeout(finish, 12000);
@@ -105,6 +106,22 @@ export const ctx = {
           : 'تعذّر تحديد موقعك — تأكد من تشغيل خدمة الموقع (GPS) وحاول مجدداً'));
       }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
     });
+  },
+  /** A place the person corrected here before stands in for what the device named. */
+  applyFix(p) {
+    const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (a.lon - b.lon) * 111.2 * Math.cos((a.lat * Math.PI) / 180));
+    const fix = settings.placeFixes.find((f) => km(f, p) <= 1.5);
+    if (!fix) return p;
+    // Their own position when it is close to the place they chose; the place's when the device was far off.
+    const here = km(p, { lat: fix.plat, lon: fix.plon }) <= 3 ? { lat: p.lat, lon: p.lon } : { lat: fix.plat, lon: fix.plon };
+    return { ...p, ...here, name: fix.name, area: fix.area, confirmed: true };
+  },
+  /** Remembers that at the device's position `from` the person is really in `to`. */
+  saveFix(from, to) {
+    const fix = { lat: from.lat, lon: from.lon, name: to.name, area: to.area ?? null, plat: to.lat, plon: to.lon };
+    const km = (a) => Math.hypot((a.lat - from.lat) * 111.2, (a.lon - from.lon) * 95);
+    settings.placeFixes = [fix, ...settings.placeFixes.filter((f) => km(f) > 0.5)];
+    return this.applyFix(from);
   },
   /** «موقعك الدقيق (±12 م)», or «موقع تقريبي (±3 كم)» when the reading is rough. */
   gpsLabel(p) {

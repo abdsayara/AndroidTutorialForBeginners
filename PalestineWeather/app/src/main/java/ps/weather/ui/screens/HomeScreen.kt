@@ -130,6 +130,8 @@ fun HomeScreen(
     onReport: (Int) -> Unit = {},
     onReports: () -> Unit = {},
     onElevation: (Double) -> Unit = {},
+    onConfirmPlace: () -> Unit = {},
+    onFixPlace: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var order by remember { mutableStateOf(homeOrder(prefs.homeOrder)) }
@@ -201,11 +203,33 @@ fun HomeScreen(
                 ).joinToString(" · "),
                 fontSize = 13.sp, color = Pw.Muted, modifier = Modifier.padding(top = 6.dp),
             )
+            if (city.kind == PlaceKind.GPS && !city.confirmed) PlaceCheck(city.name.removePrefix("قرب "), onConfirmPlace, onFixPlace)
             }
         }
         item {
             LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts, onWeatherMaps) }
         }
+    }
+}
+
+/** «هل أنت في خاراس؟» after a location: confirm it, or pick the right place. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PlaceCheck(name: String, onYes: () -> Unit, onNo: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.padding(top = 10.dp).fillMaxWidth().clip(shape).background(Color(0xFF462800).copy(alpha = 0.42f))
+            .border(1.dp, Color(0xFFFFC870).copy(alpha = 0.55f), shape).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("هل أنت في $name؟", fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp))
+        Text("نعم", color = Color.White, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(CircleShape).background(Color(0xFF1FA855)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onYes)
+                .padding(horizontal = 16.dp, vertical = 7.dp))
+        Text("لا، اختر مكاني", fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(CircleShape).border(1.dp, Pw.Muted, CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onNo)
+                .padding(horizontal = 16.dp, vertical = 7.dp))
     }
 }
 

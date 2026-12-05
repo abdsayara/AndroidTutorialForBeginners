@@ -49,3 +49,20 @@ test('an outside name is taken only when it is one of our places nearby', () => 
   assert.equal(cleanName('شعفاط‎ '), 'شعفاط');
   assert.equal(cleanName('‏'), null);
 });
+
+test('a forecast shared by the points around is brought to the exact point\'s height', async () => {
+  const { atElevation } = await import('../server/sources.js');
+  const { atHeight } = await import('../server/farm.js');
+  const fc = { elevation: 441, current: { temp: 12, apparent: 10 }, hours: [{ temp: 12 }], days: [{ max: 15, min: 8 }], yesterday: { max: 14, min: 7 } };
+  // بيت عور الفوقا is at 595 m, not the 441 m of the point a kilometre off: about 1° colder.
+  const r = atElevation(fc, 595);
+  assert.equal(r.elevation, 595);
+  assert.equal(r.current.temp, 11);
+  assert.equal(r.days[0].min, 7);
+  assert.equal(r.yesterday.max, 13);
+  // A few metres changes only the height shown; no height leaves the forecast as it is.
+  assert.equal(atElevation(fc, 450).current.temp, 12);
+  assert.equal(atElevation(fc, 450).elevation, 450);
+  assert.equal(atElevation(fc, null), fc);
+  assert.equal(atHeight({ elevation: 441, hours: [{ temp: 2 }, { temp: null }] }, 595).hours[0].temp, 1);
+});

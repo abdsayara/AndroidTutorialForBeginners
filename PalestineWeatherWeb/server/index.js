@@ -182,6 +182,20 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   /** The radar's reading, or null when it cannot be had (the forecast then stands as it is). */
   const radarOrNull = (promise) => promise.then((r) => r.data ?? r).catch(() => null);
 
+  // The ground's height at a free point itself (the forecast is shared by the points about a
+  // kilometre around, and in the hills their heights differ by up to 150 m). Kept for a year;
+  // null when it does not come quickly.
+  const elevationAt = (p) => (!String(p.id).startsWith('p') ? Promise.resolve(null) : Promise.race([
+    cache.get(`elev_${p.id}`, 365 * 86400, async () => {
+      // Its own allowance: a height is a small call, and must not use up the forecasts'.
+      if (!heightBudget.take()) throw new HttpError(429, 'busy');
+      return num0((await cache.json(S.elevationUrl([p]))).elevation?.[0]);
+    })
+      .then((r) => r.data),
+    new Promise((res) => setTimeout(res, 3000, null)),
+  ]).catch(() => null));
+  const heightBudget = new Budget(60, 1);
+  const num0 = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   const forecastFor = (c) => cache.get(`forecast6_${c.id}`, 900, costly(async () => {
     // The other models' rain rides along; without them the forecast still stands on its own.
     const [o, models] = await Promise.all([
@@ -200,8 +214,8 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       const p = requirePlace(q);
       const c = weatherPlace(p);
       // Rain "now" is the radar's: read it beside the cached forecast and correct this hour by it.
-      const [r, radar] = await Promise.all([forecastFor(c), radarOrNull(nowcastAt(p))]);
-      return { ...r, data: RN.radarCorrect(r.data, radar), cdnSeconds: 120 };
+      const [r, radar, height] = await Promise.all([forecastFor(c), radarOrNull(nowcastAt(p)), elevationAt(p)]);
+      return { ...r, data: RN.radarCorrect(S.atElevation(r.data, height), radar), cdnSeconds: 120 };
     },
 
 
@@ -400,13 +414,16 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       const crops = FARM.parseCrops(q.get('crops'));
       if (!crops.length) throw new HttpError(400, 'no known crops');
       const name = String(q.get('name') ?? '').replace(/[<>]/g, '').slice(0, 40);
-      const r = await cache.get(`farm_${c.id}`, 1800, costly(async () => FARM.parseFarmHours(await cache.json(FARM.farmUrl(c.lat, c.lon)))));
+      const [r, height] = await Promise.all([
+        cache.get(`farm_${c.id}`, 1800, costly(async () => FARM.parseFarmHours(await cache.json(FARM.farmUrl(c.lat, c.lon))))),
+        elevationAt(requirePlace(q)),
+      ]);
       // The nearest IMS stations' rain, when their readings come within a few seconds.
       const observed = await Promise.race([
         imsObservations().then((o) => FARM.nearbyRain(o, c.lat, c.lon)).catch(() => null),
         new Promise((ok) => setTimeout(() => ok(null), 4000)),
       ]);
-      return { ...r, data: FARM.assess(r.data, { name, topo, crops }, observed) };
+      return { ...r, data: FARM.assess(FARM.atHeight(r.data, height), { name, topo, crops }, observed) };
     },
 
     '/api/report': async (q) => {

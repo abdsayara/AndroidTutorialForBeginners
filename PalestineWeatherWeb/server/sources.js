@@ -19,6 +19,34 @@ export function forecastUrl(lat, lon) {
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+/** The ground's height at exact points (Open-Meteo's 90 m terrain model), up to 100 at once. */
+export function elevationUrl(points) {
+  return `https://api.open-meteo.com/v1/elevation?latitude=${points.map((p) => p.lat).join(',')}&longitude=${points.map((p) => p.lon).join(',')}`;
+}
+
+/** Air cools by about this much per metre of height (°C). */
+export const LAPSE = 0.0065;
+
+/**
+ * A forecast made for a point about a kilometre away, brought to the exact point's height: the
+ * height shown is the point's own, and the temperatures move by the standard lapse rate.
+ */
+export function atElevation(fc, elevation) {
+  if (elevation == null || fc?.elevation == null) return fc;
+  const diff = elevation - fc.elevation;
+  if (Math.abs(diff) < 15) return { ...fc, elevation };
+  const k = -LAPSE * diff;
+  const t = (v) => (v == null ? v : Math.round((v + k) * 10) / 10);
+  return {
+    ...fc,
+    elevation,
+    current: fc.current ? { ...fc.current, temp: t(fc.current.temp), apparent: t(fc.current.apparent) } : fc.current,
+    hours: fc.hours?.map((h) => ({ ...h, temp: t(h.temp) })),
+    days: fc.days?.map((d) => ({ ...d, max: t(d.max), min: t(d.min) })),
+    yesterday: fc.yesterday ? { max: t(fc.yesterday.max), min: t(fc.yesterday.min) } : fc.yesterday,
+  };
+}
+
 export function parseForecast(o) {
   const c = o.current ?? {};
   const h = o.hourly ?? {};

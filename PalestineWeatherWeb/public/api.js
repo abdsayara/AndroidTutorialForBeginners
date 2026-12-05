@@ -44,6 +44,12 @@ export const settings = {
   /** A chosen village or GPS point ({id, name, lat, lon, area, kind}); null when a listed city is chosen. */
   get place() { return read('place', null); },
   set place(v) { write('place', v); },
+  /**
+   * Places people corrected after a location: [{lat, lon, name, area, plat, plon}], where lat/lon is
+   * where the device said they were, and the rest the place they chose instead (newest first).
+   */
+  get placeFixes() { return read('placeFixes', []); },
+  set placeFixes(v) { write('placeFixes', v.slice(0, 20)); },
   get favorites() { return read('favorites', ['jerusalem', 'gaza']); },
   set favorites(v) { write('favorites', v); },
   alertOn(type) { return read(`alert.${type}`, type !== 'heat'); },

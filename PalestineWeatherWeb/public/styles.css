@@ -1364,3 +1364,12 @@ html:root .switch[aria-checked="true"], html:root:not([data-theme="light"]):is([
 html:root .switch[aria-checked="true"]::after {
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%231fa855' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat;
 }
+
+/* «هل أنت في خاراس؟» after a location: confirm, or pick the right place. */
+.place-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 4px; padding: 10px 12px;
+  border-radius: var(--r-md); background: var(--amber-tint); color: var(--amber-ink); }
+.place-check span { flex: 1 1 160px; }
+.place-check button { cursor: pointer; font: inherit; font-size: 14px; border-radius: 999px; padding: 6px 14px;
+  border: 1px solid currentColor; background: transparent; color: inherit; }
+.place-check button.on { background: #1fa855; border-color: #1fa855; color: #fff; }
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) .place-check { background: rgba(4, 20, 36, 0.40); color: #fff; }

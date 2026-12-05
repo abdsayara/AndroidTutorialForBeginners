@@ -486,6 +486,11 @@ async function home(el, ctx, cancelled) {
                 <a class="icon-btn" href="/cities" data-link aria-label="تغيير المدينة">${icon('search')}</a>`,
     })}
     <div class="subtitle home-sub">${esc(subtitle(null))}</div>
+    ${city.kind === 'gps' && !city.confirmed ? `<div class="place-check" id="place-check" role="group" aria-label="تأكيد المكان">
+      <span>هل أنت في <b>${esc(city.name.replace(/^قرب /, ''))}</b>؟</span>
+      <button class="chip on" data-action="place-yes">نعم</button>
+      <button class="chip" data-action="place-no">لا، اختر مكاني</button>
+    </div>` : ''}
     <div id="slot"></div>
   </div>`;
   const slot = el.querySelector('#slot');
@@ -574,6 +579,13 @@ async function home(el, ctx, cancelled) {
   }, 1000);
   const off = actions(el, {
     retry: run,
+    // Remembered for this spot too, so the next location here is not asked about again.
+    'place-yes': () => {
+      ctx.setPlace(ctx.saveFix(ctx.city, ctx.city), { go: false });
+      el.querySelector('#place-check')?.remove();
+    },
+    // The cities page then asks for the right place, and remembers it for this spot.
+    'place-no': () => ctx.navigate('/cities?fix=1'),
     // The figure waves back when tapped; the switch dresses it for the day or the night.
     wave: (t) => {
       t.classList.remove('hello');
@@ -684,6 +696,12 @@ async function hourly(el, ctx, cancelled) {
 // ---------------------------------------------------------------- cities
 
 async function cities(el, ctx, cancelled) {
+  // Correcting a located place: the next place picked is where the person really is.
+  const fixing = new URLSearchParams(location.search).has('fix') && ctx.city.kind === 'gps' ? ctx.city : null;
+  const choose = (p) => {
+    if (!fixing) { ctx.setPlace(p); return; }
+    ctx.setPlace(ctx.saveFix(fixing, p));
+  };
   let query = '';
   let region = null;
   let favorites = new Set(settings.favorites);
@@ -697,7 +715,7 @@ async function cities(el, ctx, cancelled) {
     ${header('المدن والقرى')}
     <label class="search">${icon('search', 20)}<span class="sr-only">ابحث عن مدينة أو قرية</span>
       <input id="q" type="search" placeholder="ابحث عن مدينة أو بلدة أو قرية" autocomplete="off"></label>
-    <button class="locate" data-action="locate">${icon('locate', 20)} استخدم موقعي الدقيق</button>
+    ${fixing ? `<div class="notice" role="note">ابحث عن اسم قريتك أو حيّك واختره، أو اختر مدينتك من القائمة. سنتذكّر اختيارك في المرة القادمة التي نحدّد فيها موقعك هنا.</div>` : `<button class="locate" data-action="locate">${icon('locate', 20)} استخدم موقعي الدقيق</button>`}
     <div id="msg" role="status" class="small"></div>
     <div id="current"></div>
     <div id="found"></div>
@@ -766,11 +784,15 @@ async function cities(el, ctx, cancelled) {
 
   return actions(el, {
     region: (t) => { region = t.dataset.r || null; draw(); },
-    pick: (t) => ctx.setCity(t.dataset.id),
+    pick: (t) => {
+      const c = fixing && ctx.cities.find((x) => x.id === t.dataset.id);
+      if (c) choose({ name: c.name, area: null, lat: c.lat, lon: c.lon });
+      else ctx.setCity(t.dataset.id);
+    },
     pickPlace: (t) => {
       const i = Number(t.dataset.i);
       if (i < 0) ctx.navigate('/');
-      else if (found[i]) ctx.setPlace(found[i]);
+      else if (found[i]) choose(found[i]);
     },
     fav: (t) => {
       const id = t.dataset.id;
