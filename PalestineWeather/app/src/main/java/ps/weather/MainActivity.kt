@@ -94,15 +94,18 @@ class MainActivity : ComponentActivity() {
         DailyWorkers.schedule(this)
         Push.sync(this)
         val openAlerts = intent?.getBooleanExtra("openAlerts", false) == true
+        // A widget opens its own page (prayer times, currency, warnings).
+        val openSub = intent?.getStringExtra("open")?.let { runCatching { Sub.valueOf(it) }.getOrNull() }
+            ?: if (openAlerts) Sub.ALERTS else null
         val firstStart = savedInstanceState == null
         Pw.sky = runCatching { ps.weather.data.Sky.valueOf(Prefs(this).lastSky) }.getOrDefault(ps.weather.data.Sky.DAY)
         setContent {
             PalestineWeatherTheme {
                 // The whole app is Arabic: force right-to-left whatever the device language.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    var intro by remember { mutableStateOf(firstStart && !openAlerts) }
+                    var intro by remember { mutableStateOf(firstStart && openSub == null) }
                     Box(Modifier.fillMaxSize()) {
-                        App(if (openAlerts) Sub.ALERTS else null)
+                        App(openSub)
                         // The opening: the logo comes together over the sky.
                         if (intro) Intro(Pw.sky) { intro = false }
                     }

@@ -50,6 +50,8 @@ class RainSoonWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val fetched = runCatching { WeatherRepository.forecast(place.lat, place.lon) }.getOrNull() ?: return Result.success()
         val fc = fetched.value
         WeatherWidget.render(applicationContext, place, fc)
+        // The other widgets (tomorrow, currency, prayer times, warnings), when any is on the home screen.
+        runCatching { ps.weather.widget.InfoWidgets.update(applicationContext, place, fc) }
         if (fetched.fromCache || !prefs.rainSoonEnabled) return Result.success()
 
         val nc = rainNowcast(fc.minutely, fc.currentTime ?: LocalDateTime.now()) ?: return Result.success()

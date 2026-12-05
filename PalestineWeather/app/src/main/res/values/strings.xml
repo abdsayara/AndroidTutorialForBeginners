@@ -2,4 +2,13 @@
 <resources>
     <string name="app_name">طقس الوطن</string>
     <string name="widget_description">الطقس الآن في مكانك المختار</string>
+    <string name="widget_now">الطقس الآن</string>
+    <string name="widget_tomorrow">الطقس غداً</string>
+    <string name="widget_tomorrow_description">طقس الغد في مكانك المختار: العظمى والصغرى والمطر</string>
+    <string name="widget_currency">أسعار العملات</string>
+    <string name="widget_currency_description">الدولار والدينار واليورو بالشيكل</string>
+    <string name="widget_prayer">مواعيد الصلاة</string>
+    <string name="widget_prayer_description">مواعيد الصلاة اليوم والصلاة القادمة</string>
+    <string name="widget_alerts">التحذيرات</string>
+    <string name="widget_alerts_description">تحذيرات السيول والأمطار الغزيرة والصقيع والحر والرياح</string>
 </resources>
