@@ -44,6 +44,7 @@ import androidx.core.content.ContextCompat
 import ps.weather.data.CITIES
 import ps.weather.data.City
 import ps.weather.data.Locator
+import ps.weather.data.gpsLabel
 import ps.weather.data.PlaceKind
 import ps.weather.data.PlacesRepository
 import kotlinx.coroutines.delay
@@ -220,7 +221,7 @@ private fun PlaceRow(place: City, selected: Boolean, onClick: () -> Unit) {
             Text(place.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 listOfNotNull(
-                    if (place.kind == PlaceKind.GPS) "موقعك الدقيق" + (place.accuracyM?.let { " (±$it م)" } ?: "") else null,
+                    gpsLabel(place),
                     place.area,
                     elevationText(place.elevation),
                 ).joinToString(" · "),

@@ -8,6 +8,9 @@ import { mountSky } from './sky.js';
 import { directoryViews } from './directory.js';
 import { weatherMaps } from './wmaps.js';
 
+/** A position less precise than this (metres) is shown as approximate. */
+const ROUGH_M = 1500;
+
 const TABS = [
   { path: '/', label: 'الرئيسية', icon: 'home' },
   { path: '/map', label: 'الخريطة', icon: 'map' },
@@ -55,27 +58,61 @@ export const ctx = {
     const d = (c) => (c.lat - lat) ** 2 + ((c.lon - lon) * Math.cos((lat * Math.PI) / 180)) ** 2;
     return state.cities.reduce((a, b) => (d(b) < d(a) ? b : a));
   },
-  /** Exact GPS position named after its village / neighbourhood. Rejects with an Arabic message. */
+  /**
+   * The device's position named after its village / neighbourhood. Readings are watched for a
+   * few seconds and the most precise kept (a first reading is often a rough one from Wi-Fi or the
+   * network); no saved old position is accepted. Rejects with an Arabic message.
+   */
   locate() {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) { reject(new Error('المتصفح لا يدعم تحديد الموقع')); return; }
-      navigator.geolocation.getCurrentPosition(async (pos) => {
-        const lat = +pos.coords.latitude.toFixed(5);
-        const lon = +pos.coords.longitude.toFixed(5);
+      let best = null;
+      let done = false;
+      let watch = null;
+      const finish = async () => {
+        if (done) return;
+        done = true;
+        if (watch != null) navigator.geolocation.clearWatch(watch);
+        clearTimeout(timer);
+        if (!best) { reject(new Error('تعذّر تحديد موقعك — تأكد من تشغيل خدمة الموقع (GPS) وحاول مجدداً')); return; }
+        const lat = +best.latitude.toFixed(5);
+        const lon = +best.longitude.toFixed(5);
         if (lat < 29.3 || lat > 33.5 || lon < 34.0 || lon > 36.0) { reject(new Error('موقعك الحالي خارج فلسطين')); return; }
+        const accuracy = Math.round(best.accuracy);
         const near = ctx.nearestCity(lat, lon);
         let name = null;
         let area = null;
         try { ({ name, area } = (await api(`/api/reverse?lat=${lat}&lon=${lon}`)).data); } catch { /* offline: fall back below */ }
+        // A rough position (Wi-Fi, network, a computer) cannot name a village for sure.
+        const rough = accuracy > ROUGH_M;
         resolve({
-          id: 'gps', kind: 'gps', lat, lon, accuracy: Math.round(pos.coords.accuracy),
-          name: name || `قرب ${near.name}`, area: area || near.name,
+          id: 'gps', kind: 'gps', lat, lon, accuracy,
+          name: name ? (rough ? `قرب ${name}` : name) : `قرب ${near.name}`, area: area || near.name,
         });
-      }, (err) => reject(new Error(err.code === 1
-        ? 'لم يُسمح بالوصول إلى موقعك — اسمح للموقع بذلك من إعدادات المتصفح'
-        : 'تعذّر تحديد موقعك — تأكد من تشغيل خدمة الموقع وحاول مجدداً')),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+      };
+      // Long enough for the GPS to settle; sooner when a precise reading arrives.
+      const timer = setTimeout(finish, 12000);
+      watch = navigator.geolocation.watchPosition((pos) => {
+        if (!best || pos.coords.accuracy < best.accuracy) best = pos.coords;
+        if (best.accuracy <= 30) finish();
+      }, (err) => {
+        if (best) { finish(); return; }
+        done = true;
+        clearTimeout(timer);
+        if (watch != null) navigator.geolocation.clearWatch(watch);
+        reject(new Error(err.code === 1
+          ? 'لم يُسمح بالوصول إلى موقعك — اسمح للموقع بذلك من إعدادات المتصفح'
+          : 'تعذّر تحديد موقعك — تأكد من تشغيل خدمة الموقع (GPS) وحاول مجدداً'));
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
     });
+  },
+  /** «موقعك الدقيق (±12 م)», or «موقع تقريبي (±3 كم)» when the reading is rough. */
+  gpsLabel(p) {
+    if (p.kind !== 'gps') return null;
+    const a = p.accuracy;
+    if (!a) return 'موقعك الدقيق';
+    const size = a < 1000 ? `±${a} م` : `±${Math.round(a / 100) / 10} كم`;
+    return a > ROUGH_M ? `موقع تقريبي (${size}) — شغّل GPS للدقة` : `موقعك الدقيق (${size})`;
   },
   navigate: (p) => navigate(p),
 };

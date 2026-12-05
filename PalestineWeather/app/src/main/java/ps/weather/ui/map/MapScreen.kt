@@ -86,6 +86,7 @@ import ps.weather.data.City
 import ps.weather.data.CityNow
 import ps.weather.data.GridData
 import ps.weather.data.Locator
+import ps.weather.data.gpsLabel
 import ps.weather.data.PlaceKind
 import ps.weather.data.PlacePoint
 import ps.weather.data.PlacesRepository
@@ -667,7 +668,7 @@ private fun CityPanel(city: City, now: CityNow?, onOpen: () -> Unit) {
             if (!city.isListed) {
                 Text(
                     listOfNotNull(
-                        if (city.kind == PlaceKind.GPS) "موقعك الدقيق" + (city.accuracyM?.let { " (±$it م)" } ?: "") else null,
+                        gpsLabel(city),
                         city.area,
                     ).joinToString(" · "),
                     fontSize = 13.sp, color = Pw.Muted,

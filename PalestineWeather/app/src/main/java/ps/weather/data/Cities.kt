@@ -38,6 +38,14 @@ data class City(
     val isListed: Boolean get() = kind == PlaceKind.CITY
 }
 
+/** «موقعك الدقيق (±12 م)», or «موقع تقريبي (±3 كم)» when the reading is rough; null for other places. */
+fun gpsLabel(p: City): String? {
+    if (p.kind != PlaceKind.GPS) return null
+    val a = p.accuracyM ?: return "موقعك الدقيق"
+    val size = if (a < 1000) "±$a م" else "±${Math.round(a / 100.0) / 10.0} كم"
+    return if (a > Locator.ROUGH_M) "موقع تقريبي ($size) — فعّل GPS والموقع الدقيق" else "موقعك الدقيق ($size)"
+}
+
 /** Builds a village / GPS place, naming its area after the nearest listed city when unknown. */
 fun placeAt(
     name: String?, lat: Double, lon: Double, kind: PlaceKind,

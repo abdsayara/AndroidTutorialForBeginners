@@ -708,7 +708,7 @@ async function cities(el, ctx, cancelled) {
   const placeRow = (p, i, current) => `<div class="city ${current ? 'current' : ''}">
       <button class="pick" data-action="pickPlace" data-i="${i}">
         <span class="bold" style="font-size:16px">${p.kind === 'gps' ? icon('locate', 16, 'style="display:inline;vertical-align:-2px;color:var(--brand)"') + ' ' : ''}${esc(p.name)}</span>
-        <span class="muted tiny">${esc([p.kind === 'gps' ? `موقعك الدقيق${p.accuracy ? ` (±${p.accuracy} م)` : ''}` : null, p.area, F.elevation(p.elevation)].filter(Boolean).join(' · '))}</span>
+        <span class="muted tiny">${esc([ctx.gpsLabel(p), p.area, F.elevation(p.elevation)].filter(Boolean).join(' · '))}</span>
       </button>
     </div>`;
 

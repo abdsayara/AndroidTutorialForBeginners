@@ -403,7 +403,7 @@ export function mountMap(el, ctx, cancelled) {
       const n = st.placeNow;
       p.innerHTML = `${msg}<section class="card"><div class="row">
         <div class="grow"><div class="display" style="font-size:18px">${esc(pl.name)}</div>
-          <div class="muted small">${esc([pl.kind === 'gps' ? `موقعك الدقيق${pl.accuracy ? ` (±${pl.accuracy} م)` : ''}` : null, pl.area].filter(Boolean).join(' · '))}</div>
+          <div class="muted small">${esc([ctx.gpsLabel(pl), pl.area].filter(Boolean).join(' · '))}</div>
           <div class="muted small">${n ? `${F.weatherText(n.code)} · مطر ${n.precipProb}% · رياح ${F.round(n.wind)} كم/س` : n === null ? 'جارٍ تحميل الطقس…' : ''}</div></div>
         <div class="display" style="font-size:30px">${n ? F.deg(n.temp) : '—'}</div>
         <button class="icon-btn primary" data-action="open" aria-label="تفاصيل ${esc(pl.name)}">${icon('forward')}</button>
