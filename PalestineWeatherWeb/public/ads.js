@@ -60,31 +60,37 @@ const target = (ad) => ad.url ?? (ad.phone ? `tel:${ad.phone}` : null);
 
 function logo(ad, size) {
   if (ad.image) return `<img class="ad-logo" src="${esc(ad.image)}" width="${size}" height="${size}" alt="" loading="lazy" data-drop>`;
-  return `<span class="ad-logo" style="background:${esc(ad.color ?? '#3a5f8f')}" aria-hidden="true">${esc(ad.emoji ?? ad.advertiser.slice(0, 1))}</span>`;
+  return `<span class="ad-logo" style="background:${esc(ad.color ?? '#3a5f8f')}" aria-hidden="true">${esc(ad.emoji ?? (ad.advertiser ?? ad.title ?? '').slice(0, 1))}</span>`;
 }
 
-/** The ad as HTML: the whole card is the link, marked as sponsored. */
+/** The ad as HTML: the whole card is the link (when it has one), marked as sponsored. */
 export function adHtml(ad) {
+  const name = ad.advertiser ?? ad.title ?? '';
   const href = target(ad);
   const open = href ? `<a class="ad-link" href="${esc(href)}" ${href.startsWith('http') ? 'target="_blank" rel="sponsored noopener"' : ''} data-ad-click="${esc(ad.id)}">` : '<div class="ad-link">';
   const close = href ? '</a>' : '</div>';
   const body = ad.body ? `<span class="ad-text">${esc(ad.body)}</span>` : '';
   const cta = href ? `<span class="ad-cta">${esc(ad.cta)}</span>` : '';
-  const aria = `aria-label="${ad.kind === 'strip' ? 'راعٍ' : 'إعلان'}: ${esc(ad.advertiser)}"`;
+  const aria = `aria-label="${ad.kind === 'strip' ? 'راعٍ' : 'إعلان'}${name ? `: ${esc(name)}` : ''}"`;
+  const title = ad.title ? `<b>${esc(ad.title)}</b>` : '';
+  // A picture alone: the picture is the ad.
+  if (ad.image && !ad.title && !ad.body) {
+    return `<aside class="card ad ad-picture" data-ad="${esc(ad.id)}" ${aria}>${open}<img src="${esc(ad.image)}" alt="${esc(name)}" loading="lazy" data-drop><span class="ad-label">${ad.kind === 'strip' ? 'راعٍ' : ad.kind === 'featured' ? '⭐ مميّز' : 'إعلان'}</span>${close}</aside>`;
+  }
   if (ad.kind === 'strip') {
     return `<aside class="card ad ad-strip" data-ad="${esc(ad.id)}" ${aria}>${open}${logo(ad, 34)}
-      <span class="grow">برعاية <b>${esc(ad.advertiser)}</b>${ad.body ? ` · ${esc(ad.body)}` : ''}</span><span class="ad-label">راعٍ</span>${close}</aside>`;
+      <span class="grow">${ad.advertiser ? `برعاية <b>${esc(ad.advertiser)}</b>` : title}${ad.body ? `${ad.advertiser || ad.title ? ' · ' : ''}${esc(ad.body)}` : ''}</span><span class="ad-label">راعٍ</span>${close}</aside>`;
   }
   if (ad.kind === 'hero') {
     const pic = ad.image
       ? `<img class="ad-pic" src="${esc(ad.image)}" alt="" loading="lazy" data-drop>`
       : `<span class="ad-pic" style="background:${esc(ad.color ?? '#2f6b2f')}" aria-hidden="true">${esc(ad.emoji ?? '')}</span>`;
     return `<aside class="card ad ad-hero" data-ad="${esc(ad.id)}" ${aria}>${open}${pic}
-      <span class="ad-in"><span class="grow"><span class="ad-label">إعلان</span><b>${esc(ad.title)}</b>${body}</span>${cta}</span>${close}</aside>`;
+      <span class="ad-in"><span class="grow"><span class="ad-label">إعلان</span>${title}${body}</span>${cta}</span>${close}</aside>`;
   }
   const label = ad.kind === 'featured' ? '⭐ مميّز' : 'إعلان';
   return `<aside class="card ad ad-banner${ad.kind === 'featured' ? ' ad-featured' : ''}" data-ad="${esc(ad.id)}" ${aria}>${open}${logo(ad, 54)}
-    <span class="grow"><span class="ad-label">${label}</span><b>${esc(ad.title)}</b>${body}</span>${cta}${close}</aside>`;
+    <span class="grow"><span class="ad-label">${label}</span>${title}${body}</span>${cta}${close}</aside>`;
 }
 
 // ---------------------------------------------------------------- AdSense

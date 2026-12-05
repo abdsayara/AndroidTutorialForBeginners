@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,13 +75,24 @@ fun AdCard(ad: Ad, modifier: Modifier = Modifier) {
     var m = modifier.fillMaxWidth().clip(shape).background(Pw.Card)
     if (ad.kind == "featured") m = m.border(1.dp, Color(0xB3F5B301), shape)
     if (open != null) m = m.clickable(onClick = open)
-    m = m.semantics { contentDescription = "$label: ${ad.advertiser}" }
+    m = m.semantics { contentDescription = if (ad.name.isEmpty()) label else "$label: ${ad.name}" }
+
+    if (ad.pictureOnly && ad.image != null) {
+        Box(m) {
+            RemoteImage(ad.image, Modifier.fillMaxWidth().heightIn(max = 320.dp), maxSide = 1080, contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
+            Text(
+                label, color = Color.White, fontSize = 11.sp,
+                modifier = Modifier.padding(8.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp),
+            )
+        }
+        return
+    }
 
     when (ad.kind) {
         "strip" -> Row(m.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Logo(ad, 34.dp)
             Text(
-                "برعاية ${ad.advertiser}" + (ad.body?.let { " · $it" } ?: ""), color = Pw.Ink, fontSize = 13.sp,
+                listOfNotNull(ad.advertiser?.let { "برعاية $it" } ?: ad.title, ad.body).joinToString(" · "), color = Pw.Ink, fontSize = 13.sp,
                 modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Label(label)
@@ -108,7 +120,7 @@ private fun Logo(ad: Ad, size: Dp) {
     val m = Modifier.size(size).clip(RoundedCornerShape(size / 4))
     if (ad.image != null) RemoteImage(ad.image, m, maxSide = 256)
     else Box(m.background(colourOf(ad.color, Color(0xFF3A5F8F))), contentAlignment = Alignment.Center) {
-        Text(ad.emoji ?: ad.advertiser.take(1), fontSize = (size.value / 2).sp, color = Color.White)
+        Text(ad.emoji ?: ad.name.take(1), fontSize = (size.value / 2).sp, color = Color.White)
     }
 }
 
@@ -116,7 +128,7 @@ private fun Logo(ad: Ad, size: Dp) {
 private fun Words(ad: Ad, label: String, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Label(label)
-        Text(ad.title, color = Pw.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ad.title?.let { Text(it, color = Pw.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         ad.body?.let { Text(it, color = Pw.Muted, fontSize = 13.sp, lineHeight = 19.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
 }

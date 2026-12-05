@@ -14,7 +14,9 @@ test('a database row is checked before it is shown', () => {
   assert.equal(cleanAd(row({ color: 'red;background:url(x)' })).color, null);
   assert.equal(cleanAd(row({ image_url: 'http://plain.example/p.png' })).image, null, 'pictures only over https');
   assert.equal(cleanAd(row({ slots: ['map'] })), null, 'no place it can fill');
-  assert.equal(cleanAd(row({ title: ' ' })), null);
+  assert.equal(cleanAd(row({ title: ' ', body: null })), null, 'nothing to show: no ad');
+  assert.ok(cleanAd(row({ title: null, advertiser: null, body: null, image_url: 'https://x.example/a.png' })), 'a picture alone is an ad');
+  assert.ok(cleanAd(row({ title: null, advertiser: null, url: null })), 'words alone, without a link, are an ad');
   const tel = cleanAd(row({ url: null, phone: '059-900 0000', cta: null }));
   assert.equal(tel.phone, '0599000000');
   assert.equal(tel.cta, 'اتصل');
@@ -52,4 +54,11 @@ test('every ad says it is one and opens as a sponsored link', () => {
   assert.match(adHtml(cleanAd(row({ kind: 'strip', slots: ['map'] }))), /راعٍ/);
   assert.match(adHtml(cleanAd(row({ kind: 'featured', slots: ['directory'] }))), /مميّز/);
   assert.match(adHtml(cleanAd(row({ url: null, phone: '022000000' }))), /href="tel:022000000"/);
+  const pic = adHtml(cleanAd(row({ title: null, advertiser: null, body: null, image_url: 'https://x.example/a.png' })));
+  assert.match(pic, /ad-picture/);
+  assert.match(pic, /<img src="https:\/\/x.example\/a.png"/);
+  assert.match(pic, /إعلان/);
+  const plain = adHtml(cleanAd(row({ url: null })));
+  assert.doesNotMatch(plain, /<a /, 'no link: not a link');
+  assert.doesNotMatch(plain, /ad-cta/);
 });

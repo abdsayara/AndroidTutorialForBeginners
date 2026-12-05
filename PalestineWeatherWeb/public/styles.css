@@ -1402,3 +1402,6 @@ html:root:not([data-theme="light"]) .hour:not(.now) { background: rgba(255, 255,
 html:root:not([data-theme="light"]) :is(.card, .tile, .mini, .hero, .cp, .next-prayer, .converter, .search, .pill, .icon-btn, .menu a, .hour) {
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }
+.ad-picture .ad-link { display: block; padding: 0; position: relative; }
+.ad-picture img { display: block; width: 100%; height: auto; max-height: 320px; object-fit: cover; }
+.ad-picture .ad-label { position: absolute; top: 8px; inset-inline-start: 8px; background: rgba(0, 0, 0, .55); color: #fff; border-color: transparent; }

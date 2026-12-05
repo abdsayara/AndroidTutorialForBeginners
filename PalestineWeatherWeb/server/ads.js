@@ -36,7 +36,10 @@ export function cleanAd(row) {
   if (!row?.id) return null;
   const title = text(row.title, 60);
   const advertiser = text(row.advertiser, 50);
-  if (!title || !advertiser) return null;
+  const body = text(row.body, 110);
+  const image = picture(row.image_url);
+  // An ad shows only when it has something to show: words or a picture. The link is optional.
+  if (!title && !body && !image) return null;
   const slots = (Array.isArray(row.slots) ? row.slots : []).filter((s) => SLOTS[s]?.includes(row.kind));
   if (!slots.length) return null;
   const url = link(row.url);
@@ -45,11 +48,11 @@ export function cleanAd(row) {
     id: String(row.id),
     advertiser,
     title,
-    body: text(row.body, 110),
+    body,
     cta: text(row.cta, 16) ?? (tel && !url ? 'اتصل' : 'المزيد'),
     url,
     phone: tel,
-    image: picture(row.image_url),
+    image,
     emoji: text(row.emoji, 8),
     color: colour(row.color),
     kind: row.kind,

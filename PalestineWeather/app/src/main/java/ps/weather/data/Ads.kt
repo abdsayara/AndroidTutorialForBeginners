@@ -14,8 +14,8 @@ import java.net.URLEncoder
 
 data class Ad(
     val id: String,
-    val advertiser: String,
-    val title: String,
+    val advertiser: String?,
+    val title: String?,
     val body: String?,
     val cta: String,
     val url: String?,
@@ -29,7 +29,11 @@ data class Ad(
     val categories: List<String>,
     val weight: Int,
 ) {
-    /** Where a tap goes: the advertiser's page, else a call. */
+    /** A picture with no words: the picture is the whole ad. */
+    val pictureOnly: Boolean get() = image != null && title == null && body == null
+    /** The name to read out for the ad. */
+    val name: String get() = advertiser ?: title ?: ""
+    /** Where a tap goes (optional): the advertiser's page, else a call. */
     val target: String? get() = url ?: phone?.let { "tel:$it" }
 }
 
@@ -53,14 +57,14 @@ object AdsRepository {
         val ads = List(arr.length()) { i ->
             val o = arr.getJSONObject(i)
             Ad(
-                o.getString("id"), o.optString("advertiser"), o.optString("title"), o.str("body"), o.str("cta") ?: "المزيد",
+                o.getString("id"), o.str("advertiser"), o.str("title"), o.str("body"), o.str("cta") ?: "المزيد",
                 o.str("url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") },
                 o.str("phone")?.takeIf { Regex("^\\+?\\d{6,20}$").matches(it) },
                 o.str("image")?.takeIf { it.startsWith("https://") }, o.str("emoji"), o.str("color"), o.optString("kind"),
                 o.optJSONArray("slots").strings(), o.optJSONArray("cities").strings(), o.optJSONArray("categories").strings(),
                 o.optInt("weight", 1).coerceIn(1, 100),
             )
-        }.filter { it.title.isNotBlank() && it.advertiser.isNotBlank() }
+        }.filter { it.title != null || it.body != null || it.image != null } // words or a picture, or no ad
         return AdFeed(ads, d.optBoolean("quiet"))
     }
 
