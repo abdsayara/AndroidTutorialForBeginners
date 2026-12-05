@@ -86,6 +86,10 @@ for p in out:
 order={'c':0,'t':1,'v':2}
 final.sort(key=lambda p:(order[p[3]],-p[4],p[0]))
 print('ocha',len(ocha),'inside',n_il,'kept',n_cur,'total',len(final), collections.Counter(p[3] for p in final))
+# Points the official list has wrong, checked against OpenStreetMap (ODbL).
+POS_FIX={'راس الجورة':(31.5556,35.1005)}  # a quarter of Hebron at its northern entrance, not 13 km west
+for p in final:
+    if p[0] in POS_FIX: p[1],p[2]=POS_FIX[p[0]]
 json.dump([p[:4] for p in final], open(out_path, 'w'), ensure_ascii=False, separators=(',', ':'))
 # how far the old positions were from the verified ones
 moved=[]; 

@@ -113,9 +113,25 @@ export const ctx = {
     const km = (a, b) => Math.hypot((a.lat - b.lat) * 111.2, (a.lon - b.lon) * 111.2 * Math.cos((a.lat * Math.PI) / 180));
     const fix = settings.placeFixes.find((f) => km(f, p) <= 1.5);
     if (!fix) return p;
-    // Their own position when it is close to the place they chose; the place's when the device was far off.
-    const here = km(p, { lat: fix.plat, lon: fix.plon }) <= 3 ? { lat: p.lat, lon: p.lon } : { lat: fix.plat, lon: fix.plon };
+    // A precise reading is where the person really is: only the name changes, never the point the
+    // weather and height are for (a place's listed point can be wrong). A rough reading near the
+    // place they chose takes the place's point instead.
+    const precise = p.accuracy != null && p.accuracy <= ROUGH_M;
+    const near = km(p, { lat: fix.plat, lon: fix.plon }) <= 3;
+    const here = precise || near ? { lat: p.lat, lon: p.lon } : { lat: fix.plat, lon: fix.plon };
     return { ...p, ...here, name: fix.name, area: fix.area, confirmed: true };
+  },
+  /**
+   * A saved position that an earlier version moved from a precise reading to the listed point of
+   * the place chosen instead: back to where the device really was.
+   */
+  repairPlace(p) {
+    if (p?.kind !== 'gps' || !p.confirmed || !(p.accuracy <= ROUGH_M)) return p;
+    const fix = settings.placeFixes.find((f) => f.name === p.name && Math.abs(f.plat - p.lat) < 1e-4 && Math.abs(f.plon - p.lon) < 1e-4);
+    if (!fix || (Math.abs(fix.lat - p.lat) < 1e-4 && Math.abs(fix.lon - p.lon) < 1e-4)) return p;
+    const fixed = { ...p, lat: fix.lat, lon: fix.lon, elevation: undefined };
+    settings.place = fixed;
+    return fixed;
   },
   /** Remembers that at the device's position `from` the person is really in `to`. */
   saveFix(from, to) {
@@ -348,7 +364,7 @@ document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageEle
       attempt = 0;
     }
   }
-  state.city = settings.place ?? state.cities.find((c) => c.id === settings.cityId) ?? state.cities[0];
+  state.city = ctx.repairPlace(settings.place) ?? state.cities.find((c) => c.id === settings.cityId) ?? state.cities[0];
   await render();
   welcome();
   checkAlerts();

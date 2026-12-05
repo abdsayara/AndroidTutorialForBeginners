@@ -54,7 +54,20 @@ class Prefs(context: Context) {
                 confirmed = o.optBoolean("conf", false),
             )
         }
-    }.getOrNull() ?: cityById(cityId)
+    }.getOrNull()?.let(::repairPlace) ?: cityById(cityId)
+
+    /**
+     * A saved position that an earlier version moved from a precise reading to the listed point of
+     * the place chosen instead: back to where the device really was.
+     */
+    private fun repairPlace(p: City): City {
+        if (p.kind != PlaceKind.GPS || !p.confirmed || (p.accuracyM ?: Int.MAX_VALUE) > Locator.ROUGH_M) return p
+        val f = placeFixes().firstOrNull {
+            it.getString("name") == p.name && kotlin.math.abs(it.getDouble("plat") - p.lat) < 1e-4 && kotlin.math.abs(it.getDouble("plon") - p.lon) < 1e-4
+        } ?: return p
+        if (kotlin.math.abs(f.getDouble("lat") - p.lat) < 1e-4 && kotlin.math.abs(f.getDouble("lon") - p.lon) < 1e-4) return p
+        return p.copy(lat = f.getDouble("lat"), lon = f.getDouble("lon"), elevation = null).also { select(it) }
+    }
 
     fun select(place: City) {
         if (place.isListed) {
@@ -86,10 +99,13 @@ class Prefs(context: Context) {
     fun applyFix(p: City): City {
         val f = placeFixes().firstOrNull { km(it.getDouble("lat"), it.getDouble("lon"), p.lat, p.lon) <= 1.5 } ?: return p
         val plat = f.getDouble("plat"); val plon = f.getDouble("plon")
-        // Their own position when close to the place they chose; the place's when the device was far off.
-        val near = km(p.lat, p.lon, plat, plon) <= 3
+        // A precise reading is where the person really is: only the name changes, never the point the
+        // weather and height are for (a place's listed point can be wrong). A rough reading near the
+        // place they chose takes the place's point instead.
+        val precise = p.accuracyM != null && p.accuracyM <= Locator.ROUGH_M
+        val keep = precise || km(p.lat, p.lon, plat, plon) <= 3
         return p.copy(
-            lat = if (near) p.lat else plat, lon = if (near) p.lon else plon,
+            lat = if (keep) p.lat else plat, lon = if (keep) p.lon else plon,
             name = f.getString("name"), area = f.optString("area").takeIf { !f.isNull("area") && it.isNotBlank() },
             confirmed = true,
         )
