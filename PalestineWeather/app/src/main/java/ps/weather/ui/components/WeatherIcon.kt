@@ -43,8 +43,13 @@ fun WeatherIcon(
     cloudColor: Color = Pw.Muted,
     sunColor: Color = Pw.Amber,
 ) {
+    Canvas(modifier.size(size)) { drawWeatherIcon(code, isDay, cloudColor, sunColor) }
+}
+
+/** The same icon drawn into any drawing (the share card draws it onto its picture). */
+fun DrawScope.drawWeatherIcon(code: Int, isDay: Boolean, cloudColor: Color, sunColor: Color) {
     val kind = kindOf(code, isDay)
-    Canvas(modifier.size(size)) {
+    run {
         val s = this.size.minDimension
         val stroke = Stroke(width = s * 0.08f, cap = StrokeCap.Round)
         when (kind) {

@@ -15,7 +15,14 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas as ComposeCanvas
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
+import ps.weather.ui.components.drawWeatherIcon
 import androidx.core.content.FileProvider
 import ps.weather.R
 import ps.weather.data.Forecast
@@ -74,19 +81,14 @@ object ShareCard {
         cv.drawText(placeName, right, 320f, text(84f))
         cv.drawText(arabicDate(LocalDate.now()), right, 380f, text(36f, 0xD9FFFFFF.toInt(), Typeface.DEFAULT))
 
-        // Temperature and condition; a sun or a moon on the left.
+        // Temperature and condition; the weather icon on the left.
         cv.drawText(deg(c.temp), right, 660f, text(250f))
         cv.drawText(weatherText(c.code), right, 750f, text(52f))
-        val disc = Paint(Paint.ANTI_ALIAS_FLAG)
-        if (c.isDay) {
-            disc.color = 0xFFFAAE3C.toInt()
-            cv.drawCircle(255f, 495f, 110f, disc)
-        } else {
-            disc.color = white
-            val moon = Path().apply { addCircle(255f, 495f, 110f, Path.Direction.CW) }
-            val bite = Path().apply { addCircle(315f, 445f, 95f, Path.Direction.CW) }
-            moon.op(bite, Path.Op.DIFFERENCE)
-            cv.drawPath(moon, disc)
+        // The same icon as the home page, for the weather now (rain, cloud, fog, storm, sun or moon).
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, ComposeCanvas(cv), Size(330f, 330f)) {
+            translate(90f, 330f) {
+                drawWeatherIcon(c.code, c.isDay, androidx.compose.ui.graphics.Color.White, androidx.compose.ui.graphics.Color(0xFFFAAE3C))
+            }
         }
 
         // Facts: high, low, rain and wind.
