@@ -81,7 +81,8 @@ fun rainWatchText(w: RainWatch?, nowMs: Long = System.currentTimeMillis()): Stri
                 else -> lead
             }
         }
-        "soon" -> "أمطار $kind تقترب من منطقتك ${arrivalWords(w.minutes, w.eta)}"
+        // What it is like now, then what comes: never how long ago it rained.
+        "soon" -> (if (w.lull) "هدوء مؤقت بين الزخات في منطقتك" else "لا مطر الآن في منطقتك") + "، وأمطار $kind تقترب ${arrivalWords(w.minutes, w.eta)}"
         else -> null
     }
 }

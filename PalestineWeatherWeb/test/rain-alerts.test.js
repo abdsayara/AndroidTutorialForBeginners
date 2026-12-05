@@ -11,7 +11,7 @@ test('areas with rain coming or falling get one alert each, to their own topic',
   assert.deepEqual(sends.map((s) => s.topic).sort(), ['rain_gaza', 'rain_hebron']);
   const h = sends.find((s) => s.topic === 'rain_hebron');
   assert.equal(h.title, 'أمطار تقترب من الخليل');
-  assert.equal(h.body, 'أمطار خفيفة تقترب من منطقتك خلال نحو 20 دقيقة');
+  assert.equal(h.body, 'لا مطر الآن في منطقتك، وأمطار خفيفة تقترب خلال نحو 20 دقيقة');
   assert.deepEqual(h.data, { type: 'rain', id: 'radar_hebron_2026-12-04T12:55', level: 'info' });
   assert.equal(sends.find((s) => s.topic === 'rain_gaza').data.level, 'warn');
   assert.deepEqual(Object.keys(state).sort(), ['gaza', 'hebron']);
@@ -31,5 +31,5 @@ test('rain more than half an hour away waits; the direction rides along', () => 
   const far = { at, motion: { from: 'الغرب', speed: 30 }, areas: { hebron: { state: 'soon', minutes: 70, level: 1 }, gaza: { state: 'soon', minutes: 25, level: 2 } } };
   const { sends } = plan(far, {}, now);
   assert.deepEqual(sends.map((s) => s.topic), ['rain_gaza']);
-  assert.equal(sends[0].body, 'أمطار متوسطة تقترب من منطقتك خلال نحو 25 دقيقة، قادمة من الغرب');
+  assert.equal(sends[0].body, 'لا مطر الآن في منطقتك، وأمطار متوسطة تقترب خلال نحو 25 دقيقة، قادمة من الغرب');
 });

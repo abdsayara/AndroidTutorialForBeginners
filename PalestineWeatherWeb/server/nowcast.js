@@ -209,6 +209,8 @@ export function assess(frames, places, now = Date.now()) {
   for (const p of places) {
     let now1 = rainAt(latest.frame, p.lat, p.lon, velocity);
     if (now1.state !== 'now') now1 = tail(latest, recent, p, now1) ?? now1;
+    // Rain on its way to a place it rained on a little earlier: a break between showers.
+    if (now1.state === 'soon' && frames.some((f) => f !== latest && wetAt(f, p))) now1 = { ...now1, lull: true };
     if (now1.state === 'none' || now1.tail || earlier === latest) { results[p.id] = withEta(now1, latest.time); continue; }
     // The same rain ten minutes earlier: here already, or on its way (a little further out).
     const before = rainAt(earlier.frame, p.lat, p.lon, velocity, LEAD_MINUTES + gap + 5);
@@ -224,17 +226,19 @@ export function assess(frames, places, now = Date.now()) {
  * some is still around it, though the latest picture shows none right on it. Light rain is still
  * falling then, more often than not; rain seen on its way stays as the next one. Null otherwise.
  */
+/** Rain covers the ground around a place in a picture. */
+function wetAt(f, p) {
+  const q = toPixel(p.lat, p.lon, f.frame.width, f.frame.height);
+  return around(f.frame, q.x, q.y, HERE_KM / kmPerPixel(f.frame.width)).cover >= COVER;
+}
+
 function tail(latest, recent, p, seen) {
   const fr = latest.frame;
   const km = kmPerPixel(fr.width);
   const at = toPixel(p.lat, p.lon, fr.width, fr.height);
   if (at.x < 0 || at.y < 0 || at.x >= fr.width || at.y >= fr.height) return null;
   if (around(fr, at.x, at.y, TAIL_KM / km).cover < TAIL_COVER) return null;
-  const wetBefore = recent.some((f) => {
-    const q = toPixel(p.lat, p.lon, f.frame.width, f.frame.height);
-    return around(f.frame, q.x, q.y, HERE_KM / kmPerPixel(f.frame.width)).cover >= COVER;
-  });
-  if (!wetBefore) return null;
+  if (!recent.some((f) => wetAt(f, p))) return null;
   return { state: 'now', minutes: 0, level: 1, tail: true, ...(seen.state === 'soon' ? { next: { minutes: seen.minutes, level: seen.level } } : {}) };
 }
 

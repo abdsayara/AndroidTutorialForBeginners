@@ -136,9 +136,9 @@ test('rain on its way, in words, and nothing for an old or empty reading', () =>
   const at = '2026-12-04T12:55:00Z';
   const now = Date.parse(at) + 5 * 60_000;
   assert.equal(rainWatchText({ state: 'now', level: 2, at }, now), 'أمطار متوسطة تهطل الآن في منطقتك');
-  assert.equal(rainWatchText({ state: 'soon', minutes: 20, level: 1, at }, now), 'أمطار خفيفة تقترب من منطقتك خلال نحو 20 دقيقة');
-  assert.equal(rainWatchText({ state: 'soon', minutes: 5, level: 3, at }, now), 'أمطار غزيرة تقترب من منطقتك خلال دقائق');
-  assert.equal(rainWatchText({ state: 'soon', minutes: 10, level: 1, at }, now), 'أمطار خفيفة تقترب من منطقتك خلال نحو 10 دقائق');
+  assert.equal(rainWatchText({ state: 'soon', minutes: 20, level: 1, at }, now), 'لا مطر الآن في منطقتك، وأمطار خفيفة تقترب خلال نحو 20 دقيقة');
+  assert.equal(rainWatchText({ state: 'soon', minutes: 5, level: 3, at }, now), 'لا مطر الآن في منطقتك، وأمطار غزيرة تقترب خلال دقائق');
+  assert.equal(rainWatchText({ state: 'soon', minutes: 10, level: 1, at }, now), 'لا مطر الآن في منطقتك، وأمطار خفيفة تقترب خلال نحو 10 دقائق');
   assert.equal(rainWatchText({ state: 'none', at }, now), null);
   assert.equal(rainWatchText({ state: 'stable', at: null }, now), null);
   assert.equal(rainWatchText({ state: 'now', level: 2, at }, Date.parse(at) + 40 * 60_000), null);
@@ -148,6 +148,8 @@ test('rain on its way, in words, and nothing for an old or empty reading', () =>
     'زخات خفيفة متقطعة في منطقتك الآن، وأمطار أخرى في الطريق خلال نحو ساعة (نحو 4:00 م)');
   assert.equal(rainWatchText({ state: 'now', level: 2, clears: 20, at }, now), 'أمطار متوسطة تهطل الآن في منطقتك، وتنحسر خلال نحو 20 دقيقة');
   assert.equal(rainWatchText({ state: 'now', level: 1, tail: true, at }, now), 'زخات خفيفة متقطعة في منطقتك الآن');
+  // A break between showers: what it is like now and what comes, never how long ago it rained.
+  assert.equal(rainWatchText({ state: 'soon', minutes: 5, level: 1, lull: true, at }, now), 'هدوء مؤقت بين الزخات في منطقتك، وأمطار خفيفة تقترب خلال دقائق');
 });
 
 test('rain on its way replaces «no rain expected» in the day sentence', () => {

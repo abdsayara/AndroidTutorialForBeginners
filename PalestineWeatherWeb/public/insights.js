@@ -74,7 +74,8 @@ export function rainWatchText(r, now = Date.now()) {
     if (r.clears && !r.tail) return `${lead}، وتنحسر ${arrivalWords({ minutes: r.clears })}`;
     return lead;
   }
-  if (r.state === 'soon') return `أمطار ${kind} تقترب من منطقتك ${arrivalWords(r)}`;
+  // What it is like now, then what comes: never how long ago it rained.
+  if (r.state === 'soon') return `${r.lull ? 'هدوء مؤقت بين الزخات في منطقتك' : 'لا مطر الآن في منطقتك'}، وأمطار ${kind} تقترب ${arrivalWords(r)}`;
   return null;
 }
 

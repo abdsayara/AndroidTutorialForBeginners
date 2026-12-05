@@ -168,6 +168,8 @@ data class RainWatch(
     /** …and the next rain after the break: in [nextMinutes] (0 none), at [nextEta]. */
     val nextMinutes: Int = 0,
     val nextEta: Instant? = null,
+    /** Rain on its way to a place it rained on a little earlier: a break between showers. */
+    val lull: Boolean = false,
 ) {
     val wet: Boolean get() = state == "now" || state == "soon"
 }
@@ -191,7 +193,7 @@ object RainWatchRepository {
             if (near == null) emptyList() else List(near.length()) { i ->
                 near.getJSONObject(i).let { NearbyRain(it.optString("name"), it.optString("state"), it.optInt("minutes"), it.instant("eta")) }
             },
-            tail = d.optBoolean("tail"), clears = d.optInt("clears"),
+            tail = d.optBoolean("tail"), clears = d.optInt("clears"), lull = d.optBoolean("lull"),
             nextMinutes = d.optJSONObject("next")?.optInt("minutes") ?: 0, nextEta = d.optJSONObject("next")?.instant("eta"),
         )
     }.getOrNull()

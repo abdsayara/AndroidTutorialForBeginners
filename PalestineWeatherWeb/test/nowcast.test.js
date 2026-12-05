@@ -249,11 +249,11 @@ test('arrival in words: minutes when close, a clock time past the half hour', ()
   const pic = '2026-12-04T17:00:00.000Z'; // 7:00 p.m. in Palestine
   const now = Date.parse(pic) + 2 * MIN;
   assert.equal(localClock('2026-12-04T17:40:00.000Z'), '7:40 م');
-  assert.equal(rainWatchText({ state: 'soon', minutes: 20, level: 2, at: pic }, now), 'أمطار متوسطة تقترب من منطقتك خلال نحو 20 دقيقة');
+  assert.equal(rainWatchText({ state: 'soon', minutes: 20, level: 2, at: pic }, now), 'لا مطر الآن في منطقتك، وأمطار متوسطة تقترب خلال نحو 20 دقيقة');
   assert.equal(rainWatchText({ state: 'soon', minutes: 70, level: 1, at: pic, eta: '2026-12-04T18:10:00.000Z' }, now),
-    'أمطار خفيفة تقترب من منطقتك خلال نحو ساعة و10 دقائق (نحو 8:10 م)');
+    'لا مطر الآن في منطقتك، وأمطار خفيفة تقترب خلال نحو ساعة و10 دقائق (نحو 8:10 م)');
   assert.equal(rainWatchText({ state: 'soon', minutes: 90, level: 1, at: pic, eta: '2026-12-04T18:30:00.000Z' }, now),
-    'أمطار خفيفة تقترب من منطقتك خلال نحو ساعة ونصف (نحو 8:30 م)');
+    'لا مطر الآن في منطقتك، وأمطار خفيفة تقترب خلال نحو ساعة ونصف (نحو 8:30 م)');
 });
 
 test('at the tail of a rainy spell, light rain that flickers on the radar is still «now», with the next rain on its way', () => {
@@ -287,4 +287,21 @@ test('rain falling now says when it clears and when the next band comes', () => 
   assert.equal(r.state, 'now');
   assert.ok(r.clears > 0 && r.clears <= 15, JSON.stringify(r));
   assert.ok(r.next && r.next.minutes > r.clears, JSON.stringify(r));
+});
+
+test('rain on its way to a place it rained on a little earlier is a break between showers', () => {
+  const p = at(150, 150);
+  const merge = (...fs) => ({ width: SIZE, height: SIZE, map: fs.reduce((m, f) => m.map((v, i) => Math.max(v, f.map[i])), new Uint8Array(SIZE * SIZE)) });
+  // A shower over the place half an hour ago, gone since; a band moving east 1 px a minute towards it.
+  const band = (x) => frame(x, 150, 20, 1);
+  const frames = [
+    { time: T - 30 * MIN, frame: merge(frame(150, 150, 4, 1), band(60)) },
+    { time: T - 10 * MIN, frame: band(80) },
+    { time: T, frame: band(90) },
+  ];
+  const r = assess(frames, [p], T + MIN).results.x;
+  assert.equal(r.state, 'soon', JSON.stringify(r));
+  assert.equal(r.lull, true);
+  // Without the earlier shower it is plain rain on its way.
+  assert.equal(assess([{ ...frames[0], frame: band(60) }, frames[1], frames[2]], [p], T + MIN).results.x.lull, undefined);
 });
