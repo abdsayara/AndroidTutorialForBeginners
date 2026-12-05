@@ -127,6 +127,7 @@ private fun App(initialSub: Sub?) {
     // Glass over the sky, unless the person chose «الوضع الفاتح».
     remember { Pw.glass = !prefs.lightTheme }
     var city by remember { mutableStateOf(prefs.selectedPlace()) }
+    ps.weather.data.AdsRepository.place = city
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var sub by rememberSaveable { mutableStateOf(initialSub) }
     var reportId by rememberSaveable { mutableStateOf(0) }

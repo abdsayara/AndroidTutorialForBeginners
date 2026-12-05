@@ -176,7 +176,10 @@ fun CitiesScreen(prefs: Prefs, current: City, fixing: Boolean = false, onSelect:
             }
         }
         if (load is Load.Ok && load.fromCache) item { OfflineBanner(load.savedAt) }
-        items(list, key = { it.id }) { city ->
+        // The page's ad goes after the fifth city.
+        listOf(list.take(5), list.drop(5)).forEachIndexed { part, cities ->
+        if (part == 1 && list.size >= 5) item(key = "ad") { ps.weather.ui.components.AdSlot("cities", place = current) }
+        items(cities, key = { it.id }) { city ->
             val n = now[city.id]
             val fav = city.id in favorites
             Row(
@@ -207,6 +210,7 @@ fun CitiesScreen(prefs: Prefs, current: City, fixing: Boolean = false, onSelect:
                 )
                 Text(n?.let { deg(it.temp) } ?: "—", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(52.dp))
             }
+        }
         }
     }
 }

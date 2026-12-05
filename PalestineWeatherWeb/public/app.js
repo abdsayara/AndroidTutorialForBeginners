@@ -7,6 +7,7 @@ import { mountMap } from './map.js';
 import { mountSky } from './sky.js';
 import { directoryViews } from './directory.js';
 import { weatherMaps } from './wmaps.js';
+import { placeAds } from './ads.js';
 
 /** A position less precise than this (metres) is shown as approximate. */
 const ROUGH_M = 1500;
@@ -165,7 +166,9 @@ async function render() {
   document.title = path === '/' ? 'طقس الوطن' : `${TITLES[path]} — طقس الوطن`;
   main.innerHTML = '';
   const view = path === '/map' ? mountMap : path === '/weather-maps' ? weatherMaps : (directoryViews[path] ?? views[path]);
-  const result = await view(main, ctx, () => id !== renderId);
+  const shown = view(main, ctx, () => id !== renderId);
+  placeAds(path, main, state.city, () => id !== renderId);
+  const result = await shown;
   if (id === renderId && typeof result === 'function') cleanup = result;
   else if (typeof result === 'function') result();
 }

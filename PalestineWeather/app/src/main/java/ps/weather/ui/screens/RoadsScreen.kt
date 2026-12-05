@@ -147,6 +147,8 @@ private fun RoadsBody(
         }
     }
 
+    ps.weather.ui.components.AdSlot("roads")
+
     val shown = all
         .filter { city.isEmpty() || it.city == city }
         .filter {

@@ -67,6 +67,7 @@ fun FarmingScreen(city: City, prefs: Prefs, onOpenFarm: () -> Unit, onBack: () -
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { ScreenHeader("الزراعة والتنبيهات", city.name, onBack) }
         item { FarmCard(prefs, onOpenFarm) }
+        item { ps.weather.ui.components.AdSlot("farm", place = city) }
         item {
             LoadBox(load, refresh) { fc ->
                 val days = fc.days

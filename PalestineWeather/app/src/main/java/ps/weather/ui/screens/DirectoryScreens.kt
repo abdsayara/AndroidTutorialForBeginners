@@ -169,6 +169,8 @@ fun DirectoryScreen(onOpen: (Long) -> Unit, onBack: () -> Unit) {
             }
             message?.let { Text(it, color = if (locating) Pw.Muted else Pw.Red, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp)) }
         }
+        // A featured place booked for this category, at the top of the results.
+        if (debounced.isEmpty()) item(key = "ad_$effCat") { ps.weather.ui.components.AdSlot("directory", category = effCat) }
         item {
             LoadBox(load, refresh) { page ->
                 val all = page.items + more

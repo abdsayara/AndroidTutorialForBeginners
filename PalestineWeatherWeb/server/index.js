@@ -19,6 +19,7 @@ import * as RN from './radar-now.js';
 import * as M from './markets.js';
 import * as DIR from './directory.js';
 import * as FARM from './farm.js';
+import * as ADS from './ads.js';
 import * as W from './watan.js';
 import * as WU from './wunderground.js';
 import { PALHUB_URL, parsePalhub } from './palhub.js';
@@ -196,6 +197,8 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     new Promise((res) => setTimeout(res, 3000, null)),
   ]).catch(() => null));
   const heightBudget = new Budget(60, 1);
+  // Counting ad views and clicks: a few each second at most, so a flood cannot fill the report.
+  const countBudget = new Budget(30, 5);
   const num0 = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   const forecastFor = (c) => cache.get(`forecast6_${c.id}`, 900, costly(async () => {
     // The other models' rain rides along; without them the forecast still stands on its own.
@@ -312,6 +315,22 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       const p = places.find((x) => x.id === id);
       if (!p) throw new HttpError(404, 'not found');
       return { data: DIR.details(p), fetchedAt: r.fetchedAt, stale: r.stale, cdnSeconds: 300 };
+    },
+
+    // Ads: the local ones running today, AdSense for the places they leave empty.
+    '/api/ads': async () => {
+      let ads = [];
+      try { ads = (await cache.get('ads', 300, () => ADS.fetchAds(cache.fetch))).data; } catch { /* no ads is fine */ }
+      let quiet = false;
+      try { quiet = ADS.quietNow(await alerts.list()); } catch { /* no alerts known */ }
+      return { data: { ads, adsense: ADS.adsenseConfig(), quiet }, cdnSeconds: 300 };
+    },
+    // Views (?ids=a,b) and clicks (?click=1&ids=a) for the advertiser's report; never cached.
+    '/api/ad-seen': async (q) => {
+      const ids = ADS.adIds(q.get('ids'));
+      if (!ids.length) throw new HttpError(400, 'bad ids');
+      if (!demo && countBudget.take()) await ADS.countAds(ids, q.get('click') === '1', cache.fetch).catch(() => {});
+      return { data: { ok: true }, noStore: true };
     },
 
     '/api/news': async (q) => {
@@ -626,7 +645,7 @@ export function createHandler({ cache, alerts, demo = false, apiCacheControl = '
           res.end(req.method === 'HEAD' ? undefined : r.binary);
           return;
         }
-        res.writeHead(200, { ...SECURITY_HEADERS, ...OPEN_TO_APPS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': r.stale ? 'no-store' : cdnHeader(apiCacheControl, r.cdnSeconds) });
+        res.writeHead(200, { ...SECURITY_HEADERS, ...OPEN_TO_APPS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': r.stale || r.noStore ? 'no-store' : cdnHeader(apiCacheControl, r.cdnSeconds) });
         res.end(JSON.stringify({ data: r.data, fetchedAt: r.fetchedAt ?? Date.now(), stale: !!r.stale }));
       } else if (pathname === '/api' || pathname.startsWith('/api/')) {
         throw new HttpError(404, 'not found');

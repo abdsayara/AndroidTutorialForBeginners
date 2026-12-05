@@ -151,6 +151,7 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
         item {
             PillRow(WmTab.entries, tab, { if (it == WmTab.FORECAST) "خرائط التوقعات" else "خرائط القياسات" }) { tab = it; playing = false }
         }
+        item { ps.weather.ui.components.AdSlot("weather-maps") }
         if (tab == WmTab.FORECAST) item {
             LoadBox(mapsLoad, mapsRetry) { m ->
                 val names = m.layers.map { it.id to it.name } + (if (m.rain != null) listOf("rain6" to "المطر (كل 6 ساعات)") else emptyList())

@@ -75,6 +75,8 @@ fun HourlyScreen(city: City, onBack: () -> Unit) {
                     }
                 }
 
+                ps.weather.ui.components.AdSlot("hourly", place = city)
+
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(horizontal = 16.dp)) {
                     hours.forEachIndexed { i, h ->
                         if (i > 0) HorizontalDivider(color = Pw.Line)

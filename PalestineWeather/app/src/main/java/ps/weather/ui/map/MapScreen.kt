@@ -291,6 +291,8 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
             }
         }
 
+        ps.weather.ui.components.AdSlot("map", place = initialCity)
+
         Box(
             Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)).background(sea)
                 .onSizeChanged { box = it }

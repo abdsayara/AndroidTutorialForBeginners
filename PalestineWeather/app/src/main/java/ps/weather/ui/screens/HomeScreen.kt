@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import ps.weather.data.Prefs
 import ps.weather.ui.components.wearKind
+import ps.weather.ui.components.AdSlot
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import ps.weather.ui.components.wearItems
@@ -320,6 +321,10 @@ private fun HomeContent(
     // Rain the radar sees coming here speaks louder than the models' guess.
     if (nc == null && fresh?.wet != true) outlookText(fc.rainOutlook, fc.currentTime ?: LocalDateTime.now())?.let { OutlookCard(it) }
 
+    // Ads: never above the weather or inside a warning, and none while a warning is out.
+    val adsOn = warning == null
+    if (adsOn) AdSlot("home-1", home = true)
+
     val nowTime = fc.currentTime ?: LocalDateTime.now()
     // The sections the person keeps, in the order they chose.
     order.filter { it !in hidden }.forEach { id ->
@@ -331,7 +336,7 @@ private fun HomeContent(
             "bulletin" -> BulletinCard()
             "roads" -> RoadsSummaryCard(onOpenRoads)
             "sky" -> if (today != null) PrayerSunRow(today, prayer, onPrayer)
-            "details" -> DetailsSection(fc, aqi)
+            "details" -> { DetailsSection(fc, aqi); if (adsOn) AdSlot("home-2", home = true) }
             "week" -> WeekSection(fc, prefs)
         }
     }

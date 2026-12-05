@@ -193,7 +193,10 @@ fun StationsScreen(onBack: () -> Unit) {
         item {
             LoadBox(load, refresh) { list ->
                 if (list.isEmpty()) Text("لا توجد محطات الآن", color = Pw.Muted, modifier = Modifier.padding(20.dp))
-                list.forEach { StationCard(it) }
+                list.forEachIndexed { i, st ->
+                    StationCard(st)
+                    if (i == 1) ps.weather.ui.components.AdSlot("stations")
+                }
             }
         }
     }

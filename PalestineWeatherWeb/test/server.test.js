@@ -92,3 +92,14 @@ test('static files and SPA fallback, no path traversal', async () => {
   assert.equal((await fetch(base + '/missing.js')).status, 404);
   assert.notEqual((await fetch(base + '/..%2fpackage.json')).status, 200);
 });
+
+test('ads: an empty list when the database is away, and counting is never cached', async () => {
+  const r = await get('/api/ads');
+  assert.equal(r.status, 200);
+  assert.ok(Array.isArray(r.body.data.ads));
+  assert.equal(typeof r.body.data.quiet, 'boolean');
+  assert.equal((await get('/api/ad-seen?ids=nope')).status, 400);
+  const res = await fetch(`${base}/api/ad-seen?ids=11111111-2222-4333-8444-555555555555`);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+});

@@ -96,6 +96,7 @@ fun MoreScreen(prefs: Prefs, onOpen: (Sub) -> Unit) {
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("المزيد", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
         items(entries) { (sub, icon, label) -> MenuRow(icon, label) { onOpen(sub) } }
+        item { ps.weather.ui.components.AdSlot("more") }
         item {
             // «الوضع الفاتح»: a plain light page instead of glass over the sky, as on the website.
             Row(
@@ -160,6 +161,8 @@ fun PrayerScreen(city: City, prefs: Prefs, onBack: () -> Unit) {
                         modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 6.dp),
                     )
                 }
+
+                ps.weather.ui.components.AdSlot("prayer", place = city)
 
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(horizontal = 16.dp)) {
                     day.times.forEachIndexed { i, (name, t) ->
@@ -404,6 +407,8 @@ fun CurrencyScreen(prefs: Prefs, onBack: () -> Unit) {
                         )
                     }
                 }
+
+                ps.weather.ui.components.AdSlot("currency")
 
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(horizontal = 16.dp, vertical = 4.dp)) {
                     CurrencyRepository.CODES.forEachIndexed { i, (code, name) ->
