@@ -76,6 +76,12 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   // a budget, so the weather sources' allowance cannot be spent by a flood of made-up ones.
   const radarFrames = new Map();
   const radarMaps = new Map();
+  // The IMS stations' places, and their latest readings (shared by the maps and «مزرعتي»).
+  const imsStations = () => cache.get('ims_obs_stations', 86400, async () => WM.parseStations(await cache.json(WM.STATIONS_URL)));
+  const imsObservations = async (pos) => {
+    const p = pos ?? await imsStations();
+    return cache.get('ims_obs', 600, async () => WM.parseObservations(await cache.json(WM.OBS_URL), p.data));
+  };
   const imsMaps = new Map();
   // One IMS map picture (forecast, rain forecast or synoptic), passed through and kept in memory.
   const imsMap = async (p) => {
@@ -353,11 +359,11 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     // The IMS stations' latest readings and the rain gauges' last day, for the observation maps.
     '/api/weather-obs': async () => {
       const [pos, rainPos] = await Promise.all([
-        cache.get('ims_obs_stations', 86400, async () => WM.parseStations(await cache.json(WM.STATIONS_URL))),
+        imsStations(),
         cache.get('ims_rain_stations', 86400, async () => cache.json(WM.RAIN_STATIONS_URL)).catch(() => null),
       ]);
       const [obs, rain] = await Promise.all([
-        cache.get('ims_obs', 600, async () => WM.parseObservations(await cache.json(WM.OBS_URL), pos.data)),
+        imsObservations(pos),
         rainPos ? cache.get('ims_rain', 3600, async () => WM.parseRain(await cache.json(WM.RAIN_URL), rainPos.data)).catch(() => null) : null,
       ]);
       return { data: { source: 'IMS', now: obs.data, rain: rain?.data ?? null, legends: WM.LEGENDS }, fetchedAt: obs.fetchedAt, stale: obs.stale, cdnSeconds: 600 };
@@ -395,7 +401,12 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       if (!crops.length) throw new HttpError(400, 'no known crops');
       const name = String(q.get('name') ?? '').replace(/[<>]/g, '').slice(0, 40);
       const r = await cache.get(`farm_${c.id}`, 1800, costly(async () => FARM.parseFarmHours(await cache.json(FARM.farmUrl(c.lat, c.lon)))));
-      return { ...r, data: FARM.assess(r.data, { name, topo, crops }) };
+      // The nearest IMS stations' rain, when their readings come within a few seconds.
+      const observed = await Promise.race([
+        imsObservations().then((o) => FARM.nearbyRain(o, c.lat, c.lon)).catch(() => null),
+        new Promise((ok) => setTimeout(() => ok(null), 4000)),
+      ]);
+      return { ...r, data: FARM.assess(r.data, { name, topo, crops }, observed) };
     },
 
     '/api/report': async (q) => {

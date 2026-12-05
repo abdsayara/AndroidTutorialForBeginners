@@ -36,9 +36,10 @@ export function catalog() {
 
 export function farmUrl(lat, lon) {
   return 'https://api.open-meteo.com/v1/forecast' +
-    `?latitude=${lat}&longitude=${lon}&current=temperature_2m` +
+    `?latitude=${lat}&longitude=${lon}&current=temperature_2m,precipitation` +
     '&hourly=temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,wind_gusts_10m,precipitation,precipitation_probability,is_day' +
-    '&timezone=Asia%2FHebron&forecast_hours=48';
+    // The day before too: rain that has already fallen counts as much as rain to come.
+    '&timezone=Asia%2FHebron&forecast_hours=48&past_hours=24';
 }
 
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -58,7 +59,14 @@ export function parseFarmHours(o) {
     prob: num(h.precipitation_probability?.[i], 0),
     day: h.is_day?.[i] === 1,
   }));
-  return { now: String(o.current?.time ?? ''), elevation: num(o.elevation, null), hours: now ? hours.filter((x) => x.time.slice(0, 13) >= now) : hours };
+  const past = now ? hours.filter((x) => x.time.slice(0, 13) < now) : [];
+  return {
+    now: String(o.current?.time ?? ''), elevation: num(o.elevation, null),
+    hours: now ? hours.filter((x) => x.time.slice(0, 13) >= now) : hours,
+    // Rain in the last 24 hours, as the model has it (the stations' own readings are better when near).
+    rainPast24: Math.round(past.slice(-24).reduce((a, x) => a + x.precip, 0) * 10) / 10,
+    rainNow: num(o.current?.precipitation, 0),
+  };
 }
 
 // ---------------------------------------------------------------- the models
@@ -117,6 +125,13 @@ function dayName(t, now) {
   return d === today ? 'اليوم' : d === addDays(today, 1) ? 'غداً' : 'بعد غد';
 }
 const at = (t, now) => `${dayName(t, now)} ${hourLabel(t)}`;
+/** The end of a span whose last hour starts at t: "غداً 6:00 صباحاً", or "منتصف الليل" rather than "غداً 12:00 ليلاً". */
+function until(t, now) {
+  const end = addHours(t, 1);
+  if (hourOf(end) !== 0) return at(end, now);
+  const d = dayName(t, now);
+  return d === 'اليوم' ? 'منتصف الليل' : d === 'غداً' ? 'منتصف ليل الغد' : 'منتصف ليل بعد غد';
+}
 
 // ---------------------------------------------------------------- steps for other hazards
 
@@ -181,16 +196,27 @@ function hazardAction(hazard, name, sys) {
 
 // ---------------------------------------------------------------- field work
 
-function fieldWork(hours, now, sys, found, topoId) {
+function fieldWork(hours, now, sys, found, topoId, wet) {
   const next24 = hours.slice(0, 24);
   const rain24 = next24.reduce((s, h) => s + h.precip, 0);
+  const { past24, raining, lastRain } = wet;
+  // When the ground will have drained: a day after the last rain, two in a valley.
+  const dryAt = lastRain ? at(addHours(lastRain, topoId === 'valley' ? 48 : 24), now) : null;
   const maxT = Math.max(...hours.map((h) => h.temp));
   const minT = Math.min(...hours.map((h) => h.temp));
   const frost = found.has('frost'), heat = found.has('heat'), wind = found.has('wind'), heavy = found.has('rain');
 
   let water;
-  if (heavy || rain24 >= 8) water = { status: 'postpone', when: 'أوقف الري حتى ينتهي المطر ويجفّ سطح التربة', headline: `أمطار بنحو ${Math.round(rain24)} ملم خلال 24 ساعة تكفي الأرض`, reasons: [topoId === 'valley' ? 'أرضك منخفضة وتبقى رطبة مدة أطول بعد المطر.' : 'الري الإضافي الآن يهدر الماء ويقلّل تهوية الجذور.'] };
+  if (raining || past24 >= 5 || past24 + rain24 >= 6) {
+    const parts = [past24 >= 0.5 ? `سقط نحو ${fmtMm(past24)} ملم خلال 24 ساعة الماضية` : null, raining ? 'وتمطر الآن' : null, rain24 >= 0.5 ? `ويُتوقع نحو ${fmtMm(rain24)} ملم أخرى` : null].filter(Boolean);
+    water = {
+      status: 'postpone', when: dryAt ? `لا حاجة للري حتى ${dryAt} على الأقل، وافحص التربة أولاً` : 'حتى يجفّ سطح التربة',
+      headline: `${parts.join('، ')}: الأرض مرويّة`,
+      reasons: [topoId === 'valley' ? 'أرضك منخفضة وتبقى رطبة مدة أطول بعد المطر.' : 'الري فوق تربة مبتلّة يهدر الماء ويخنق الجذور ويشجّع أمراض الجذور.'],
+    };
+  } else if (heavy || rain24 >= 8) water = { status: 'postpone', when: 'أوقف الري حتى ينتهي المطر ويجفّ سطح التربة', headline: `أمطار بنحو ${Math.round(rain24)} ملم خلال 24 ساعة تكفي الأرض`, reasons: [topoId === 'valley' ? 'أرضك منخفضة وتبقى رطبة مدة أطول بعد المطر.' : 'الري الإضافي الآن يهدر الماء ويقلّل تهوية الجذور.'] };
   else if (frost) water = { status: 'caution', when: `${nightName(hours[0].time, now) === 'الليلة' ? 'اليوم' : 'غداً'} عصراً، قبل الغروب بساعتين`, headline: 'رية ترطيب خفيفة قبل الغروب تحفظ دفء التربة ليلاً', reasons: ['لا تسقِ ليلاً أو فجراً في الصقيع حتى لا يتجمّد الماء على السيقان.'] };
+  else if (past24 + rain24 >= 2) water = { status: 'caution', when: 'خفّف كمية الري إلى النصف وافحص رطوبة التربة أولاً', headline: `مطر خفيف${rain24 >= 0.5 ? ` متوقع (نحو ${fmtMm(rain24)} ملم)` : ' سقط مؤخراً'} يكفي جزءاً من حاجة الأرض`, reasons: ['اغرز إصبعك 10 سم في التربة: إن كانت رطبة فلا تسقِ.'] };
   else if (heat || maxT >= 30) water = { status: 'optimal', when: 'فجراً (5:00 – 7:30) أو بعد الغروب', headline: 'اسقِ فجراً أو بعد الغروب لتقليل التبخر', reasons: ['الري وقت الظهيرة يضيّع كثيراً من الماء بالتبخر ويجهد النبات.'] };
   else water = { status: 'optimal', when: 'الصباح الباكر (6:00 – 9:00)', headline: 'الأجواء مناسبة للري الصباحي المنتظم', reasons: ['افحص رطوبة التربة على عمق 10 سم قبل التشغيل.'] };
 
@@ -200,17 +226,26 @@ function fieldWork(hours, now, sys, found, topoId) {
     const h = hours[i], hr = hourOf(h.time);
     if (h.time < now) continue; // the hour already under way
     const windOk = sys === 'greenhouse' ? h.wind <= 26 : h.wind <= 12 && h.gust <= 18;
-    if (((hr >= 6 && hr <= 10) || (hr >= 16 && hr <= 18)) && windOk && hours.slice(i, i + 5).every((s) => s.precip < 0.3) && h.temp >= 11 && h.temp <= 26) { spray = h; break; }
+    if (((hr >= 6 && hr <= 10) || (hr >= 16 && hr <= 18)) && windOk && hours.slice(i, i + 5).every((s) => s.precip < 0.3 && s.prob < 50) && h.temp >= 11 && h.temp <= 26) { spray = h; break; }
   }
   let sprayOp;
-  if (wind || heavy) sprayOp = { status: 'postpone', when: spray ? `أقرب وقت مناسب: ${at(spray.time, now)}` : 'حتى تهدأ الريح ويتوقف المطر', headline: heavy ? 'المطر يغسل محلول الرش ويهدر تكلفته' : 'الرياح الشديدة تبعثر الرذاذ', reasons: ['يلزم 6 ساعات جفاف على الأقل بعد الرش، ورياح أقل من 12 كم/س.'] };
+  const wetSpray = heavy || raining || rain24 >= 1;
+  if (wind || wetSpray) sprayOp = {
+    status: 'postpone',
+    when: spray ? `أقرب وقت مناسب: ${at(spray.time, now)}` : 'لا وقت مناسب خلال اليوم والنصف القادمين: رياح أو مطر في أغلب الساعات',
+    headline: wind && wetSpray ? 'الريح تبعثر الرذاذ والمطر يغسل المحلول' : wetSpray ? 'المطر يغسل محلول الرش ويهدر تكلفته' : 'الرياح الشديدة تبعثر الرذاذ', reasons: ['يلزم 6 ساعات جفاف على الأقل بعد الرش، ورياح أقل من 12 كم/س.'] };
   else if (frost || minT <= 3) sprayOp = { status: 'caution', when: 'منتصف النهار الدافئ (10:00 – 2:30)', headline: 'لا ترشّ عصراً أو مساءً حتى لا يتجمّد البلل على الأوراق', reasons: ['احرص على جفاف الأوراق تماماً قبل المساء.'] };
   else if (heat) sprayOp = { status: 'caution', when: 'فجراً (5:30 – 8:00) أو بعد الغروب', headline: 'لا ترشّ بين 10 صباحاً و5 عصراً لتفادي حرق الأوراق', reasons: ['الرش فوق 28° يتبخّر سريعاً وقد يحرق الأوراق الغضّة.'] };
   else if (spray) sprayOp = { status: 'optimal', when: `${at(spray.time, now)}: رياح هادئة ولا مطر بعده`, headline: 'توقيت مناسب للرش الوقائي', reasons: ['يثبت المحلول على الأوراق دون تطاير أو غسل بالمطر.'] };
   else sprayOp = { status: 'caution', when: 'لا وقت هادئ وجافّ تماماً في اليوم والنصف القادمين', headline: 'رياح أو رطوبة أو برد في أغلب الساعات', reasons: ['إن اضطررت، فاختر أهدأ ساعة صباحية.'] };
 
   let feed;
-  if (heavy || rain24 >= 16) feed = { status: 'postpone', when: 'بعد توقف المطر بيوم، حين تستقرّ رطوبة التربة', headline: 'المطر الغزير يغسل السماد (خاصة النيتروجين) بعيداً عن الجذور', reasons: ['انتظر حتى تصبح التربة رطبة غير مشبعة.'] };
+  if (heavy || raining || rain24 >= 4 || past24 >= 10) feed = {
+    status: 'postpone', when: dryAt ? `ابتداءً من ${dryAt}، حين تصبح التربة رطبة غير مشبعة` : 'بعد توقف المطر بيوم، حين تستقرّ رطوبة التربة',
+    headline: rain24 >= 4 || raining ? 'المطر يغسل السماد (خاصة النيتروجين) بعيداً عن الجذور' : 'التربة مشبعة بالماء ولا تمتصّ الجذور السماد جيداً',
+    reasons: ['التسميد مع الري يحتاج رية، والأرض لا تحتاجها الآن.'],
+  };
+  else if (rain24 >= 1) feed = { status: 'caution', when: 'السماد الحبيبي نثراً قبل المطر الخفيف مقبول، وأجّل التسميد مع الري', headline: `مطر خفيف متوقع (نحو ${fmtMm(rain24)} ملم)`, reasons: ['المطر الخفيف يذيب السماد الحبيبي، أما الغزير فيغسله.'] };
   else if (frost) feed = { status: 'caution', when: 'البوتاسيوم والأحماض الأمينية صباحاً، وتجنّب اليوريا الآن', headline: 'النيتروجين يدفع نموات طرية يضرّها الصقيع', reasons: ['البوتاسيوم قبل موجات البرد يقوّي النبات.'] };
   else if (heat) feed = { status: 'caution', when: 'مع رية الفجر، بنصف الجرعة المعتادة', headline: 'خفّف تركيز السماد في الحر لمنع ملوحة الجذور', reasons: ['اغسل الخطوط بماء نقي في آخر 10 دقائق من الري.'] };
   else feed = { status: 'optimal', when: 'مع رية الصباح (6:30 – 9:00)', headline: 'الحرارة والرطوبة مناسبتان لامتصاص السماد', reasons: ['أضف السماد في الثلث الأوسط من زمن الرية ثم اغسل بماء نظيف.'] };
@@ -226,7 +261,21 @@ function fieldWork(hours, now, sys, found, topoId) {
  * @param {{now: string, hours: object[]}} fc  from parseFarmHours
  * @param {{name?: string, topo: string, crops: {crop: string, system: string}[]}} farm
  */
-export function assess(fc, farm) {
+/**
+ * The rain the IMS stations near a farm measured: the middle of the readings within 15 km
+ * (two at least), when the readings are less than three hours old. Null otherwise.
+ */
+export function nearbyRain(obs, lat, lon, nowMs = Date.now()) {
+  const d = obs?.data ?? obs;
+  if (!d?.time || nowMs - Date.parse(d.time) > 3 * 3600_000) return null;
+  const km = (s) => Math.hypot((s.lat - lat) * 111, (s.lon - lon) * 111 * Math.cos((lat * Math.PI) / 180));
+  const near = (d.stations ?? []).filter((s) => s.rain24h != null && km(s) <= 15);
+  if (near.length < 2) return null;
+  const mid = (xs) => { const v = xs.filter((x) => x != null).sort((a, b) => a - b); return v.length ? v[Math.floor((v.length - 1) / 2)] : null; };
+  return { rain24h: mid(near.map((s) => s.rain24h)), rain1h: mid(near.map((s) => s.rain1h)), stations: near.length };
+}
+
+export function assess(fc, farm, observed = null) {
   const now = fc.now || fc.hours[0]?.time || '';
   const hours = fc.hours.slice(0, AHEAD);
   const topoId = farm.topo, topo = TOPO.get(topoId);
@@ -235,9 +284,18 @@ export function assess(fc, farm) {
 
   const found = new Set();
   const rain24 = hours.slice(0, 24).reduce((s, h) => s + h.precip, 0);
+  // Rain already fallen and falling now: the nearest stations' readings when there are any, else the model's.
+  const stationRain = observed?.rain24h != null;
+  const wet = {
+    past24: stationRain ? observed.rain24h : (fc.rainPast24 ?? 0),
+    raining: (stationRain ? (observed.rain1h ?? 0) >= 0.3 : false) || (fc.rainNow ?? 0) >= 0.2 || (hours[0]?.precip ?? 0) >= 0.3,
+    fromStations: stationRain,
+  };
+  const lastWet = [...hours].reverse().find((h) => h.precip >= 0.3);
+  wet.lastRain = lastWet?.time ?? (wet.raining || wet.past24 >= 2 ? now : null);
   const maxRainHour = Math.max(...hours.map((h) => h.precip));
   let frostFrom = null, frostTo = null, frostMin = null, windyFrost = false;
-  let gustMax = 0, heatPeak = null;
+  let gustMax = 0, heatPeak = null, windFrom = null, windTo = null, windPeak = null;
 
   const crops = farm.crops.map(({ crop, system }) => {
     const def = CROPS.get(crop), sys = SYSTEMS.get(system);
@@ -257,7 +315,12 @@ export function assess(fc, farm) {
         if (!heatPeak || h.temp > heatPeak.temp) heatPeak = h;
       }
       const g = gustAt(h, topoId);
-      if (g >= WIND_LIMIT[system]) { wind = true; gustMax = Math.max(gustMax, g); }
+      if (g >= WIND_LIMIT[system]) {
+        wind = true;
+        if (g > gustMax) { gustMax = g; windPeak = h.time; }
+        if (!windFrom || h.time < windFrom) windFrom = h.time;
+        if (!windTo || h.time > windTo) windTo = h.time;
+      }
     });
     if (frost) { found.add('frost'); frostMin = frostMin === null ? low : Math.min(frostMin, low); }
     if (heat) found.add('heat');
@@ -288,9 +351,24 @@ export function assess(fc, farm) {
       from: frostFrom, to: frostTo,
     });
   }
-  if (found.has('rain')) hazards.push({ type: 'rain', level: 'high', title: 'أمطار غزيرة على أرضك', text: `نحو ${Math.round(rain24)} ملم خلال 24 ساعة. جهّز المصارف${topoId === 'valley' ? '، فأرضك منخفضة تجمع السيول' : ''}.` });
-  if (found.has('wind')) hazards.push({ type: 'wind', level: 'high', title: 'رياح شديدة على أرضك', text: `هبّات قد تصل نحو ${Math.round(gustMax)} كم/س${topoId === 'peak' ? '، وأرضك على قمة مكشوفة' : ''}. تضرّ البلاستيك والغراس وتمنع الرش.` });
+  const rainSpan = rainWindow(hours, now);
+  if (found.has('rain')) hazards.push({ type: 'rain', level: 'high', title: 'أمطار غزيرة على أرضك', text: `نحو ${Math.round(rain24)} ملم خلال 24 ساعة${rainSpan ? `، ${rainSpan}` : ''}. جهّز المصارف${topoId === 'valley' ? '، فأرضك منخفضة تجمع السيول' : ''}.` });
+  if (found.has('wind')) {
+    const span = windFrom === windTo ? `نحو ${at(windFrom, now)}` : `من ${at(windFrom, now)} حتى ${until(windTo, now)}`;
+    hazards.push({
+      type: 'wind', level: 'high', title: 'رياح شديدة على أرضك',
+      text: `${span}، وأقوى الهبّات نحو ${Math.round(gustMax)} كم/س ${at(windPeak, now)}${topoId === 'peak' ? '، وأرضك على قمة مكشوفة' : ''}. تضرّ البلاستيك والغراس وتمنع الرش.`,
+      from: windFrom, to: windTo,
+    });
+  }
   if (found.has('heat')) hazards.push({ type: 'heat', level: 'warn', title: 'حرّ شديد على محاصيلك', text: `ذروة الحرارة نحو ${Math.round(heatPeak.temp)}° ${at(heatPeak.time, now)}، مع تبخّر عالٍ وإجهاد للأزهار.` });
+
+  // Rainy weather that is not heavy enough to be a danger still changes the field work.
+  if (!found.has('rain') && (wet.raining || wet.past24 + rain24 >= 3)) {
+    const fell = wet.past24 >= 0.5 ? `سقط نحو ${fmtMm(wet.past24)} ملم خلال 24 ساعة الماضية${wet.fromStations ? ' (بحسب أقرب محطات الرصد)' : ''}` : null;
+    const coming = rain24 >= 0.5 ? `ويُتوقع نحو ${fmtMm(rain24)} ملم${rainSpan ? ` ${rainSpan}` : ' خلال 24 ساعة'}` : 'ولا مطر يُذكر في الساعات القادمة';
+    hazards.push({ type: 'rain', level: 'warn', title: wet.raining ? 'تمطر الآن على أرضك' : 'أجواء ماطرة على أرضك', text: `${[fell, coming].filter(Boolean).join('، ')}. لا حاجة للري، وأجّل الرش والتسميد.` });
+  }
 
   // The night's curve of the plant temperature for the most sensitive crop at risk (or watched).
   let curve = null;
@@ -305,7 +383,8 @@ export function assess(fc, farm) {
 
   // The notification: the first hazard, once per hazard and night / day.
   let notify = null;
-  const first = hazards[0];
+  // Rainy weather that is no danger does not send a notification.
+  const first = hazards.find((h) => !(h.type === 'rain' && h.level === 'warn'));
   if (first) {
     const hit = crops.find((c) => c.threat === first.type) ?? crops.find((c) => c.threat);
     const def = CROPS.get(hit.crop);
@@ -325,13 +404,24 @@ export function assess(fc, farm) {
     hazards,
     curve,
     crops,
-    work: fieldWork(hours, now, farm.crops[0]?.system ?? 'open_field', found, topoId),
+    work: fieldWork(hours, now, farm.crops[0]?.system ?? 'open_field', found, topoId, wet),
+    rain: { past24: Math.round(wet.past24 * 10) / 10, next24: Math.round(rain24 * 10) / 10, raining: wet.raining, fromStations: wet.fromStations },
     notify,
   };
 }
 
 /** One decimal; below zero with a true minus kept left-to-right inside Arabic text («‎−1.5»). */
 const fmt = (v) => { const r = Math.round(v * 10) / 10; return r < 0 ? `\u200E\u2212${-r}` : String(r); };
+const fmtMm = (v) => (v >= 10 ? String(Math.round(v)) : String(Math.round(v * 10) / 10));
+/** "2026-12-05T00:00" + n hours, as a local "YYYY-MM-DDTHH:00". */
+const addHours = (t, n) => new Date(Date.parse(`${t.slice(0, 13)}:00:00Z`) + n * 3600_000).toISOString().slice(0, 13) + ':00';
+/** When the coming rain falls: "من اليوم 2:00 فجراً حتى غداً 6:00 صباحاً". */
+function rainWindow(hours, now) {
+  const wet = hours.filter((h) => h.precip >= 0.3);
+  if (!wet.length) return null;
+  const a = wet[0].time, b = wet.at(-1).time;
+  return a === b ? `نحو ${at(a, now)}` : `من ${at(a, now)} حتى ${until(b, now)}`;
+}
 const addHour = (t) => {
   const d = new Date(Date.parse(`${t.slice(0, 13)}:00:00Z`) + 3600_000).toISOString();
   return `${d.slice(0, 13)}:00`;

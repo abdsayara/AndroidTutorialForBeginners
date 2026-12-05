@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assess, plantTemp, parseCrops, parseFarmHours, catalog, hourLabel, farmUrl } from '../server/farm.js';
+import { assess, plantTemp, parseCrops, parseFarmHours, catalog, hourLabel, farmUrl, nearbyRain } from '../server/farm.js';
 import { CROP_CATALOG } from '../server/farm-data.js';
 
 /** 36 hours from 14:00 today, the temperature from fn(hour of day). */
@@ -101,4 +101,52 @@ test('hours read naturally in Arabic', () => {
   assert.equal(hourLabel('2026-12-04T06:00'), '6:00 صباحاً');
   assert.equal(hourLabel('2026-12-04T16:00'), '4:00 عصراً');
   assert.equal(hourLabel('2026-12-04T00:00'), '12:00 ليلاً');
+});
+
+test('a rainy low passing: no watering, spraying or feeding, even when little more rain is due', () => {
+  const tomato = { name: 'خاراس', topo: 'slope', crops: [{ crop: 'tomato', system: 'low_tunnel' }] };
+  // 9 mm fell yesterday and 1 mm/h is falling now, for three more hours.
+  const fc = { ...hours(() => 12, (h, i) => ({ precip: i < 3 ? 1 : 0, prob: i < 6 ? 80 : 20, cloud: 100 })), rainPast24: 9, rainNow: 1 };
+  const r = assess(fc, tomato);
+  const st = (k) => r.work.find((w) => w.key === k).status;
+  assert.equal(st('water'), 'postpone');
+  assert.equal(st('feed'), 'postpone');
+  assert.equal(st('spray'), 'postpone');
+  const rain = r.hazards.find((h) => h.type === 'rain');
+  assert.equal(rain.level, 'warn');
+  assert.match(rain.title, /تمطر الآن/);
+  assert.match(rain.text, /9 ملم/);
+  assert.equal(r.rain.raining, true);
+  // A rainy-weather note alone sends no notification.
+  assert.equal(r.notify, null);
+
+  // The stations' readings win over the model's.
+  const obs = assess({ ...fc, rainPast24: 0 }, tomato, { rain24h: 12, rain1h: 1.5 });
+  assert.equal(obs.rain.past24, 12);
+  assert.equal(obs.rain.fromStations, true);
+});
+
+test('light rain only: water less, not none', () => {
+  const r = assess({ ...hours(() => 14, (h, i) => ({ precip: i === 20 ? 2.5 : 0 })), rainPast24: 0 }, farm);
+  assert.equal(r.work.find((w) => w.key === 'water').status, 'caution');
+});
+
+test('strong wind says when it starts, ends and peaks', () => {
+  const r = assess(hours(() => 15, (h, i) => (i >= 6 && i <= 9 ? { wind: 30, gust: i === 8 ? 70 : 55 } : {})), farm);
+  const w = r.hazards.find((h) => h.type === 'wind');
+  assert.match(w.text, /^من اليوم 8:00 ليلاً حتى منتصف الليل، وأقوى الهبّات نحو \d+ كم\/س اليوم 10:00 ليلاً/);
+  assert.equal(w.from, '2026-12-04T20:00');
+  assert.equal(w.to, '2026-12-04T23:00');
+});
+
+test('the nearest fresh stations give the rain, old or lone readings do not', () => {
+  const now = Date.parse('2026-12-04T22:30:00Z');
+  const obs = { time: '2026-12-04T22:10:00.000Z', stations: [
+    { lat: 31.62, lon: 35.05, rain24h: 6.6, rain1h: 1 }, { lat: 31.6, lon: 35.1, rain24h: 13.7, rain1h: 2.2 },
+    { lat: 31.55, lon: 35.0, rain24h: 9, rain1h: 1.4 }, { lat: 32.8, lon: 35.0, rain24h: 40, rain1h: 5 },
+  ] };
+  assert.deepEqual(nearbyRain(obs, 31.61, 35.04, now), { rain24h: 9, rain1h: 1.4, stations: 3 });
+  assert.equal(nearbyRain(obs, 31.61, 35.04, now + 5 * 3600_000), null);
+  assert.equal(nearbyRain({ ...obs, stations: obs.stations.slice(3) }, 32.8, 35.0, now), null);
+  assert.match(farmUrl(32, 35), /past_hours=24/);
 });
