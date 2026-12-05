@@ -146,7 +146,7 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
     }
 
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { ScreenHeader("خرائط الطقس", "توقعات وقياسات · المصدر: IMS", onBack) }
+        item { ScreenHeader("خرائط الطقس", "توقعات وقياسات", onBack) }
         item {
             PillRow(WmTab.entries, tab, { if (it == WmTab.FORECAST) "خرائط التوقعات" else "خرائط القياسات" }) { tab = it; playing = false }
         }
@@ -277,6 +277,10 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
                     Text("قياسات محطات الطقس", fontSize = 12.sp, color = Pw.Muted)
                 }
             }
+        }
+        // The source, once, at the foot of the page.
+        item {
+            Text("المصدر: IMS", fontSize = 12.sp, color = Pw.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
     }
 }

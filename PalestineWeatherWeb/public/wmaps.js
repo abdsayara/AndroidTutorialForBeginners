@@ -127,12 +127,13 @@ export async function weatherMaps(el, ctx, cancelled) {
   let obsStale = null;
   const cities = ctx.cities;
 
-  el.innerHTML = `<div class="page wm-page">${header('خرائط الطقس', 'توقعات وقياسات · المصدر: IMS', { back: '/' })}
+  el.innerHTML = `<div class="page wm-page">${header('خرائط الطقس', 'توقعات وقياسات', { back: '/' })}
     <div class="pills even" role="tablist" aria-label="نوع الخرائط">
       <button class="pill" role="tab" data-action="tab" data-tab="fc">خرائط التوقعات</button>
       <button class="pill" role="tab" data-action="tab" data-tab="obs">خرائط القياسات</button>
     </div>
-    <div id="wm-slot">${spinner}</div></div>`;
+    <div id="wm-slot">${spinner}</div>
+    <p class="tiny muted center">المصدر: IMS</p></div>`;
   const slot = el.querySelector('#wm-slot');
   const stop = () => { clearInterval(timer); timer = null; };
   const setTabs = () => el.querySelectorAll('[data-action="tab"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
