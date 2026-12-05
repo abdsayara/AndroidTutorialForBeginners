@@ -996,7 +996,7 @@ html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [d
   --line: rgba(255, 255, 255, 0.20);
 }
 html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) :is(.hero, .hero[data-sky]) { background: rgba(4, 20, 36, 0.32); border-color: rgba(255, 255, 255, 0.22); }
-html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) :is(.next-prayer, .converter, .nowcast, .btn, .menu .badge, .rh) { background: rgba(4, 20, 36, 0.40); }
+html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) :is(.next-prayer, .converter, .btn, .menu .badge, .rh) { background: rgba(4, 20, 36, 0.40); }
 html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) .btn.primary { background: #fff; border-color: #fff; color: #17324A; }
 html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) :is(.alert-card, .banner) { background: rgba(70, 40, 0, 0.42); }
 html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [data-sky="fog"], [data-sky="snow"], [data-sky="dusk"], [data-sky="rain"], [data-sky="storm"]) .notice { background: rgba(4, 20, 36, 0.40); }
@@ -1269,6 +1269,8 @@ html:root[data-theme="light"] .link-btn.danger { color: var(--red); }
 .radar { display: flex; flex-direction: column; gap: 8px; }
 .radar-eta { display: flex; flex-wrap: wrap; gap: 6px; }
 .radar-eta span { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: rgba(127, 127, 127, 0.16); }
+/* On the sky, as in the app: white glass (Pw.Muted at 16%). */
+html:root .radar-eta span { background: rgba(255, 255, 255, 0.15); }
 
 /* the currency page: the shekel today, gold, fuel */
 .mk-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
@@ -1392,3 +1394,9 @@ html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [d
 .ad-google { padding: 8px 10px; gap: 4px; }
 .ad-google:has(ins[data-ad-status="unfilled"]) { display: none; }
 .ad-slot + .ad-slot { margin-top: 12px; }
+
+/* The coming hours: frosted glass over the sky, as light as the app's, not a dark tile. */
+html:root:not([data-theme="light"]) .hour:not(.now) {
+  background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass);
+}
