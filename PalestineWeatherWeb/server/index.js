@@ -129,6 +129,15 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       });
     });
   };
+  // One table per model and grid cell, fetched every three hours at most.
+  const modelTable = async (p, model) => {
+    if (!EC.MODELS[model]) throw new HttpError(400, 'unknown model');
+    const key = `table_${model}_${EC.cell(p.lat)}_${EC.cell(p.lon)}`;
+    const r = await cache.get(key, 3 * 3600, costly(async () => EC.parseEcmwf(await cache.json(EC.ecmwfUrl(p.lat, p.lon, model)))));
+    // Rows already past drop out between refreshes.
+    const from = Date.now() - 6 * 3600e3;
+    return { ...r, data: { source: model.toUpperCase(), ...r.data, rows: r.data.rows.filter((x) => Date.parse(x.time) >= from) }, cdnSeconds: 1800 };
+  };
   const imsMaps = new Map();
   // One IMS map picture (forecast, rain forecast or synoptic), passed through and kept in memory.
   const imsMap = async (p) => {
@@ -476,15 +485,10 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     '/api/nowcast-areas': async () => ({ ...(await nowcastAreas()), cdnSeconds: 120 }),
 
     // Farm alerts (مزرعتي): what the setup offers, and one farm's next day and a half.
-    // «جدول ECMWF»: the European model for a place, every six hours for a week (one table per grid cell).
-    '/api/ecmwf-table': async (q) => {
-      const p = requirePlace(q);
-      const key = `ecmwf_${EC.cell(p.lat)}_${EC.cell(p.lon)}`;
-      const r = await cache.get(key, 3 * 3600, costly(async () => EC.parseEcmwf(await cache.json(EC.ecmwfUrl(p.lat, p.lon)))));
-      // Rows already past drop out between refreshes.
-      const from = Date.now() - 6 * 3600e3;
-      return { ...r, data: { source: 'ECMWF', ...r.data, rows: r.data.rows.filter((x) => Date.parse(x.time) >= from) }, cdnSeconds: 1800 };
-    },
+    // «جدول ECMWF» / «جدول GFS»: a model's table for a place, every six hours for a week.
+    '/api/model-table': async (q) => modelTable(requirePlace(q), q.get('model') ?? 'ecmwf'),
+    // The first name of the route, kept for the apps already installed.
+    '/api/ecmwf-table': async (q) => modelTable(requirePlace(q), 'ecmwf'),
 
     '/api/farm-catalog': async () => ({ data: FARM.catalog(), cdnSeconds: 86400 }),
 

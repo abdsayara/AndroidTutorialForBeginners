@@ -1,7 +1,12 @@
-// «جدول ECMWF»: the European Centre's model (IFS) for one place, every six hours for a week, in
+// «جدول ECMWF» and «جدول GFS»: the European Centre's model (IFS) or the American one (NOAA's GFS)
+// for one place, every six hours for a week, in
 // the shape of the classic model text table: the temperature at 2 m and at 850 mb, the pressure,
 // the humidity at the ground and at 700 mb, the rain added up from the start, the height of the
-// 500 mb level and the 1000–500 mb thickness. ECMWF's open data is CC BY 4.0: the page names it.
+// 500 mb level and the 1000–500 mb thickness. ECMWF's open data is CC BY 4.0 and GFS is public
+// domain (NOAA): the page names the source.
+
+/** The models: Open-Meteo's name for each. */
+export const MODELS = { ecmwf: 'ecmwf_ifs025', gfs: 'gfs_global' };
 
 export const VARS = [
   'temperature_2m', 'temperature_850hPa', 'pressure_msl', 'relative_humidity_2m', 'relative_humidity_700hPa',
@@ -11,9 +16,9 @@ export const VARS = [
 /** The model's grid is about 9 km: places this close share one table (and one request). */
 export const cell = (v) => Math.round(v * 10) / 10;
 
-export function ecmwfUrl(lat, lon) {
+export function ecmwfUrl(lat, lon, model = 'ecmwf') {
   return `https://api.open-meteo.com/v1/forecast?latitude=${cell(lat)}&longitude=${cell(lon)}` +
-    `&models=ecmwf_ifs025&hourly=${VARS.join(',')}&forecast_days=8&past_hours=6&timezone=GMT`;
+    `&models=${MODELS[model]}&hourly=${VARS.join(',')}&forecast_days=8&past_hours=6&timezone=GMT`;
 }
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);

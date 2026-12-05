@@ -99,10 +99,10 @@ object WeatherMapsRepository {
         val rain: Double?, val total: Double?, val h500: Double?, val thick: Double?,
     )
 
-    /** The European model (ECMWF) for a place, every six hours for a week. */
-    suspend fun ecmwf(lat: Double, lon: Double): Fetched<List<EcRow>> {
+    /** A model's table (`ecmwf` or `gfs`) for a place, every six hours for a week. */
+    suspend fun modelTable(model: String, lat: Double, lon: Double): Fetched<List<EcRow>> {
         val q = "lat=${"%.3f".format(java.util.Locale.US, lat)}&lon=${"%.3f".format(java.util.Locale.US, lon)}"
-        return Http.get("${PlacesRepository.API}/ecmwf-table?$q", "ecmwf_table").map { body ->
+        return Http.get("${PlacesRepository.API}/model-table?model=$model&$q", "table_$model").map { body ->
             JSONObject(body).getJSONObject("data").optJSONArray("rows").list {
                 EcRow(
                     Instant.parse(it.getString("time")), it.dbl("t2m"), it.dbl("t850"), it.dbl("pressure"), it.dbl("rh"), it.dbl("rh700"),

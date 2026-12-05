@@ -106,7 +106,7 @@ private fun colorFor(legend: Legend, v: Double): Color {
 }
 private fun inkOn(c: Color) = if (0.299f * c.red + 0.587f * c.green + 0.114f * c.blue > 0.59f) Color(0xFF0D1B2A) else Color.White
 
-private enum class WmTab(val label: String) { FORECAST("خرائط التوقعات"), OBS("خرائط القياسات"), ECMWF("جدول ECMWF") }
+private enum class WmTab(val label: String) { FORECAST("خرائط التوقعات"), OBS("خرائط القياسات"), TABLES("جداول النماذج") }
 
 private data class ObsLayer(val id: String, val name: String, val legend: String, val gauges: Boolean, val value: (Station) -> Double?, val text: (Double) -> String)
 private fun one(v: Double) = if (v >= 10) v.roundToInt().toString() else String.format(Locale.US, "%.1f", v).removeSuffix(".0")
@@ -148,9 +148,10 @@ fun WeatherMapsScreen(city: ps.weather.data.City, onBack: () -> Unit) {
         if (needObs) WeatherMapsRepository.observations().map<WeatherMapsRepository.Obs?> { it } else ps.weather.data.Fetched(null, false, 0L)
     }
 
-    val needEc = tab == WmTab.ECMWF
-    val (ecLoad, ecRetry) = rememberLoad("ecmwf", city.id, needEc) {
-        if (needEc) WeatherMapsRepository.ecmwf(city.lat, city.lon) else ps.weather.data.Fetched(emptyList(), false, 0L)
+    val needEc = tab == WmTab.TABLES
+    var model by rememberSaveable { mutableStateOf("ecmwf") }
+    val (ecLoad, ecRetry) = rememberLoad("model_table", city.id, needEc, model) {
+        if (needEc) WeatherMapsRepository.modelTable(model, city.lat, city.lon) else ps.weather.data.Fetched(emptyList(), false, 0L)
     }
 
     PullRefresh(
@@ -305,11 +306,14 @@ fun WeatherMapsScreen(city: ps.weather.data.City, onBack: () -> Unit) {
                 }
             }
             if (needEc) item {
-                LoadBox(ecLoad, ecRetry) { rows -> MapCard { EcmwfTable(city.name, rows) } }
+                PillRow(listOf("ecmwf", "gfs"), model, { it.uppercase() }) { model = it }
+            }
+            if (needEc) item {
+                LoadBox(ecLoad, ecRetry) { rows -> MapCard { EcmwfTable(city.name, model, rows) } }
             }
             // The source, once, at the foot of the page: IMS's maps, or ECMWF's table.
             item {
-                Text(if (needEc) "المصدر: ECMWF" else "المصدر: IMS", fontSize = 12.sp, color = Pw.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(if (needEc) "المصدر: ${model.uppercase()}" else "المصدر: IMS", fontSize = 12.sp, color = Pw.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -422,7 +426,7 @@ private fun LegendBar(legend: Legend) {
     }
 }
 
-// ---------------------------------------------------------------- «جدول ECMWF»
+// ---------------------------------------------------------------- «جداول النماذج»: ECMWF and GFS
 
 private val EC_COLUMNS = listOf(
     "الحرارة" to "2 م", "حرارة 850" to "~1.5 كم", "الضغط" to "ملّيبار", "الرطوبة" to "٪", "رطوبة 700" to "~3 كم ٪",
@@ -431,10 +435,11 @@ private val EC_COLUMNS = listOf(
 
 /** The ECMWF table: the hour column stays put, the values scroll sideways together (one scroll for every day). */
 @Composable
-private fun EcmwfTable(place: String, rows: List<WeatherMapsRepository.EcRow>) {
+private fun EcmwfTable(place: String, model: String, rows: List<WeatherMapsRepository.EcRow>) {
+    val gfs = model == "gfs"
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(place, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-        Text("النموذج الأوروبي، كل 6 ساعات لأسبوع", fontSize = 12.sp, color = Pw.Muted)
+        Text("${if (gfs) "النموذج الأمريكي (GFS)" else "النموذج الأوروبي (ECMWF)"}، كل 6 ساعات لأسبوع", fontSize = 12.sp, color = Pw.Muted)
     }
     if (rows.isEmpty()) { Text("الجدول غير متاح الآن.", color = Pw.Muted); return }
     val scroll = androidx.compose.foundation.rememberScrollState()
@@ -478,5 +483,9 @@ private fun EcmwfTable(place: String, rows: List<WeatherMapsRepository.EcRow>) {
     Text("اسحب الجدول يميناً ويساراً لرؤية بقية الأعمدة.", fontSize = 12.sp, color = Pw.Muted)
     Text("الحرارة على ارتفاع مترين، وحرارة 850 على ارتفاع نحو 1.5 كم (مستوى 850 ملّيبار): هبوطها تحت الصفر يعني كتلة هوائية باردة. الضغط عند سطح البحر. رطوبة 700 على ارتفاع نحو 3 كم: ارتفاعها مع المطر يعني منخفضاً نشطاً.", fontSize = 12.sp)
     Text("المطر المتراكم مجموع المطر منذ أول سطر في الجدول. ارتفاع 500 ارتفاع مستوى 500 ملّيبار بالديكامتر (نحو 5.5 كم): انخفاضه يعني أن منخفضاً علوياً يقترب. السماكة بين مستويي 1000 و500 ملّيبار: كلما قلّت كان الجو أبرد، وما دون 540 تقريباً (بالأزرق) يدلّ على هواء بارد جداً قد يسمح بتساقط الثلج على المرتفعات.", fontSize = 12.sp)
-    Text("بيانات المركز الأوروبي للتنبؤات الجوية المتوسطة المدى (رخصة CC BY 4.0) عبر Open-Meteo، لأقرب نقطة من شبكة النموذج.", fontSize = 12.sp, color = Pw.Muted)
+    Text(
+        (if (gfs) "بيانات نموذج GFS من الإدارة الوطنية الأمريكية للمحيطات والغلاف الجوي (NOAA، ملك عام)" else "بيانات المركز الأوروبي للتنبؤات الجوية المتوسطة المدى (رخصة CC BY 4.0)") +
+            " عبر Open-Meteo، لأقرب نقطة من شبكة النموذج.",
+        fontSize = 12.sp, color = Pw.Muted,
+    )
 }

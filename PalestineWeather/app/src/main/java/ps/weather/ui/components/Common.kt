@@ -184,7 +184,8 @@ fun PillButton(text: String, selected: Boolean, modifier: Modifier = Modifier, o
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+            // A long name in a narrow pill takes two lines rather than being cut.
+            text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = TextAlign.Center, lineHeight = 17.sp,
             color = if (selected) Pw.OnSelected else Pw.Ink,
         )
     }

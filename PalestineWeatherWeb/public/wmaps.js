@@ -140,7 +140,7 @@ export async function weatherMaps(el, ctx, cancelled) {
     <div class="pills even" role="tablist" aria-label="نوع الخرائط">
       <button class="pill" role="tab" data-action="tab" data-tab="fc">خرائط التوقعات</button>
       <button class="pill" role="tab" data-action="tab" data-tab="obs">خرائط القياسات</button>
-      <button class="pill" role="tab" data-action="tab" data-tab="ec">جدول ECMWF</button>
+      <button class="pill" role="tab" data-action="tab" data-tab="ec">جداول النماذج</button>
     </div>
     <div id="wm-slot">${spinner}</div>
     <p class="tiny muted center" id="wm-source">المصدر: IMS</p></div>`;
@@ -257,11 +257,20 @@ export async function weatherMaps(el, ctx, cancelled) {
 
   // ---------------------------------------------------------------- the ECMWF table
 
-  let ec = null;
-  let ecStale = null;
+  // The tables of two models: the European (ECMWF) and the American (GFS).
+  const TABLES = {
+    ecmwf: { name: 'ECMWF', long: 'النموذج الأوروبي', source: 'بيانات المركز الأوروبي للتنبؤات الجوية المتوسطة المدى (رخصة CC BY 4.0)' },
+    gfs: { name: 'GFS', long: 'النموذج الأمريكي', source: 'بيانات نموذج GFS من الإدارة الوطنية الأمريكية للمحيطات والغلاف الجوي (NOAA، ملك عام)' },
+  };
+  let model = q.get('model') === 'gfs' ? 'gfs' : 'ecmwf';
+  const ec = {};
+  const ecStale = {};
   function drawEcmwf() {
-    const rows = ec?.rows ?? [];
-    if (!rows.length) { slot.innerHTML = '<div class="empty">الجدول غير متاح الآن.</div>'; return; }
+    const m = TABLES[model];
+    const pills = `<div class="pills even" role="tablist" aria-label="النموذج">${Object.entries(TABLES).map(([id, t]) =>
+      `<button class="pill" role="tab" data-action="ecmodel" data-m="${id}" aria-selected="${id === model}">${esc(t.name)}</button>`).join('')}</div>`;
+    const rows = ec[model]?.rows ?? [];
+    if (!rows.length) { slot.innerHTML = `${pills}<div class="empty">الجدول غير متاح الآن.</div>`; return; }
     const v = (x, d = '—') => (x == null ? d : esc(String(Math.round(x * 10) / 10)));
     let day = '';
     const body = rows.map((r) => {
@@ -275,8 +284,8 @@ export async function weatherMaps(el, ctx, cancelled) {
       return `${head}<tr><th scope="row">${esc(F.hourLabel(l))}</th><td>${v(r.t2m)}°</td><td>${v(r.t850)}°</td><td>${v(r.pressure)}</td><td>${v(r.rh)}</td><td>${v(r.rh700)}</td>
         <td${r.rain > 0 ? ' class="ec-wet"' : ''}>${r.rain == null ? '' : v(r.rain)}</td><td>${v(r.total)}</td><td>${v(r.h500)}</td><td${cold}>${v(r.thick)}</td></tr>`;
     }).join('');
-    slot.innerHTML = `${ecStale ?? ''}<section class="card wm-card">
-      <div class="wm-when"><b>${esc(ctx.city?.name ?? '')}</b><span class="tiny">النموذج الأوروبي، كل 6 ساعات لأسبوع</span></div>
+    slot.innerHTML = `${ecStale[model] ?? ''}${pills}<section class="card wm-card">
+      <div class="wm-when"><b>${esc(ctx.city?.name ?? '')}</b><span class="tiny">${esc(m.long)} (${esc(m.name)})، كل 6 ساعات لأسبوع</span></div>
       <div class="ec-wrap"><table class="ec-table">
         <thead><tr><th>الساعة</th><th>الحرارة</th><th>حرارة 850</th><th>الضغط</th><th>الرطوبة</th><th>رطوبة 700</th><th>مطر 6 س</th><th>مطر متراكم</th><th>ارتفاع 500</th><th>السماكة</th></tr>
         <tr class="ec-units"><th></th><th>2 م</th><th>~1.5 كم</th><th>ملّيبار</th><th>٪</th><th>~3 كم ٪</th><th>ملم</th><th>ملم</th><th>ديكامتر</th><th>1000–500</th></tr></thead>
@@ -284,7 +293,7 @@ export async function weatherMaps(el, ctx, cancelled) {
       <p class="tiny muted">اسحب الجدول يميناً ويساراً لرؤية بقية الأعمدة.</p>
       <p class="tiny"><b>الحرارة</b> على ارتفاع مترين، و<b>حرارة 850</b> على ارتفاع نحو 1.5 كم (مستوى 850 ملّيبار): هبوطها تحت الصفر يعني كتلة هوائية باردة. <b>الضغط</b> عند سطح البحر. <b>رطوبة 700</b> على ارتفاع نحو 3 كم: ارتفاعها مع المطر يعني منخفضاً نشطاً.</p>
       <p class="tiny"><b>المطر المتراكم</b> مجموع المطر منذ أول سطر في الجدول. <b>ارتفاع 500</b> ارتفاع مستوى 500 ملّيبار بالديكامتر (نحو 5.5 كم): انخفاضه يعني أن منخفضاً علوياً يقترب. <b>السماكة</b> بين مستويي 1000 و500 ملّيبار: كلما قلّت كان الجو أبرد، وما دون 540 تقريباً (بالأزرق) يدلّ على هواء بارد جداً قد يسمح بتساقط الثلج على المرتفعات.</p>
-      <p class="tiny wm-src">بيانات المركز الأوروبي للتنبؤات الجوية المتوسطة المدى (رخصة CC BY 4.0) عبر Open-Meteo، لأقرب نقطة من شبكة النموذج.</p>
+      <p class="tiny wm-src">${esc(m.source)} عبر Open-Meteo، لأقرب نقطة من شبكة النموذج.</p>
     </section>`;
   }
 
@@ -293,7 +302,7 @@ export async function weatherMaps(el, ctx, cancelled) {
   async function draw() {
     stop();
     setTabs();
-    history.replaceState(null, '', tab !== 'fc' ? `/weather-maps?tab=${tab}` : `/weather-maps?layer=${encodeURIComponent(fcLayer)}`);
+    history.replaceState(null, '', tab === 'ec' ? `/weather-maps?tab=ec&model=${model}` : tab === 'obs' ? '/weather-maps?tab=obs' : `/weather-maps?layer=${encodeURIComponent(fcLayer)}`);
     // The synoptic maps come with the forecast's data.
     const needFc = tab === 'fc' || obsLayer === 'synoptic';
     try {
@@ -303,11 +312,11 @@ export async function weatherMaps(el, ctx, cancelled) {
         if (cancelled()) return;
         fc = r.data; fcStale = staleBanner(r);
       }
-      if (tab === 'ec' && !ec) {
+      if (tab === 'ec' && !ec[model]) {
         slot.innerHTML = spinner;
-        const r = await api(`/api/ecmwf-table?${ctx.placeQuery()}`);
+        const r = await api(`/api/model-table?model=${model}&${ctx.placeQuery()}`);
         if (cancelled()) return;
-        ec = r.data; ecStale = staleBanner(r);
+        ec[model] = r.data; ecStale[model] = staleBanner(r);
       }
       if (tab === 'obs' && !obs) {
         slot.innerHTML = spinner;
@@ -320,7 +329,7 @@ export async function weatherMaps(el, ctx, cancelled) {
       return;
     }
     // The source once, at the foot of the page: IMS's maps, or ECMWF's table.
-    el.querySelector('#wm-source').textContent = tab === 'ec' ? 'المصدر: ECMWF' : 'المصدر: IMS';
+    el.querySelector('#wm-source').textContent = tab === 'ec' ? `المصدر: ${TABLES[model].name}` : 'المصدر: IMS';
     if (tab === 'fc') drawForecast(); else if (tab === 'ec') drawEcmwf(); else drawObs();
   }
 
@@ -337,7 +346,8 @@ export async function weatherMaps(el, ctx, cancelled) {
       t.innerHTML = icon('pause', 20); t.setAttribute('aria-label', 'إيقاف');
       timer = setInterval(() => show((frame + 1) % l.frames.length), 700);
     },
-    retry: () => { fc = null; obs = null; ec = null; draw(); },
+    ecmodel: (t) => { model = t.dataset.m; draw(); },
+    retry: () => { fc = null; obs = null; delete ec[model]; draw(); },
   });
   draw();
   return () => { stop(); off(); };
