@@ -1396,7 +1396,9 @@ html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [d
 .ad-slot + .ad-slot { margin-top: 12px; }
 
 /* The coming hours: frosted glass over the sky, as light as the app's, not a dark tile. */
-html:root:not([data-theme="light"]) .hour:not(.now) {
-  background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.16);
-  -webkit-backdrop-filter: var(--glass); backdrop-filter: var(--glass);
+html:root:not([data-theme="light"]) .hour:not(.now) { background: rgba(255, 255, 255, 0.10); border: 1px solid rgba(255, 255, 255, 0.16); }
+/* Clear glass, as in the app: no blur on what sits on the page, so the falling rain and the
+   clouds show through every card. Only the bar at the bottom stays frosted, to read over the page. */
+html:root:not([data-theme="light"]) :is(.card, .tile, .mini, .hero, .cp, .next-prayer, .converter, .search, .pill, .icon-btn, .menu a, .hour) {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
 }
