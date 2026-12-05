@@ -83,6 +83,51 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     const p = pos ?? await imsStations();
     return cache.get('ims_obs', 600, async () => WM.parseObservations(await cache.json(WM.OBS_URL), p.data));
   };
+  // Our weather stations («محطات الطقس»): «طقس الوطن»'s, ours, and Weather Underground's.
+  const ourStations = () => {
+    return cache.get('watan_stations', 300, async () => {
+      // The list of stations changes rarely; their readings every few minutes.
+      const watanList = (await cache.get('watan_station_list', 86400, async () => W.parseStations(await cache.text(W.STATIONS_URL)))).data;
+      // Our own stations after «طقس الوطن»'s; one its list already carries takes our name and fallback.
+      const ours = (s) => WU.EXTRA_STATIONS.find((x) => x.id === s.id);
+      const list = [
+        ...watanList.map((s) => (ours(s) ? { ...s, ...ours(s), sticker: s.sticker } : s)),
+        ...WU.EXTRA_STATIONS.filter((x) => !watanList.some((s) => s.id === x.id)),
+      ];
+      const key = process.env.WU_API_KEY;
+      return Promise.all(list.map(async (s) => {
+        // «طقس الوطن» writes «owner - place»; our own stations carry their name as it is.
+        const station = { id: s.id, name: ours(s) ? s.name : W.stationName(s.name), sticker: s.sticker ?? null };
+        try {
+          if (s.kind === 'weatherlink') return { ...station, now: W.parseWeatherlink(await cache.json(W.weatherlinkUrl(s.id))) };
+          const [values, stats] = await Promise.all(W.weathercloudUrls(s.id).map((u, i) => cache.json(u, W.WEATHERCLOUD_HEADERS).catch((err) => (i ? {} : Promise.reject(err)))));
+          return { ...station, now: W.parseWeathercloud(values, stats) };
+        } catch (err) {
+          // A station also on Weather Underground: its readings from there when Weathercloud fails.
+          if (s.wu && key) {
+            try {
+              const [cur, day] = await Promise.all([cache.json(WU.currentUrl(s.wu, key)), cache.json(WU.todayUrl(s.wu, key)).catch(() => ({}))]);
+              return { ...station, now: WU.parseWu(cur, day) };
+            } catch { /* fall through to no readings */ }
+          }
+          return { ...station, now: null, error: err.message };
+        }
+      })).then(async (watan) => {
+        // Weather Underground stations, when we have our own key for their API.
+        const wu = await Promise.all(WU.WU_STATIONS.map(async (s) => {
+          const station = { id: `wu-${s.id}`, name: s.name, sticker: null };
+          if (!key) return { ...station, now: null, error: 'no WU_API_KEY' };
+          try {
+            const [cur, day] = await Promise.all([cache.json(WU.currentUrl(s.id, key)), cache.json(WU.todayUrl(s.id, key)).catch(() => ({}))]);
+            return { ...station, now: WU.parseWu(cur, day) };
+          } catch (err) {
+            return { ...station, now: null, error: err.message };
+          }
+        }));
+        return [...watan, ...wu];
+      });
+    });
+  };
   const imsMaps = new Map();
   // One IMS map picture (forecast, rain forecast or synoptic), passed through and kept in memory.
   const imsMap = async (p) => {
@@ -400,7 +445,12 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
         imsObservations(pos),
         rainPos ? cache.get('ims_rain', 3600, async () => WM.parseRain(await cache.json(WM.RAIN_URL), rainPos.data)).catch(() => null) : null,
       ]);
-      return { data: { source: 'IMS', now: obs.data, rain: rain?.data ?? null, legends: WM.LEGENDS }, fetchedAt: obs.fetchedAt, stale: obs.stale, cdnSeconds: 600 };
+      // Our own stations' rain joins the rain maps, when their readings come within a few seconds.
+      const ours = await Promise.race([
+        ourStations().then((r) => WM.ourRain(r.data)).catch(() => []),
+        new Promise((ok) => setTimeout(() => ok([]), 4000)),
+      ]);
+      return { data: { source: 'IMS', now: obs.data, rain: rain?.data ?? null, ours, legends: WM.LEGENDS }, fetchedAt: obs.fetchedAt, stale: obs.stale, cdnSeconds: 600 };
     },
 
     // One IMS map picture, passed through: only pictures under IMS's map folders.
@@ -453,51 +503,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       return { ...r, cdnSeconds: 3600 };
     },
 
-    '/api/stations': async () => {
-      const r = await cache.get('watan_stations', 300, async () => {
-        // The list of stations changes rarely; their readings every few minutes.
-        const watanList = (await cache.get('watan_station_list', 86400, async () => W.parseStations(await cache.text(W.STATIONS_URL)))).data;
-        // Our own stations after «طقس الوطن»'s; one its list already carries takes our name and fallback.
-        const ours = (s) => WU.EXTRA_STATIONS.find((x) => x.id === s.id);
-        const list = [
-          ...watanList.map((s) => (ours(s) ? { ...s, ...ours(s), sticker: s.sticker } : s)),
-          ...WU.EXTRA_STATIONS.filter((x) => !watanList.some((s) => s.id === x.id)),
-        ];
-        const key = process.env.WU_API_KEY;
-        return Promise.all(list.map(async (s) => {
-          // «طقس الوطن» writes «owner - place»; our own stations carry their name as it is.
-          const station = { id: s.id, name: ours(s) ? s.name : W.stationName(s.name), sticker: s.sticker ?? null };
-          try {
-            if (s.kind === 'weatherlink') return { ...station, now: W.parseWeatherlink(await cache.json(W.weatherlinkUrl(s.id))) };
-            const [values, stats] = await Promise.all(W.weathercloudUrls(s.id).map((u, i) => cache.json(u, W.WEATHERCLOUD_HEADERS).catch((err) => (i ? {} : Promise.reject(err)))));
-            return { ...station, now: W.parseWeathercloud(values, stats) };
-          } catch (err) {
-            // A station also on Weather Underground: its readings from there when Weathercloud fails.
-            if (s.wu && key) {
-              try {
-                const [cur, day] = await Promise.all([cache.json(WU.currentUrl(s.wu, key)), cache.json(WU.todayUrl(s.wu, key)).catch(() => ({}))]);
-                return { ...station, now: WU.parseWu(cur, day) };
-              } catch { /* fall through to no readings */ }
-            }
-            return { ...station, now: null, error: err.message };
-          }
-        })).then(async (watan) => {
-          // Weather Underground stations, when we have our own key for their API.
-          const wu = await Promise.all(WU.WU_STATIONS.map(async (s) => {
-            const station = { id: `wu-${s.id}`, name: s.name, sticker: null };
-            if (!key) return { ...station, now: null, error: 'no WU_API_KEY' };
-            try {
-              const [cur, day] = await Promise.all([cache.json(WU.currentUrl(s.id, key)), cache.json(WU.todayUrl(s.id, key)).catch(() => ({}))]);
-              return { ...station, now: WU.parseWu(cur, day) };
-            } catch (err) {
-              return { ...station, now: null, error: err.message };
-            }
-          }));
-          return [...watan, ...wu];
-        });
-      });
-      return { ...r, cdnSeconds: 120 };
-    },
+    '/api/stations': async () => ({ ...(await ourStations()), cdnSeconds: 120 }),
 
     // Checkpoints and roads from public Telegram channels; posts arrive every few minutes.
     '/api/roads': async () => {

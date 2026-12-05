@@ -1338,6 +1338,11 @@ html:root .radar-eta span { background: rgba(255, 255, 255, 0.15); }
 .wm-city text { font-size: 4.1px; font-weight: 600; fill: #0d1b2a; paint-order: stroke; stroke: rgba(255,255,255,.85); stroke-width: .9px; text-anchor: start; direction: rtl; }
 .wm-st rect { stroke: rgba(13,27,42,.55); stroke-width: .25; }
 .wm-st text { font-size: 2.7px; font-weight: 700; text-anchor: middle; direction: ltr; }
+/* Our own stations: a white ring, so they read apart from IMS's. */
+.wm-ours rect { stroke: #fff; stroke-width: .6; }
+.wm-ours line { stroke: #fff; stroke-width: .35; }
+.wm-ours circle { fill: #fff; }
+.wm-ours-key { display: inline-block; width: 14px; height: 9px; border-radius: 5px; border: 2px solid #fff; background: #0c93ff; vertical-align: middle; }
 .wm-player { display: flex; align-items: center; gap: 10px; direction: rtl; }
 .wm-player input[type="range"] { flex: 1; accent-color: #FFD27A; direction: ltr; transform: scaleX(-1); }
 .wm-legend { display: flex; flex-direction: column; gap: 4px; }

@@ -236,6 +236,8 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
                 val o = OBS.first { it.id == obsLayer }
                 val stations = if (o.gauges) obs.gauges else obs.stations
                 val legend = obs.legends[o.legend]
+                // Our own stations' rain today, on the 24-hour rain map.
+                val ours = if (o.id == "rain24") obs.ours.mapNotNull { s -> s.today?.takeIf { it > 0 }?.let { s to it } } else emptyList()
                 MapCard {
                     val next = obs.rainDate?.let { runCatching { LocalDate.parse(it).plusDays(1) }.getOrNull() }
                     val day = obs.rainDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -255,25 +257,37 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
                         val measurer = rememberTextMeasurer()
                         PalestineCanvas(land = true) { cityBoxes, pxToUnits ->
                             val placed = cityBoxes.toMutableList()
-                            stations.mapNotNull { s -> o.value(s)?.let { Triple(s, it, px(s.lat, s.lon)) } }
-                                .filter { (_, _, p) -> p.x > VX + 2 && p.x < VX + VW - 2 && p.y > VY + 3 && p.y < VY + VH - 2 }
-                                .sortedByDescending { it.second }
-                                .forEach { (_, v, p) ->
-                                    val box = floatArrayOf(p.x - 3.2f, p.y - 2f, p.x + 3.2f, p.y + 2f)
-                                    if (placed.any { overlaps(it, box) }) return@forEach
-                                    placed += box
-                                    val c = colorFor(legend, v)
-                                    drawRoundRect(c, Offset(p.x - 3.1f, p.y - 1.9f), Size(6.2f, 3.8f), androidx.compose.ui.geometry.CornerRadius(1.9f))
-                                    val label = measurer.measure(o.text(v), TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = inkOn(c)))
-                                    // Text is measured in pixels; the map is drawn in map units.
-                                    withTransform({ scale(pxToUnits, pxToUnits, p) }) {
-                                        drawText(label, topLeft = Offset(p.x - label.size.width / 2f, p.y - label.size.height / 2f))
-                                    }
+                            val inView = { p: Offset -> p.x > VX + 2 && p.x < VX + VW - 2 && p.y > VY + 3 && p.y < VY + VH - 2 }
+                            // Our own stations first (outlined in white), then IMS's, the largest values first.
+                            val list = ours.map { (s, v) -> Triple(true, v, px(s.lat, s.lon)) } +
+                                stations.mapNotNull { s -> o.value(s)?.let { Triple(false, it, px(s.lat, s.lon)) } }.sortedByDescending { it.second }
+                            list.filter { inView(it.third) }.forEach { (mine, v, p) ->
+                                // IMS's stations are thinned out; ours move beside a name or a neighbour, with a line to their place.
+                                val at = (if (mine) NUDGES else NUDGES.take(1)).map { Offset(p.x + it.first, p.y + it.second) }
+                                    .firstOrNull { q -> placed.none { overlaps(it, floatArrayOf(q.x - 3.2f, q.y - 2f, q.x + 3.2f, q.y + 2f)) } }
+                                    ?: return@forEach
+                                placed += floatArrayOf(at.x - 3.2f, at.y - 2f, at.x + 3.2f, at.y + 2f)
+                                val c = colorFor(legend, v)
+                                if (mine && at != p) {
+                                    drawLine(Color.White, p, at, strokeWidth = 0.35f)
+                                    drawCircle(Color.White, 0.7f, p)
                                 }
+                                drawRoundRect(c, Offset(at.x - 3.1f, at.y - 1.9f), Size(6.2f, 3.8f), androidx.compose.ui.geometry.CornerRadius(1.9f))
+                                if (mine) drawRoundRect(Color.White, Offset(at.x - 3.1f, at.y - 1.9f), Size(6.2f, 3.8f), androidx.compose.ui.geometry.CornerRadius(1.9f), style = androidx.compose.ui.graphics.drawscope.Stroke(0.6f))
+                                val label = measurer.measure(o.text(v), TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = inkOn(c)))
+                                // Text is measured in pixels; the map is drawn in map units.
+                                withTransform({ scale(pxToUnits, pxToUnits, at) }) {
+                                    drawText(label, topLeft = Offset(at.x - label.size.width / 2f, at.y - label.size.height / 2f))
+                                }
+                            }
                         }
                         LegendBar(legend)
                     }
                     Text(OBS_NOTES[o.id] ?: "", fontSize = 12.sp)
+                    if (ours.isNotEmpty()) Text(
+                        "محطات الطقس في التطبيق (بإطار أبيض): مطر اليوم منذ منتصف الليل (" + ours.joinToString("، ") { it.first.name.removePrefix("محطة ") } + ").",
+                        fontSize = 12.sp,
+                    )
                     Text("قياسات محطات الطقس", fontSize = 12.sp, color = Pw.Muted)
                 }
             }
@@ -284,6 +298,9 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
         }
     }
 }
+
+/** Where one of our stations may go when its own place is taken (east first: city names run west). */
+private val NUDGES = listOf(0f to 0f, 7f to 0f, 7f to -4.4f, 7f to 4.4f, 0f to -4.4f, 0f to 4.4f, 14f to 0f, 7f to -8.8f, 7f to 8.8f)
 
 private fun overlaps(a: FloatArray, b: FloatArray) = a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
 

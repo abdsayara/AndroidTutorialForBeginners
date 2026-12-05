@@ -177,3 +177,33 @@ export function parseRain(json, stationsJson) {
   }
   return { date, seasonStart: d.season_start ?? null, stations };
 }
+
+/**
+ * Where our own weather stations («محطات الطقس») stand: their sources give no position, so each
+ * takes its town's (close enough for a map of the country). A station not listed stays off the maps.
+ */
+export const OUR_STATION_POS = {
+  '9443a903846e475b93c78cc2a9167d78': [31.556, 35.1], // شمال الخليل
+  '2e60180f8b69412082cb0111618c9e01': [31.778, 35.232], // القدس
+  9105674640: [31.531, 35.09], // مدينة الخليل
+  3726519704: [31.694, 35.169], // الخضر
+  'wu-IDEIRB6': [32.066, 35.025], // دير بلوط
+};
+
+/**
+ * Our stations' rain for the observation maps: today's (since midnight) and the season's, from
+ * readings of the last three hours only: [{ name, lat, lon, today, season }].
+ */
+export function ourRain(stations, now = Date.now()) {
+  const out = [];
+  for (const s of stations ?? []) {
+    const pos = OUR_STATION_POS[s?.id];
+    const n = s?.now;
+    if (!pos || !n || !(now - Date.parse(n.updated) < 3 * 3600_000)) continue;
+    const today = num(n.rain);
+    const season = num(n.seasonalRain);
+    if (today == null && season == null) continue;
+    out.push({ name: String(s.name ?? ''), lat: pos[0], lon: pos[1], today: today == null || today < 0 ? null : round1(today), season: season == null || season < 0 ? null : Math.round(season) });
+  }
+  return out;
+}

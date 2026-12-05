@@ -74,20 +74,29 @@ function forecastMap(url, bbox, cities, label) {
  * Station values as coloured bubbles, the nearest ones thinned out so the numbers stay readable;
  * `value` picks the number, `text` how it reads.
  */
-function stationMap(stations, legend, value, text, cities, label) {
+/** Where one of our stations may go when its own place is taken (east first: city names run west). */
+const NUDGES = [[0, 0], [7, 0], [7, -4.4], [7, 4.4], [0, -4.4], [0, 4.4], [14, 0], [7, -8.8], [7, 8.8]];
+
+function stationMap(stations, legend, value, text, cities, label, ours = []) {
   // City names stay readable: no bubble over them.
   const placed = labelled(cities).map(cityBox);
   const bubbles = [];
-  const list = stations.map((s) => ({ s, v: value(s), p: px(s.lat, s.lon) }))
-    .filter((o) => o.v != null && inView(o.p))
-    .sort((a, b) => b.v - a.v);
+  // Our own stations first (outlined), then IMS's, the largest values first.
+  const list = [
+    ...ours.map((o) => ({ ...o, ours: true })),
+    ...stations.map((s) => ({ s, v: value(s), p: px(s.lat, s.lon) })).filter((o) => o.v != null).sort((a, b) => b.v - a.v),
+  ].filter((o) => inView(o.p));
+  const boxAt = ([x, y]) => [x - 3.2, y - 2, x + 3.2, y + 2];
   for (const o of list) {
-    const box = [o.p[0] - 3.2, o.p[1] - 2, o.p[0] + 3.2, o.p[1] + 2];
-    if (placed.some((p) => overlaps(p, box))) continue;
-    placed.push(box);
+    // IMS's stations are thinned out; ours move beside a name or a neighbour instead, with a line to their place.
+    const at = (o.ours ? NUDGES : [[0, 0]]).map(([dx, dy]) => [o.p[0] + dx, o.p[1] + dy])
+      .find((q) => !placed.some((p) => overlaps(p, boxAt(q))));
+    if (!at) continue;
+    placed.push(boxAt(at));
     const c = colorFor(legend, o.v);
-    bubbles.push(`<g class="wm-st"><rect x="${(o.p[0] - 3.1).toFixed(1)}" y="${(o.p[1] - 1.9).toFixed(1)}" width="6.2" height="3.8" rx="1.9" fill="${c}"/>
-      <text x="${o.p[0].toFixed(1)}" y="${(o.p[1] + 0.95).toFixed(1)}" fill="${inkOn(c)}">${esc(text(o.v, o.s))}</text></g>`);
+    const moved = at[0] !== o.p[0] || at[1] !== o.p[1];
+    bubbles.push(`<g class="wm-st${o.ours ? ' wm-ours' : ''}">${moved ? `<line x1="${o.p[0].toFixed(1)}" y1="${o.p[1].toFixed(1)}" x2="${at[0].toFixed(1)}" y2="${at[1].toFixed(1)}"/><circle cx="${o.p[0].toFixed(1)}" cy="${o.p[1].toFixed(1)}" r=".7"/>` : ''}<rect x="${(at[0] - 3.1).toFixed(1)}" y="${(at[1] - 1.9).toFixed(1)}" width="6.2" height="3.8" rx="1.9" fill="${c}"/>
+      <text x="${at[0].toFixed(1)}" y="${(at[1] + 0.95).toFixed(1)}" fill="${inkOn(c)}">${esc(text(o.v, o.s))}</text></g>`);
   }
   return svg(`<rect x="${VIEW.x}" y="${VIEW.y}" width="${VIEW.w}" height="${VIEW.h}" class="wm-sea"/>
     <path class="wm-land" d="${OUTER}"/>${overlay(cities)}${bubbles.join('')}`, label);
@@ -105,7 +114,7 @@ const OBS = [
   { id: 'rh', name: 'الرطوبة', legend: 'rh', value: (s) => s.rh, text: (v) => `${v}` },
   { id: 'wind', name: 'الرياح', legend: 'wind', value: (s) => s.wind, text: (v) => `${v}` },
   { id: 'gust', name: 'الهبّات', legend: 'wind', value: (s) => s.gust, text: (v) => `${v}` },
-  { id: 'rain24', name: 'مطر 24 ساعة', legend: 'rain', value: (s) => (s.rain24h > 0 ? s.rain24h : null), text: (v) => fmt1(v) },
+  { id: 'rain24', name: 'مطر 24 ساعة', legend: 'rain', value: (s) => (s.rain24h > 0 ? s.rain24h : null), text: (v) => fmt1(v), ours: (s) => (s.today > 0 ? s.today : null) },
   { id: 'rainDay', name: 'المطر اليومي', legend: 'rain', gauges: true, value: (s) => (s.day > 0 ? s.day : null), text: (v) => fmt1(v) },
   { id: 'season', name: 'منذ بداية الموسم', legend: 'season', gauges: true, value: (s) => s.season, text: (v) => `${Math.round(v)}` },
   { id: 'percent', name: 'من المعدل', legend: 'percent', gauges: true, value: (s) => s.percent, text: (v) => `${v}٪` },
@@ -218,6 +227,8 @@ export async function weatherMaps(el, ctx, cancelled) {
     const set = o.gauges ? obs.rain : obs.now;
     if (!set?.stations?.length) { slot.innerHTML = `${layerPills(OBS, o.id, 'obslayer')}<div class="empty">لا توجد قياسات متاحة الآن.</div>`; return; }
     const legend = obs.legends[o.legend];
+    // Our own stations' readings, on the maps that take them.
+    const ours = o.ours ? (obs.ours ?? []).map((s) => ({ s, v: o.ours(s), p: px(s.lat, s.lon), name: s.name })).filter((x) => x.v != null) : [];
     const next = set.date ? new Date(Date.parse(`${set.date}T12:00:00Z`) + 864e5).toISOString().slice(0, 10) : null;
     const when = !o.gauges ? `آخر قياس ${clockText(set.time)}`
       : o.id === 'rainDay' ? `من صباح ${F.arabicDate(set.date)} حتى صباح ${F.arabicDate(next)}`
@@ -235,9 +246,10 @@ export async function weatherMaps(el, ctx, cancelled) {
     slot.innerHTML = `${obsStale ?? ''}${layerPills(OBS, o.id, 'obslayer')}
       <section class="card wm-card">
         <div class="wm-when"><b>${esc(o.name)}</b><span class="tiny">${esc(when)}</span></div>
-        <div class="wm-stage">${stationMap(set.stations, legend, o.value, o.text, cities, o.name)}</div>
+        <div class="wm-stage">${stationMap(set.stations, legend, o.value, o.text, cities, o.name, ours)}</div>
         ${legendBar(legend)}
         <p class="tiny">${esc(note)}</p>
+        ${ours.length ? `<p class="tiny"><span class="wm-ours-key" aria-hidden="true"></span> محطات الطقس في التطبيق: مطر اليوم منذ منتصف الليل (${ours.map((x) => esc(x.name.replace(/^محطة /, ''))).join('، ')}).</p>` : ''}
         <p class="tiny wm-src">قياسات محطات الطقس</p>
       </section>`;
   }

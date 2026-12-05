@@ -26,7 +26,10 @@ object WeatherMapsRepository {
     data class Obs(
         val time: String?, val stations: List<Station>, val rainDate: String?, val seasonStart: String?,
         val gauges: List<Station>, val legends: Map<String, Legend>,
+        /** Our own weather stations' rain: today's (since midnight) and the season's. */
+        val ours: List<OurStation> = emptyList(),
     )
+    data class OurStation(val name: String, val lat: Double, val lon: Double, val today: Double?, val season: Double?)
 
     private fun abs(u: String) = if (u.startsWith("/")) SITE + u else u
     private fun JSONObject.dbl(k: String): Double? = if (!has(k) || isNull(k)) null else optDouble(k).takeIf { !it.isNaN() }
@@ -85,6 +88,7 @@ object WeatherMapsRepository {
                 Station(it.optDouble("lat"), it.optDouble("lon"), null, null, null, null, null, it.dbl("day"), it.dbl("season"), it.dbl("percent"))
             },
             legends(d.optJSONObject("legends")),
+            d.optJSONArray("ours").list { OurStation(it.optString("name"), it.optDouble("lat"), it.optDouble("lon"), it.dbl("today"), it.dbl("season")) },
         )
     }
 }
