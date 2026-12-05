@@ -27,6 +27,8 @@ export function plan(view, state, now = Date.now()) {
     if (!r || (r.state !== 'now' && r.state !== 'soon')) continue;
     // The radar looks two hours ahead; phones hear of it once it is half an hour away.
     if (r.state === 'soon' && r.minutes > NOTIFY_MINUTES) continue;
+    // Light rain at the end of a spell is no news.
+    if (r.tail) continue;
     if (now - (state[c.id] ?? 0) < GAP_MS) continue;
     const said = rainWatchText({ ...r, at: view.at }, now);
     if (!said) continue;

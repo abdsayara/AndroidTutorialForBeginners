@@ -255,3 +255,36 @@ test('arrival in words: minutes when close, a clock time past the half hour', ()
   assert.equal(rainWatchText({ state: 'soon', minutes: 90, level: 1, at: pic, eta: '2026-12-04T18:30:00.000Z' }, now),
     'أمطار خفيفة تقترب من منطقتك خلال نحو ساعة ونصف (نحو 8:30 م)');
 });
+
+test('at the tail of a rainy spell, light rain that flickers on the radar is still «now», with the next rain on its way', () => {
+  const p = at(150, 150);
+  const km = kmPerPixel(SIZE);
+  const merge = (...fs) => ({ width: SIZE, height: SIZE, map: fs.reduce((m, f) => m.map((v, i) => Math.max(v, f.map[i])), new Uint8Array(SIZE * SIZE)) });
+  // The spell passed over the place ten minutes ago; a shower is left about 7 km away; the next band further west.
+  const left = frame(150 + Math.round(7.5 / km), 150, 1, 1);
+  // Everything moves east 1 px a minute.
+  const band = (x) => frame(x, 150, 20, 1);
+  const frames = [
+    { time: T - 30 * MIN, frame: merge(frame(130, 150, 8, 1), band(40)) },
+    { time: T - 10 * MIN, frame: merge(frame(150, 150, 8, 1), band(60)) },
+    { time: T, frame: merge(left, band(70)) },
+  ];
+  const r = assess(frames, [p], T + MIN).results.x;
+  assert.equal(r.state, 'now');
+  assert.equal(r.tail, true);
+  assert.ok(r.next && r.next.minutes > 0 && r.next.eta, JSON.stringify(r));
+  // With nothing left around it, the spell is over.
+  const over = assess([frames[0], frames[1], { time: T, frame: band(90) }], [p], T + MIN).results.x;
+  assert.notEqual(over.state, 'now');
+});
+
+test('rain falling now says when it clears and when the next band comes', () => {
+  const p = at(150, 150);
+  // Rain over the place up to 6 px west of it, a gap, then more from 30 px west, all moving 1 px a minute east.
+  const m = new Uint8Array(SIZE * SIZE);
+  for (let y = 130; y <= 170; y++) for (let x = 80; x <= 160; x++) if (x >= 144 || x <= 115) m[y * SIZE + x] = 1;
+  const r = rainAt({ width: SIZE, height: SIZE, map: m }, p.lat, p.lon, { vx: 1, vy: 0 });
+  assert.equal(r.state, 'now');
+  assert.ok(r.clears > 0 && r.clears <= 15, JSON.stringify(r));
+  assert.ok(r.next && r.next.minutes > r.clears, JSON.stringify(r));
+});

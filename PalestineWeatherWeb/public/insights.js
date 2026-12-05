@@ -67,7 +67,13 @@ export function isUnsettled(fc, nowIso) {
 export function rainWatchText(r, now = Date.now()) {
   if (!r || !r.at || now - Date.parse(r.at) > 30 * 60_000) return null;
   const kind = RAIN_KIND[r.level] ?? RAIN_KIND[1];
-  if (r.state === 'now') return `أمطار ${kind} تهطل الآن في منطقتك`;
+  if (r.state === 'now') {
+    // At a front's tail light rain comes and goes on the radar: said as such, with what follows.
+    const lead = r.tail ? 'زخات خفيفة متقطعة في منطقتك الآن' : `أمطار ${kind} تهطل الآن في منطقتك`;
+    if (r.next) return `${lead}، وأمطار أخرى في الطريق ${arrivalWords(r.next)}`;
+    if (r.clears && !r.tail) return `${lead}، وتنحسر ${arrivalWords({ minutes: r.clears })}`;
+    return lead;
+  }
   if (r.state === 'soon') return `أمطار ${kind} تقترب من منطقتك ${arrivalWords(r)}`;
   return null;
 }

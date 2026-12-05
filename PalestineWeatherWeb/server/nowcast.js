@@ -22,6 +22,13 @@ const MAX_AGE_MIN = 25;
 const HERE_KM = 3;
 const UPWIND_KM = 4;
 const COVER = 0.3;
+/** Upwind of rain falling now, less than this share wet is a break in it. */
+const DRY = 0.12;
+/** Light rain at the tail of a front flickers on the radar: rain here this recently still counts… */
+const TAIL_MINUTES = 20;
+/** …while some is left within this distance (km) and share of it. */
+const TAIL_KM = 8;
+const TAIL_COVER = 0.05;
 
 // ---------------------------------------------------------------- reading the pictures
 
@@ -149,13 +156,29 @@ export function rainAt(frame, lat, lon, velocity, lead = LEAD_MINUTES) {
   const p = toPixel(lat, lon, frame.width, frame.height);
   if (p.x < 0 || p.y < 0 || p.x >= frame.width || p.y >= frame.height) return { state: 'none' };
   const here = around(frame, p.x, p.y, HERE_KM / km);
-  if (here.cover >= COVER) return { state: 'now', minutes: 0, level: here.level };
+  if (here.cover >= COVER) return { state: 'now', minutes: 0, level: here.level, ...after(frame, p, velocity, lead) };
   if (!velocity) return { state: 'none' };
   for (let t = 5; t <= lead; t += 5) {
     const up = around(frame, p.x - velocity.vx * t, p.y - velocity.vy * t, UPWIND_KM / km);
     if (up.cover >= COVER) return { state: 'soon', minutes: t, level: up.level };
   }
   return { state: 'none' };
+}
+
+/**
+ * With rain falling now, what follows it upwind: when it clears (`clears`, minutes) and, after the
+ * break, the next rain on its way (`next`: {minutes, level}). Nothing when the movement is unknown.
+ */
+function after(frame, p, velocity, lead) {
+  if (!velocity) return {};
+  const km = kmPerPixel(frame.width);
+  let clears = null;
+  for (let t = 5; t <= lead; t += 5) {
+    const up = around(frame, p.x - velocity.vx * t, p.y - velocity.vy * t, UPWIND_KM / km);
+    if (clears == null) { if (up.cover < DRY) clears = t; continue; }
+    if (up.cover >= COVER) return { clears, next: { minutes: t, level: up.level } };
+  }
+  return clears == null ? {} : { clears };
 }
 
 const nearest = (list, time) => list.reduce((a, b) => (Math.abs(b.time - time) < Math.abs(a.time - time) ? b : a));
@@ -181,9 +204,12 @@ export function assess(frames, places, now = Date.now()) {
   const velocity = m ? { vx: m.dx / minutes, vy: m.dy / minutes } : null;
   const gap = (latest.time - earlier.time) / 60_000;
 
+  // The pictures of the last twenty minutes, for light rain the radar shows only now and then.
+  const recent = frames.filter((f) => f !== latest && latest.time - f.time <= TAIL_MINUTES * 60_000);
   for (const p of places) {
-    const now1 = rainAt(latest.frame, p.lat, p.lon, velocity);
-    if (now1.state === 'none' || earlier === latest) { results[p.id] = withEta(now1, latest.time); continue; }
+    let now1 = rainAt(latest.frame, p.lat, p.lon, velocity);
+    if (now1.state !== 'now') now1 = tail(latest, recent, p, now1) ?? now1;
+    if (now1.state === 'none' || now1.tail || earlier === latest) { results[p.id] = withEta(now1, latest.time); continue; }
     // The same rain ten minutes earlier: here already, or on its way (a little further out).
     const before = rainAt(earlier.frame, p.lat, p.lon, velocity, LEAD_MINUTES + gap + 5);
     results[p.id] = before.state === 'none' ? { state: 'none' } : withEta(now1, latest.time);
@@ -193,9 +219,31 @@ export function assess(frames, places, now = Date.now()) {
   return out;
 }
 
-/** Rain on its way, with the time it arrives (ISO, from the picture's time). */
+/**
+ * The end of a rainy spell: rain covered the place in a picture of the last twenty minutes and
+ * some is still around it, though the latest picture shows none right on it. Light rain is still
+ * falling then, more often than not; rain seen on its way stays as the next one. Null otherwise.
+ */
+function tail(latest, recent, p, seen) {
+  const fr = latest.frame;
+  const km = kmPerPixel(fr.width);
+  const at = toPixel(p.lat, p.lon, fr.width, fr.height);
+  if (at.x < 0 || at.y < 0 || at.x >= fr.width || at.y >= fr.height) return null;
+  if (around(fr, at.x, at.y, TAIL_KM / km).cover < TAIL_COVER) return null;
+  const wetBefore = recent.some((f) => {
+    const q = toPixel(p.lat, p.lon, f.frame.width, f.frame.height);
+    return around(f.frame, q.x, q.y, HERE_KM / kmPerPixel(f.frame.width)).cover >= COVER;
+  });
+  if (!wetBefore) return null;
+  return { state: 'now', minutes: 0, level: 1, tail: true, ...(seen.state === 'soon' ? { next: { minutes: seen.minutes, level: seen.level } } : {}) };
+}
+
+/** Rain on its way, with the time it arrives (ISO, from the picture's time); the same for the next rain after a break. */
 function withEta(r, pictureMs) {
-  return r.state === 'soon' ? { ...r, eta: new Date(pictureMs + r.minutes * 60_000).toISOString() } : r;
+  const eta = (m) => new Date(pictureMs + m * 60_000).toISOString();
+  if (r.state === 'soon') return { ...r, eta: eta(r.minutes) };
+  if (r.next) return { ...r, next: { ...r.next, eta: eta(r.next.minutes) } };
+  return r;
 }
 
 const FROM = ['الشمال', 'الشمال الشرقي', 'الشرق', 'الجنوب الشرقي', 'الجنوب', 'الجنوب الغربي', 'الغرب', 'الشمال الغربي'];

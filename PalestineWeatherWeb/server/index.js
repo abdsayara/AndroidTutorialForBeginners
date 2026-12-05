@@ -143,7 +143,8 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     if (!list.length) return NC.assess([], places);
     const last = list.at(-1);
     const near = (ms) => list.reduce((a, b) => (Math.abs(b.ms - ms) < Math.abs(a.ms - ms) ? b : a));
-    const picked = [...new Set([near(last.ms - 30 * 60_000), near(last.ms - 10 * 60_000), last])];
+    // Half an hour back (the movement), ten minutes (the check), and every picture of the last twenty (light rain flickers).
+    const picked = [...new Set([30, 20, 15, 10, 5, 0].map((m) => near(last.ms - m * 60_000)))];
     const frames = [];
     for (const f of picked) frames.push({ time: f.ms, frame: await radarMap(f.file) });
     return NC.assess(frames, places);

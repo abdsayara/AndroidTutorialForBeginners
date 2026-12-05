@@ -72,7 +72,15 @@ fun rainWatchText(w: RainWatch?, nowMs: Long = System.currentTimeMillis()): Stri
     if (w == null || w.at == null || nowMs - w.at.toEpochMilli() > 30 * 60_000) return null
     val kind = RAIN_KIND.getOrNull(w.level)?.takeIf { it.isNotEmpty() } ?: RAIN_KIND[1]
     return when (w.state) {
-        "now" -> "أمطار $kind تهطل الآن في منطقتك"
+        "now" -> {
+            // At a front's tail light rain comes and goes on the radar: said as such, with what follows.
+            val lead = if (w.tail) "زخات خفيفة متقطعة في منطقتك الآن" else "أمطار $kind تهطل الآن في منطقتك"
+            when {
+                w.nextMinutes > 0 -> "$lead، وأمطار أخرى في الطريق ${arrivalWords(w.nextMinutes, w.nextEta)}"
+                w.clears > 0 && !w.tail -> "$lead، وتنحسر ${arrivalWords(w.clears, null)}"
+                else -> lead
+            }
+        }
         "soon" -> "أمطار $kind تقترب من منطقتك ${arrivalWords(w.minutes, w.eta)}"
         else -> null
     }

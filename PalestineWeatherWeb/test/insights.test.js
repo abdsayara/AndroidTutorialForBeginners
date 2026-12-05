@@ -143,6 +143,11 @@ test('rain on its way, in words, and nothing for an old or empty reading', () =>
   assert.equal(rainWatchText({ state: 'stable', at: null }, now), null);
   assert.equal(rainWatchText({ state: 'now', level: 2, at }, Date.parse(at) + 40 * 60_000), null);
   assert.equal(rainWatchText(null), null);
+  // Rain now, with what follows it.
+  assert.equal(rainWatchText({ state: 'now', level: 1, tail: true, next: { minutes: 60, eta: '2026-12-04T14:00:00Z' }, at }, now),
+    'زخات خفيفة متقطعة في منطقتك الآن، وأمطار أخرى في الطريق خلال نحو ساعة (نحو 4:00 م)');
+  assert.equal(rainWatchText({ state: 'now', level: 2, clears: 20, at }, now), 'أمطار متوسطة تهطل الآن في منطقتك، وتنحسر خلال نحو 20 دقيقة');
+  assert.equal(rainWatchText({ state: 'now', level: 1, tail: true, at }, now), 'زخات خفيفة متقطعة في منطقتك الآن');
 });
 
 test('rain on its way replaces «no rain expected» in the day sentence', () => {
