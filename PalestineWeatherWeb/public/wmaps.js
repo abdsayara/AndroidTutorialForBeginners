@@ -16,7 +16,6 @@ const px = (lat, lon) => [(lon - 34.1) * 92 * K, (33.4 - lat) * 92];
 const VIEW = { x: -2, y: 30, w: 134, h: 200 };
 const inView = ([x, y]) => x > VIEW.x + 2 && x < VIEW.x + VIEW.w - 2 && y > VIEW.y + 3 && y < VIEW.y + VIEW.h - 2;
 
-const SOURCE = 'المصدر: خدمة الأرصاد الجوية (IMS)';
 /** "2026-12-04T22:00:00Z" → Palestine's local "2026-12-05T00:00". */
 const local = (iso) => new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Hebron' }).replace(' ', 'T').slice(0, 16);
 const whenText = (iso) => { const l = local(iso); return `${F.relativeDay(l)} ${F.hourLabel(l)}`; };
@@ -128,7 +127,7 @@ export async function weatherMaps(el, ctx, cancelled) {
   let obsStale = null;
   const cities = ctx.cities;
 
-  el.innerHTML = `<div class="page wm-page">${header('خرائط الطقس', 'توقعات وقياسات خدمة الأرصاد الجوية', { back: '/' })}
+  el.innerHTML = `<div class="page wm-page">${header('خرائط الطقس', 'توقعات وقياسات · المصدر: IMS', { back: '/' })}
     <div class="pills even" role="tablist" aria-label="نوع الخرائط">
       <button class="pill" role="tab" data-action="tab" data-tab="fc">خرائط التوقعات</button>
       <button class="pill" role="tab" data-action="tab" data-tab="obs">خرائط القياسات</button>
@@ -160,7 +159,7 @@ export async function weatherMaps(el, ctx, cancelled) {
           <input type="range" id="wm-range" min="0" max="${l.frames.length - 1}" value="${frame}" aria-label="ساعة التوقع">
         </div>
         ${legendBar(fc.legends[l.legend])}
-        <p class="tiny wm-src">${SOURCE} · توقعات كل ساعة لخمسة أيام</p>
+        <p class="tiny wm-src">توقعات كل ساعة لخمسة أيام</p>
       </section>`;
     slot.querySelector('#wm-range').addEventListener('input', (e) => { stop(); show(Number(e.target.value)); });
   }
@@ -198,7 +197,7 @@ export async function weatherMaps(el, ctx, cancelled) {
           <button class="icon-btn" data-action="rnext" aria-label="الفترة التالية">${icon('back', 20)}</button>
         </div>
         ${legendBar(fc.legends.rain)}
-        <p class="tiny wm-src">${SOURCE} · كمية المطر المتجمعة خلال ست ساعات، بحسب ثلاثة نماذج: ICON وCOSMO (الأرصاد) وECMWF (المركز الأوروبي). تشغيل ${esc(whenText(r.run))}</p>
+        <p class="tiny wm-src">كمية المطر المتجمعة خلال ست ساعات، بحسب ثلاثة نماذج: ICON وCOSMO وECMWF (المركز الأوروبي). تشغيل ${esc(whenText(r.run))}</p>
       </section>`;
     slot.querySelector('#wm-rrange').addEventListener('input', (e) => { rainFrame = Number(e.target.value); drawForecast(); });
   }
@@ -212,8 +211,7 @@ export async function weatherMaps(el, ctx, cancelled) {
       slot.innerHTML = `${layerPills(OBS, o.id, 'obslayer')}${syn.map((m) => `<section class="card wm-card">
           <div class="wm-when"><b>${esc(m.name)}</b><span class="tiny">تحليل ${esc(whenText(m.time))} · يُحدَّث مرة يومياً</span></div>
           <div class="wm-stage wm-synoptic">${cropped(m.url, m.cropTop, m.cropBottom, m.name, 591 / 829)}</div>
-          <p class="tiny">${m.id === 'upper' ? 'خطوط الارتفاع المتساوي لسطح الضغط 500 ملّيبار (نحو 5.5 كم فوق سطح البحر)، بالديكامتر.' : 'خطوط الضغط المتساوي بالملّيبار.'} <b class="wm-h">H</b> مرتفع جوي · <b class="wm-l">L</b> منخفض جوي.</p>
-          <p class="tiny wm-src">${SOURCE}</p></section>`).join('') || errorBox()}`;
+          <p class="tiny">${m.id === 'upper' ? 'خطوط الارتفاع المتساوي لسطح الضغط 500 ملّيبار (نحو 5.5 كم فوق سطح البحر)، بالديكامتر.' : 'خطوط الضغط المتساوي بالملّيبار.'} <b class="wm-h">H</b> مرتفع جوي · <b class="wm-l">L</b> منخفض جوي.</p></section>`).join('') || errorBox()}`;
       return;
     }
     const set = o.gauges ? obs.rain : obs.now;
@@ -239,7 +237,7 @@ export async function weatherMaps(el, ctx, cancelled) {
         <div class="wm-stage">${stationMap(set.stations, legend, o.value, o.text, cities, o.name)}</div>
         ${legendBar(legend)}
         <p class="tiny">${esc(note)}</p>
-        <p class="tiny wm-src">${SOURCE} · قياسات محطات الرصد</p>
+        <p class="tiny wm-src">قياسات محطات الطقس</p>
       </section>`;
   }
 

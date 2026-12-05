@@ -1,6 +1,6 @@
 // «خرائط الطقس»: the Israel Meteorological Service's forecast and observation maps, in Arabic.
 // IMS allows copying and derived works when the source is named clearly (ims.gov.il/he/termOfuse,
-// sections 2–3); every map here says «المصدر: خدمة الأرصاد الجوية (IMS)».
+// sections 2–3); the page names it once, under its title: «المصدر: IMS».
 // - Forecast: hourly model maps (temperature, humidity, wind, gusts, heat stress) as pictures over a
 //   known box, and 6-hourly rain maps from three models.
 // - Observations: the latest 10-minute readings of the stations, the daily and seasonal rain, and the

@@ -82,7 +82,6 @@ import kotlin.math.roundToInt
 // «خرائط الطقس»: IMS's forecast and observation maps, under our own outline, Arabic city names and legends.
 
 private val Hebron: ZoneId = ZoneId.of("Asia/Hebron")
-private const val SOURCE = "المصدر: خدمة الأرصاد الجوية (IMS)"
 
 /** The shape's projection (PalestineShape): x = (lon − 34.1)·92·cos 31.5°, y = (33.4 − lat)·92. */
 private val K = cos(Math.toRadians(31.5))
@@ -147,7 +146,7 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
     }
 
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { ScreenHeader("خرائط الطقس", "توقعات وقياسات خدمة الأرصاد الجوية", onBack) }
+        item { ScreenHeader("خرائط الطقس", "توقعات وقياسات · المصدر: IMS", onBack) }
         item {
             PillRow(WmTab.entries, tab, { if (it == WmTab.FORECAST) "خرائط التوقعات" else "خرائط القياسات" }) { tab = it; playing = false }
         }
@@ -184,7 +183,7 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
                             )
                         }
                         m.legends[layer.legend]?.let { LegendBar(it) }
-                        Text("$SOURCE · توقعات كل ساعة لخمسة أيام", fontSize = 12.sp, color = Pw.Muted)
+                        Text("توقعات كل ساعة لخمسة أيام", fontSize = 12.sp, color = Pw.Muted)
                     }
                 } else m.rain?.let { r ->
                     if (r.models.none { it.first == rainModel }) rainModel = r.models.first().first
@@ -205,7 +204,7 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
                             colors = SliderDefaults.colors(thumbColor = Pw.Link, activeTrackColor = Pw.Link),
                         )
                         m.legends["rain"]?.let { LegendBar(it) }
-                        Text("$SOURCE · كمية المطر المتجمعة خلال ست ساعات، بحسب ثلاثة نماذج: ICON وCOSMO (الأرصاد) وECMWF (المركز الأوروبي). تشغيل ${whenText(r.run)}", fontSize = 12.sp, color = Pw.Muted)
+                        Text("كمية المطر المتجمعة خلال ست ساعات، بحسب ثلاثة نماذج: ICON وCOSMO وECMWF (المركز الأوروبي). تشغيل ${whenText(r.run)}", fontSize = 12.sp, color = Pw.Muted)
                     }
                 }
             }
@@ -227,7 +226,6 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
                             else "خطوط الضغط المتساوي بالملّيبار.") + " H مرتفع جوي · L منخفض جوي.",
                             fontSize = 12.sp,
                         )
-                        Text(SOURCE, fontSize = 12.sp, color = Pw.Muted)
                     }
                 }
             }
@@ -276,7 +274,7 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
                         LegendBar(legend)
                     }
                     Text(OBS_NOTES[o.id] ?: "", fontSize = 12.sp)
-                    Text("$SOURCE · قياسات محطات الرصد", fontSize = 12.sp, color = Pw.Muted)
+                    Text("قياسات محطات الطقس", fontSize = 12.sp, color = Pw.Muted)
                 }
             }
         }
