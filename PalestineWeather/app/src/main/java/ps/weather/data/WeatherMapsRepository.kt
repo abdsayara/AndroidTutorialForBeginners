@@ -2,6 +2,7 @@ package ps.weather.data
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
 
 /** «خرائط الطقس»: the Israel Meteorological Service's forecast and observation maps, as our server serves them. */
 object WeatherMapsRepository {
@@ -90,5 +91,24 @@ object WeatherMapsRepository {
             legends(d.optJSONObject("legends")),
             d.optJSONArray("ours").list { OurStation(it.optString("name"), it.optDouble("lat"), it.optDouble("lon"), it.dbl("today"), it.dbl("season")) },
         )
+    }
+
+    /** One row of «جدول ECMWF»: every six hours; rain in mm (the six hours', and since the first row), heights in decametres. */
+    data class EcRow(
+        val time: Instant, val t2m: Double?, val t850: Double?, val pressure: Double?, val rh: Double?, val rh700: Double?,
+        val rain: Double?, val total: Double?, val h500: Double?, val thick: Double?,
+    )
+
+    /** The European model (ECMWF) for a place, every six hours for a week. */
+    suspend fun ecmwf(lat: Double, lon: Double): Fetched<List<EcRow>> {
+        val q = "lat=${"%.3f".format(java.util.Locale.US, lat)}&lon=${"%.3f".format(java.util.Locale.US, lon)}"
+        return Http.get("${PlacesRepository.API}/ecmwf-table?$q", "ecmwf_table").map { body ->
+            JSONObject(body).getJSONObject("data").optJSONArray("rows").list {
+                EcRow(
+                    Instant.parse(it.getString("time")), it.dbl("t2m"), it.dbl("t850"), it.dbl("pressure"), it.dbl("rh"), it.dbl("rh700"),
+                    it.dbl("rain"), it.dbl("total"), it.dbl("h500"), it.dbl("thick"),
+                )
+            }
+        }
     }
 }

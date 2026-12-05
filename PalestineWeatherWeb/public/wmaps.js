@@ -123,7 +123,7 @@ const OBS = [
 
 export async function weatherMaps(el, ctx, cancelled) {
   const q = new URLSearchParams(location.search);
-  let tab = q.get('tab') === 'obs' ? 'obs' : 'fc';
+  let tab = ['obs', 'ec'].includes(q.get('tab')) ? q.get('tab') : 'fc';
   let fcLayer = q.get('layer') ?? 'temp';
   let obsLayer = 'temp';
   let rainModel = 'icon';
@@ -140,9 +140,10 @@ export async function weatherMaps(el, ctx, cancelled) {
     <div class="pills even" role="tablist" aria-label="نوع الخرائط">
       <button class="pill" role="tab" data-action="tab" data-tab="fc">خرائط التوقعات</button>
       <button class="pill" role="tab" data-action="tab" data-tab="obs">خرائط القياسات</button>
+      <button class="pill" role="tab" data-action="tab" data-tab="ec">جدول ECMWF</button>
     </div>
     <div id="wm-slot">${spinner}</div>
-    <p class="tiny muted center">المصدر: IMS</p></div>`;
+    <p class="tiny muted center" id="wm-source">المصدر: IMS</p></div>`;
   const slot = el.querySelector('#wm-slot');
   const stop = () => { clearInterval(timer); timer = null; };
   const setTabs = () => el.querySelectorAll('[data-action="tab"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
@@ -254,12 +255,45 @@ export async function weatherMaps(el, ctx, cancelled) {
       </section>`;
   }
 
+  // ---------------------------------------------------------------- the ECMWF table
+
+  let ec = null;
+  let ecStale = null;
+  function drawEcmwf() {
+    const rows = ec?.rows ?? [];
+    if (!rows.length) { slot.innerHTML = '<div class="empty">الجدول غير متاح الآن.</div>'; return; }
+    const v = (x, d = '—') => (x == null ? d : esc(String(Math.round(x * 10) / 10)));
+    let day = '';
+    const body = rows.map((r) => {
+      const l = local(r.time);
+      const d = l.slice(0, 10);
+      const rel = F.relativeDay(l);
+      const name = ['اليوم', 'غداً'].includes(rel) ? `${rel}، ${F.arabicDate(d)}` : F.arabicDate(d);
+      const head = d !== day ? `<tr class="ec-day"><th colspan="10">${esc(name)}</th></tr>` : '';
+      day = d;
+      const cold = r.thick != null && r.thick <= 540 ? ' class="ec-cold"' : '';
+      return `${head}<tr><th scope="row">${esc(F.hourLabel(l))}</th><td>${v(r.t2m)}°</td><td>${v(r.t850)}°</td><td>${v(r.pressure)}</td><td>${v(r.rh)}</td><td>${v(r.rh700)}</td>
+        <td${r.rain > 0 ? ' class="ec-wet"' : ''}>${r.rain == null ? '' : v(r.rain)}</td><td>${v(r.total)}</td><td>${v(r.h500)}</td><td${cold}>${v(r.thick)}</td></tr>`;
+    }).join('');
+    slot.innerHTML = `${ecStale ?? ''}<section class="card wm-card">
+      <div class="wm-when"><b>${esc(ctx.city?.name ?? '')}</b><span class="tiny">النموذج الأوروبي، كل 6 ساعات لأسبوع</span></div>
+      <div class="ec-wrap"><table class="ec-table">
+        <thead><tr><th>الساعة</th><th>الحرارة</th><th>حرارة 850</th><th>الضغط</th><th>الرطوبة</th><th>رطوبة 700</th><th>مطر 6 س</th><th>مطر متراكم</th><th>ارتفاع 500</th><th>السماكة</th></tr>
+        <tr class="ec-units"><th></th><th>2 م</th><th>~1.5 كم</th><th>ملّيبار</th><th>٪</th><th>~3 كم ٪</th><th>ملم</th><th>ملم</th><th>ديكامتر</th><th>1000–500</th></tr></thead>
+        <tbody>${body}</tbody></table></div>
+      <p class="tiny muted">اسحب الجدول يميناً ويساراً لرؤية بقية الأعمدة.</p>
+      <p class="tiny"><b>الحرارة</b> على ارتفاع مترين، و<b>حرارة 850</b> على ارتفاع نحو 1.5 كم (مستوى 850 ملّيبار): هبوطها تحت الصفر يعني كتلة هوائية باردة. <b>الضغط</b> عند سطح البحر. <b>رطوبة 700</b> على ارتفاع نحو 3 كم: ارتفاعها مع المطر يعني منخفضاً نشطاً.</p>
+      <p class="tiny"><b>المطر المتراكم</b> مجموع المطر منذ أول سطر في الجدول. <b>ارتفاع 500</b> ارتفاع مستوى 500 ملّيبار بالديكامتر (نحو 5.5 كم): انخفاضه يعني أن منخفضاً علوياً يقترب. <b>السماكة</b> بين مستويي 1000 و500 ملّيبار: كلما قلّت كان الجو أبرد، وما دون 540 تقريباً (بالأزرق) يدلّ على هواء بارد جداً قد يسمح بتساقط الثلج على المرتفعات.</p>
+      <p class="tiny wm-src">بيانات المركز الأوروبي للتنبؤات الجوية المتوسطة المدى (رخصة CC BY 4.0) عبر Open-Meteo، لأقرب نقطة من شبكة النموذج.</p>
+    </section>`;
+  }
+
   // ---------------------------------------------------------------- loading
 
   async function draw() {
     stop();
     setTabs();
-    history.replaceState(null, '', tab === 'obs' ? '/weather-maps?tab=obs' : `/weather-maps?layer=${encodeURIComponent(fcLayer)}`);
+    history.replaceState(null, '', tab !== 'fc' ? `/weather-maps?tab=${tab}` : `/weather-maps?layer=${encodeURIComponent(fcLayer)}`);
     // The synoptic maps come with the forecast's data.
     const needFc = tab === 'fc' || obsLayer === 'synoptic';
     try {
@@ -268,6 +302,12 @@ export async function weatherMaps(el, ctx, cancelled) {
         const r = await api('/api/weather-maps');
         if (cancelled()) return;
         fc = r.data; fcStale = staleBanner(r);
+      }
+      if (tab === 'ec' && !ec) {
+        slot.innerHTML = spinner;
+        const r = await api(`/api/ecmwf-table?${ctx.placeQuery()}`);
+        if (cancelled()) return;
+        ec = r.data; ecStale = staleBanner(r);
       }
       if (tab === 'obs' && !obs) {
         slot.innerHTML = spinner;
@@ -279,7 +319,9 @@ export async function weatherMaps(el, ctx, cancelled) {
       if (!cancelled()) slot.innerHTML = errorBox();
       return;
     }
-    if (tab === 'fc') drawForecast(); else drawObs();
+    // The source once, at the foot of the page: IMS's maps, or ECMWF's table.
+    el.querySelector('#wm-source').textContent = tab === 'ec' ? 'المصدر: ECMWF' : 'المصدر: IMS';
+    if (tab === 'fc') drawForecast(); else if (tab === 'ec') drawEcmwf(); else drawObs();
   }
 
   const off = actions(el, {
@@ -295,7 +337,7 @@ export async function weatherMaps(el, ctx, cancelled) {
       t.innerHTML = icon('pause', 20); t.setAttribute('aria-label', 'إيقاف');
       timer = setInterval(() => show((frame + 1) % l.frames.length), 700);
     },
-    retry: () => { fc = null; obs = null; draw(); },
+    retry: () => { fc = null; obs = null; ec = null; draw(); },
   });
   draw();
   return () => { stop(); off(); };

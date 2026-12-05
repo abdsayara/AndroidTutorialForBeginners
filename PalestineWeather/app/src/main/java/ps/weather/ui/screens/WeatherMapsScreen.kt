@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
@@ -104,7 +106,7 @@ private fun colorFor(legend: Legend, v: Double): Color {
 }
 private fun inkOn(c: Color) = if (0.299f * c.red + 0.587f * c.green + 0.114f * c.blue > 0.59f) Color(0xFF0D1B2A) else Color.White
 
-private enum class WmTab { FORECAST, OBS }
+private enum class WmTab(val label: String) { FORECAST("خرائط التوقعات"), OBS("خرائط القياسات"), ECMWF("جدول ECMWF") }
 
 private data class ObsLayer(val id: String, val name: String, val legend: String, val gauges: Boolean, val value: (Station) -> Double?, val text: (Double) -> String)
 private fun one(v: Double) = if (v >= 10) v.roundToInt().toString() else String.format(Locale.US, "%.1f", v).removeSuffix(".0")
@@ -132,7 +134,7 @@ private val OBS_NOTES = mapOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WeatherMapsScreen(onBack: () -> Unit) {
+fun WeatherMapsScreen(city: ps.weather.data.City, onBack: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(WmTab.FORECAST) }
     var fcLayer by rememberSaveable { mutableStateOf("temp") }
     var obsLayer by rememberSaveable { mutableStateOf("temp") }
@@ -146,11 +148,19 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
         if (needObs) WeatherMapsRepository.observations().map<WeatherMapsRepository.Obs?> { it } else ps.weather.data.Fetched(null, false, 0L)
     }
 
-    PullRefresh(if (needObs) obsLoad else mapsLoad, { mapsRetry(); if (needObs) obsRetry() }) {
+    val needEc = tab == WmTab.ECMWF
+    val (ecLoad, ecRetry) = rememberLoad("ecmwf", city.id, needEc) {
+        if (needEc) WeatherMapsRepository.ecmwf(city.lat, city.lon) else ps.weather.data.Fetched(emptyList(), false, 0L)
+    }
+
+    PullRefresh(
+        when { needEc -> ecLoad; needObs -> obsLoad; else -> mapsLoad },
+        { if (needEc) ecRetry() else { mapsRetry(); if (needObs) obsRetry() } },
+    ) {
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { ScreenHeader("خرائط الطقس", "توقعات وقياسات", onBack) }
             item {
-                PillRow(WmTab.entries, tab, { if (it == WmTab.FORECAST) "خرائط التوقعات" else "خرائط القياسات" }) { tab = it; playing = false }
+                PillRow(WmTab.entries, tab, { it.label }) { tab = it; playing = false }
             }
             item { ps.weather.ui.components.AdSlot("weather-maps") }
             if (tab == WmTab.FORECAST) item {
@@ -294,9 +304,12 @@ fun WeatherMapsScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            // The source, once, at the foot of the page.
+            if (needEc) item {
+                LoadBox(ecLoad, ecRetry) { rows -> MapCard { EcmwfTable(city.name, rows) } }
+            }
+            // The source, once, at the foot of the page: IMS's maps, or ECMWF's table.
             item {
-                Text("المصدر: IMS", fontSize = 12.sp, color = Pw.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(if (needEc) "المصدر: ECMWF" else "المصدر: IMS", fontSize = 12.sp, color = Pw.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -407,4 +420,63 @@ private fun LegendBar(legend: Legend) {
             }
         }
     }
+}
+
+// ---------------------------------------------------------------- «جدول ECMWF»
+
+private val EC_COLUMNS = listOf(
+    "الحرارة" to "2 م", "حرارة 850" to "~1.5 كم", "الضغط" to "ملّيبار", "الرطوبة" to "٪", "رطوبة 700" to "~3 كم ٪",
+    "مطر 6 س" to "ملم", "مطر متراكم" to "ملم", "ارتفاع 500" to "ديكامتر", "السماكة" to "1000–500",
+)
+
+/** The ECMWF table: the hour column stays put, the values scroll sideways together (one scroll for every day). */
+@Composable
+private fun EcmwfTable(place: String, rows: List<WeatherMapsRepository.EcRow>) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(place, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text("النموذج الأوروبي، كل 6 ساعات لأسبوع", fontSize = 12.sp, color = Pw.Muted)
+    }
+    if (rows.isEmpty()) { Text("الجدول غير متاح الآن.", color = Pw.Muted); return }
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    val hourW = 52.dp
+    val cellW = 62.dp
+    fun v(x: Double?) = x?.let { if (it == Math.rint(it)) it.toLong().toString() else String.format(Locale.US, "%.1f", it) } ?: "—"
+    @Composable fun cell(text: String, color: Color = Color.White, bold: Boolean = false, size: Int = 13) =
+        Text(text, Modifier.width(cellW), fontSize = size.sp, color = color, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
+    // Header: names and units.
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text("الساعة", Modifier.width(hourW), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.horizontalScroll(scroll)) {
+            Row { EC_COLUMNS.forEach { cell(it.first, bold = true, size = 11) } }
+            Row { EC_COLUMNS.forEach { cell(it.second, Pw.Muted, size = 10) } }
+        }
+    }
+    val days = rows.groupBy { it.time.atZone(Hebron).toLocalDate() }
+    days.forEach { (date, list) ->
+        val rel = ps.weather.ui.relativeDayName(date)
+        Text(
+            if (rel == "اليوم" || rel == "غداً") "$rel، ${arabicDate(date)}" else arabicDate(date),
+            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Pw.Muted, modifier = Modifier.padding(top = 4.dp),
+        )
+        Row {
+            Column(Modifier.width(hourW)) {
+                list.forEach { r -> Text(ps.weather.ui.hourLabel(r.time.atZone(Hebron).toLocalDateTime()), Modifier.padding(vertical = 5.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+            }
+            Column(Modifier.horizontalScroll(scroll)) {
+                list.forEach { r ->
+                    Row(Modifier.padding(vertical = 5.dp)) {
+                        cell(r.t2m?.let { "${v(it)}°" } ?: "—"); cell(r.t850?.let { "${v(it)}°" } ?: "—")
+                        cell(v(r.pressure)); cell(v(r.rh)); cell(v(r.rh700))
+                        cell(r.rain?.let { v(it) } ?: "", if ((r.rain ?: 0.0) > 0) Color(0xFF4FB3FF) else Color.White, bold = (r.rain ?: 0.0) > 0)
+                        cell(v(r.total)); cell(v(r.h500))
+                        cell(v(r.thick), if ((r.thick ?: 999.0) <= 540) Color(0xFF8FD0FF) else Color.White, bold = (r.thick ?: 999.0) <= 540)
+                    }
+                }
+            }
+        }
+    }
+    Text("اسحب الجدول يميناً ويساراً لرؤية بقية الأعمدة.", fontSize = 12.sp, color = Pw.Muted)
+    Text("الحرارة على ارتفاع مترين، وحرارة 850 على ارتفاع نحو 1.5 كم (مستوى 850 ملّيبار): هبوطها تحت الصفر يعني كتلة هوائية باردة. الضغط عند سطح البحر. رطوبة 700 على ارتفاع نحو 3 كم: ارتفاعها مع المطر يعني منخفضاً نشطاً.", fontSize = 12.sp)
+    Text("المطر المتراكم مجموع المطر منذ أول سطر في الجدول. ارتفاع 500 ارتفاع مستوى 500 ملّيبار بالديكامتر (نحو 5.5 كم): انخفاضه يعني أن منخفضاً علوياً يقترب. السماكة بين مستويي 1000 و500 ملّيبار: كلما قلّت كان الجو أبرد، وما دون 540 تقريباً (بالأزرق) يدلّ على هواء بارد جداً قد يسمح بتساقط الثلج على المرتفعات.", fontSize = 12.sp)
+    Text("بيانات المركز الأوروبي للتنبؤات الجوية المتوسطة المدى (رخصة CC BY 4.0) عبر Open-Meteo، لأقرب نقطة من شبكة النموذج.", fontSize = 12.sp, color = Pw.Muted)
 }

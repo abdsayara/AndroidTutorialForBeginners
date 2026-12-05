@@ -14,6 +14,7 @@ import * as R from './roads.js';
 import * as SAT from './satellite.js';
 import * as IMG from './imagery.js';
 import * as WM from './ims-maps.js';
+import * as EC from './ecmwf.js';
 import * as NC from './nowcast.js';
 import * as RN from './radar-now.js';
 import * as M from './markets.js';
@@ -475,6 +476,16 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     '/api/nowcast-areas': async () => ({ ...(await nowcastAreas()), cdnSeconds: 120 }),
 
     // Farm alerts (مزرعتي): what the setup offers, and one farm's next day and a half.
+    // «جدول ECMWF»: the European model for a place, every six hours for a week (one table per grid cell).
+    '/api/ecmwf-table': async (q) => {
+      const p = requirePlace(q);
+      const key = `ecmwf_${EC.cell(p.lat)}_${EC.cell(p.lon)}`;
+      const r = await cache.get(key, 3 * 3600, costly(async () => EC.parseEcmwf(await cache.json(EC.ecmwfUrl(p.lat, p.lon)))));
+      // Rows already past drop out between refreshes.
+      const from = Date.now() - 6 * 3600e3;
+      return { ...r, data: { source: 'ECMWF', ...r.data, rows: r.data.rows.filter((x) => Date.parse(x.time) >= from) }, cdnSeconds: 1800 };
+    },
+
     '/api/farm-catalog': async () => ({ data: FARM.catalog(), cdnSeconds: 86400 }),
 
     '/api/farm': async (q) => {

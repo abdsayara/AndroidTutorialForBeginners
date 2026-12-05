@@ -201,7 +201,7 @@ private fun App(initialSub: Sub?) {
                 Sub.STATIONS -> StationsScreen(back)
                 Sub.CURRENCY -> CurrencyScreen(prefs, back)
                 Sub.SATELLITE -> SatelliteScreen(city, back)
-                Sub.WEATHER_MAPS -> WeatherMapsScreen(back)
+                Sub.WEATHER_MAPS -> WeatherMapsScreen(city, back)
                 Sub.ABOUT -> AboutScreen(back)
                 Sub.DIRECTORY -> DirectoryScreen(onOpen = { placeId = it; sub = Sub.PLACE }, onBack = back)
                 Sub.PLACE -> PlaceScreen(placeId) { sub = Sub.DIRECTORY }

@@ -1409,3 +1409,14 @@ html:root:not([data-theme="light"]):is([data-sky="day"], [data-sky="cloudy"], [d
 .ptr.spin svg { animation: ptr-spin .7s linear infinite; }
 @keyframes ptr-spin { to { transform: rotate(360deg); } }
 html, body { overscroll-behavior-y: contain; }
+
+/* «جدول ECMWF»: a wide table that scrolls sideways inside its card, the hour column fixed. */
+.ec-wrap { overflow-x: auto; margin: 0 -4px; -webkit-overflow-scrolling: touch; }
+.ec-table { border-collapse: collapse; font-size: 12.5px; white-space: nowrap; min-width: 100%; }
+.ec-table th, .ec-table td { padding: 6px 5px; text-align: center; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.ec-table thead th { font-size: 12px; font-weight: 600; }
+.ec-table .ec-units th { font-size: 11px; font-weight: 400; opacity: .75; }
+.ec-table tbody th[scope="row"] { position: sticky; inset-inline-start: 0; background: var(--card, rgba(4,20,36,.6)); font-weight: 600; }
+.ec-table .ec-day th { text-align: start; font-size: 12px; padding-top: 12px; opacity: .85; }
+.ec-table .ec-wet { color: #4fb3ff; font-weight: 700; }
+.ec-table .ec-cold { color: #8fd0ff; font-weight: 700; }
