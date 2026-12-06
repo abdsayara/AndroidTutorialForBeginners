@@ -24,8 +24,8 @@ function parse(d) {
 const SHAPE = { outer: parse(OUTER), regions: REGION_LINES.map(parse), lakes: LAKES.map(parse) };
 
 const LAYERS = [
-  ['temp', 'الحرارة'], ['wind', 'الرياح'], ['rain', 'الأمطار'],
-  ['clouds', 'السحب'], ['storms', 'العواصف'], ['quakes', 'الزلازل'],
+  ['temp', 'الحرارة', 'thermo'], ['wind', 'الرياح', 'wind'], ['rain', 'الأمطار', 'drop'],
+  ['clouds', 'السحب', 'cloud'], ['storms', 'العواصف', 'bolt'], ['quakes', 'الزلازل', 'wave'],
 ];
 const SUBTITLE = {
   temp: 'الحرارة الآن · اسحب وكبّر', wind: 'سرعة الرياح (كم/س)', rain: 'رادار الأمطار المباشر',
@@ -70,7 +70,7 @@ export function mountMap(el, ctx, cancelled) {
     now: null, grid: null, quakes: null, loading: {}, img: {},
   };
 
-  el.innerHTML = `<div class="page wide">
+  el.innerHTML = `<div class="page wide map-page">
     <header class="header"><div class="titles"><h1>خريطة فلسطين</h1><div class="subtitle" id="sub"></div></div></header>
     <div class="map-layout">
       <div class="layers" role="tablist" aria-label="طبقة الخريطة" id="layers"></div>
@@ -87,6 +87,7 @@ export function mountMap(el, ctx, cancelled) {
         <div class="scale" id="scale"><div class="bar"></div><span></span></div>
         <div class="map-credit" id="credit" hidden>IMS</div>
         <div class="map-loading" id="ml"></div>
+        <div class="map-time" id="timebar"></div>
       </div>
       <div id="panel"></div>
     </div>
@@ -379,8 +380,8 @@ export function mountMap(el, ctx, cancelled) {
   function chrome() {
     $('#sub').textContent = SUBTITLE[st.layer];
     cv.setAttribute('aria-label', `خريطة فلسطين التفاعلية — ${SUBTITLE[st.layer]}`);
-    $('#layers').innerHTML = LAYERS.map(([k, v]) =>
-      `<button class="pill" role="tab" data-action="layer" data-k="${k}" aria-selected="${k === st.layer}">${v}</button>`).join('');
+    $('#layers').innerHTML = LAYERS.map(([k, v, ic]) =>
+      `<button class="lchip" role="tab" data-action="layer" data-k="${k}" aria-selected="${k === st.layer}">${icon(ic, 16)}${v}</button>`).join('');
     const reg = $('#reg-btn');
     reg.classList.toggle('on', st.regions);
     reg.setAttribute('aria-pressed', st.regions);
@@ -389,7 +390,10 @@ export function mountMap(el, ctx, cancelled) {
     legend.hidden = !lg;
     // The radar comes from IMS: its name on the rain map.
     $('#credit').hidden = st.layer !== 'rain';
-    legend.innerHTML = lg ? lg.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('') : '';
+    // Small: a strip from light to heavy for the rain, a row of dots for the others.
+    legend.innerHTML = !lg ? '' : st.layer === 'rain'
+      ? `<span>خفيف</span><b class="strip" aria-label="${esc(lg.map((x) => x[1]).join('، '))}"></b><span>غزير</span>`
+      : lg.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
     const busy = st.layer === 'quakes' ? st.loading.quakes : isImg() ? st.loading.img : ['temp', 'wind'].includes(st.layer) ? st.loading.now : st.loading.grid;
     $('#ml').innerHTML = busy ? '<div class="spinner"></div>' : '';
     panel();
@@ -398,6 +402,9 @@ export function mountMap(el, ctx, cancelled) {
   function panel() {
     const p = $('#panel');
     const msg = st.msg ? `<div class="banner" role="status">${esc(st.msg)}</div>` : '';
+    wrap.classList.toggle('timed', isImg());
+    wrap.classList.toggle('noted', isImg() && !!st.note);
+    if (!isImg()) $('#timebar').innerHTML = '';
     if ((st.layer === 'temp' || st.layer === 'wind') && st.place) {
       const pl = st.place;
       const n = st.placeNow;
@@ -434,35 +441,31 @@ export function mountMap(el, ctx, cancelled) {
         : `<div class="muted small">${st.loading.quakesError ? 'تعذّر تحميل بيانات الزلازل' : st.loading.quakes ? 'جارٍ التحميل…' : 'لا توجد هزات مسجّلة في هذه الفترة'}</div>`}
       </section>`;
     } else {
+      // The pictures' time floats over the foot of the map.
+      p.innerHTML = msg;
+      const tb = $('#timebar');
       const sr = st.img[st.layer];
       if (!sr?.frames?.length) {
         const why = st.loading.img ? 'جارٍ تحميل الصور…' : st.loading.imgError ? 'تعذّر تحميل الصور. حاول بعد قليل.'
           : st.layer === 'rain' ? 'لا تتوفر صور رادار حديثة الآن.' : 'لا تتوفر صور حديثة الآن.';
-        p.innerHTML = `<section class="card"><div class="muted small">${why}</div></section>`;
+        tb.innerHTML = `<div class="mt-bar"><span class="grow small">${why}</span></div>`;
         return;
       }
       const f = frameIdx();
       const last = sr.times.length - 1;
-      const minutes = Math.round((new Date(sr.times[last]) - new Date(sr.times[0])) / 60000);
       const note = {
         rain: 'رادار الأمطار المباشر · صورة كل 5 دقائق · الألوان شدة المطر بالملم في الساعة',
         clouds: 'صور القمر الصناعي بالأشعة تحت الحمراء · الأبيض سحب، والأزرق والأخضر قمم باردة ممطرة',
         storms: 'ومضات البرق كما رصدها القمر الصناعي فوق السحب',
       }[st.layer];
-      p.innerHTML = `<section class="card">
-        <div class="row">
-          <button class="icon-btn primary" data-action="play" id="play" aria-label="${st.playing ? 'إيقاف' : 'تشغيل'}">${icon(st.playing ? 'pause' : 'play')}</button>
+      tb.innerHTML = `${st.note ? `<div class="mt-note">${note}</div>` : ''}<div class="mt-bar">
+          <button class="mt-play" data-action="play" id="play" aria-label="${st.playing ? 'إيقاف' : 'تشغيل'}">${icon(st.playing ? 'pause' : 'play', 18)}</button>
           <div class="timeline grow">
             <div class="tl-label" id="tl-label" aria-live="off">${esc(timeLabel(f))}</div>
             <input type="range" id="tl" min="0" max="${last}" step="0.01" value="${f}" aria-label="الوقت" aria-valuetext="${esc(timeLabel(f))}">
-            <div class="tl-ticks" aria-hidden="true">
-              <span style="inset-inline-start:0">قبل ${F.ltr(String(minutes))} د</span>
-              <span class="now" style="inset-inline-end:0">آخر صورة</span>
-            </div>
           </div>
-        </div>
-        <div class="muted tiny">${note}</div>
-      </section>`;
+          <button class="mt-info" data-action="note" aria-pressed="${!!st.note}" aria-label="عن هذه الصور">i</button>
+        </div>`;
     }
   }
 
@@ -741,6 +744,7 @@ export function mountMap(el, ctx, cancelled) {
           loadPlaceNow();
         }).catch((e) => { if (!cancelled()) { st.msg = e.message; refresh(); } });
         break;
+      case 'note': st.note = !st.note; break;
       case 'days': st.days = Number(t.dataset.d); st.quake = null; loadQuakes(); return;
       case 'play':
         if (st.playing) stop();
@@ -753,7 +757,7 @@ export function mountMap(el, ctx, cancelled) {
 
   el.addEventListener('input', (e) => {
     if (e.target.id !== 'tl') return;
-    if (st.playing) { stop(); const b = $('#play'); b.innerHTML = icon('play'); b.setAttribute('aria-label', 'تشغيل'); }
+    if (st.playing) { stop(); const b = $('#play'); b.innerHTML = icon('play', 18); b.setAttribute('aria-label', 'تشغيل'); }
     st.frame = Number(e.target.value);
     syncTimeline();
     draw();

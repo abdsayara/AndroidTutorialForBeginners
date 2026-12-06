@@ -7,6 +7,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -117,8 +122,18 @@ import kotlin.random.Random
 /** [imagery] names the observed pictures a layer is drawn from (the website's /api/imagery). */
 enum class MapLayer(val label: String, val imagery: String? = null) {
     TEMP("الحرارة"), WIND("الرياح"), RAIN("الأمطار", "rain"),
-    CLOUDS("السحب", "clouds"), STORMS("العواصف", "storms"), QUAKES("الزلازل"),
+    CLOUDS("السحب", "clouds"), STORMS("العواصف", "storms"), QUAKES("الزلازل");
+
+    val icon get() = when (this) {
+        TEMP -> PwIcons.Thermometer; WIND -> PwIcons.Wind; RAIN -> PwIcons.Drop
+        CLOUDS -> PwIcons.Cloud; STORMS -> PwIcons.Bolt; QUAKES -> PwIcons.Wave
+    }
+    /** The layers drawn from timed pictures, with the time bar over the map. */
+    val timed get() = this == RAIN || this == CLOUDS || this == STORMS
 }
+
+/** The dark glass of the controls over the map. */
+private val GLASS = Color(0xE013263A)
 
 /** Web-map (Mercator) latitude scale, for the radar picture, which is laid out that way. */
 private fun mercY(lat: Double) = ln(tan(Math.PI / 4 + Math.toRadians(lat) / 2))
@@ -180,6 +195,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
         else -> frame
     }
     var playing by remember { mutableStateOf(false) }
+    var showNote by remember { mutableStateOf(false) }
     LaunchedEffect(playing, frames, nowFrame) {
         if (frames < 2) return@LaunchedEffect
         // Pictures: about three frames a second; the model's hours: about 0.8 s each.
@@ -277,24 +293,21 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
     val coast = if (dark) Color(0xFF8FA67F) else Color(0xFF6E8577)
     val lake = if (dark) Color(0xFF2C5878) else Color(0xFF9CC3DA)
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("خريطة فلسطين", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-
-        // Layer picker (3 × 2)
-        MapLayer.entries.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { l ->
-                    PillButton(l.label, l == layer, Modifier.weight(1f)) {
-                        layer = l; playing = false; frame = -1f
-                    }
-                }
+    Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The layers in one row of small chips, swiped sideways: the map keeps the room.
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).semantics { contentDescription = "نوع الخريطة" },
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            MapLayer.entries.forEach { l ->
+                LayerChip(l, l == layer) { layer = l; playing = false; frame = -1f; showNote = false }
             }
         }
 
         ps.weather.ui.components.AdSlot("map", place = initialCity)
 
         Box(
-            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)).background(sea)
+            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)).background(sea)
                 .onSizeChanged { box = it }
         ) {
             Canvas(
@@ -508,28 +521,40 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
             }
 
             // Controls (TopEnd is the left side in RTL)
-            Column(Modifier.align(Alignment.TopEnd).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                RoundIconButton(PwIcons.Plus, "تكبير", { zoom = (zoom * 1.4f).coerceAtMost(MAX_ZOOM) })
-                RoundIconButton(PwIcons.Minus, "تصغير", { zoom = (zoom / 1.4f).coerceAtLeast(0.8f) })
-                RoundIconButton(PwIcons.Expand, "عرض فلسطين كاملة", { cx = 65f; cy = 185f; zoom = 1f })
+            Column(Modifier.align(Alignment.TopEnd).padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                RoundIconButton(PwIcons.Plus, "تكبير", { zoom = (zoom * 1.4f).coerceAtMost(MAX_ZOOM) }, background = GLASS, tint = Color.White, size = 38.dp)
+                RoundIconButton(PwIcons.Minus, "تصغير", { zoom = (zoom / 1.4f).coerceAtLeast(0.8f) }, background = GLASS, tint = Color.White, size = 38.dp)
+                RoundIconButton(PwIcons.Expand, "عرض فلسطين كاملة", { cx = 65f; cy = 185f; zoom = 1f }, background = GLASS, tint = Color.White, size = 38.dp)
                 RoundIconButton(
                     PwIcons.Regions, "حدود المناطق", { showRegions = !showRegions },
-                    background = if (showRegions) Pw.Selected else Pw.Card, tint = if (showRegions) Pw.OnSelected else Pw.Ink,
+                    background = if (showRegions) Color.White else GLASS, tint = if (showRegions) MAP_INK else Color.White, size = 38.dp,
                 )
                 RoundIconButton(PwIcons.Locate, "موقعي الدقيق", {
                     val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                     if (granted) locate()
                     else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                }, background = Pw.Action, tint = Pw.OnAction)
+                }, background = Color.White, tint = MAP_INK, size = 38.dp)
             }
             Legend(layer, Modifier.align(Alignment.TopStart).padding(10.dp))
-            ScaleBar(scale, Modifier.align(Alignment.BottomEnd).padding(10.dp))
+            // Above the time bar, when there is one.
+            val above = if (layer.timed) 74.dp else 10.dp
+            // The note over the time bar covers their place: hidden while it is open.
+            val noted = layer.timed && showNote
+            if (!noted) ScaleBar(scale, Modifier.align(Alignment.BottomEnd).padding(start = 10.dp, end = 10.dp, bottom = above))
             // The radar comes from IMS: its name on the rain map, bottom right.
-            if (layer == MapLayer.RAIN) Text(
-                "IMS", fontSize = 11.sp, fontWeight = FontWeight.Medium, color = MAP_INK,
-                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xD9FFFFFF)).padding(horizontal = 8.dp, vertical = 2.dp),
+            if (layer == MapLayer.RAIN && !noted) Text(
+                "IMS", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MAP_INK,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, end = 10.dp, bottom = above).clip(RoundedCornerShape(5.dp))
+                    .background(Color(0xD0FFFFFF)).padding(horizontal = 6.dp, vertical = 1.dp),
+            )
+            // The pictures' time, floating over the foot of the map.
+            if (layer.timed) TimeBar(
+                layer, imagery, imageryLoad is Load.Error, frameIdx, playing, showNote,
+                onPlay = { playing = !playing },
+                onFrame = { playing = false; frame = it },
+                onNote = { showNote = !showNote },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
             )
             val loading = when (layer) {
                 MapLayer.TEMP, MapLayer.WIND -> citiesLoad is Load.Loading
@@ -550,11 +575,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
         when (layer) {
             MapLayer.TEMP, MapLayer.WIND ->
                 CityPanel(selected, if (selected.isListed) cityNow[selected.id] else placeNow) { onOpenCity(selected) }
-            MapLayer.RAIN, MapLayer.CLOUDS, MapLayer.STORMS -> TimePanel(
-                layer, imagery, imageryLoad is Load.Error, frameIdx, playing,
-                onPlay = { playing = !playing },
-                onFrame = { playing = false; frame = it },
-            )
+            MapLayer.RAIN, MapLayer.CLOUDS, MapLayer.STORMS -> Unit
             MapLayer.QUAKES -> QuakePanel(quakeDays, quakes, selectedQuake) { quakeDays = it; selectedQuake = null }
         }
     }
@@ -617,27 +638,35 @@ private fun pinColors(layer: MapLayer, now: CityNow?): Pair<Color, Color> {
     }
 }
 
+/** The colour key, small: a strip for the rain, a row of dots for the others. */
 @Composable
 private fun Legend(layer: MapLayer, modifier: Modifier) {
+    val box = modifier.clip(RoundedCornerShape(10.dp)).background(GLASS).padding(horizontal = 8.dp, vertical = 5.dp)
+    if (layer == MapLayer.RAIN) {
+        Row(box, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("خفيف", fontSize = 10.sp, color = Color.White)
+            // Light to heavy runs the way the words read (right to left).
+            Box(
+                Modifier.width(96.dp).height(7.dp).clip(RoundedCornerShape(4.dp)).background(
+                    Brush.horizontalGradient(listOf(Color(0xFFE10A12), Color(0xFFFF7D01), Color(0xFFFEFD19), Color(0xFF00B02C), Color(0xFF0165EF))),
+                ),
+            )
+            Text("غزير", fontSize = 10.sp, color = Color.White)
+        }
+        return
+    }
     val items: List<Pair<Color, String>> = when (layer) {
-        MapLayer.RAIN -> listOf(
-            Color(0xFF0165EF) to "خفيف جداً", Color(0xFF00B02C) to "خفيف", Color(0xFFFEFD19) to "متوسط",
-            Color(0xFFFF7D01) to "غزير", Color(0xFFE10A12) to "غزير جداً",
-        )
-        MapLayer.CLOUDS -> listOf(Color.White to "سحب", Color(0xFF2E8BE6) to "قمم باردة ممطرة", Color(0xFF9BE15D) to "سحب ركامية عالية")
+        MapLayer.CLOUDS -> listOf(Color.White to "سحب", Color(0xFF2E8BE6) to "قمم ممطرة", Color(0xFF9BE15D) to "ركامية")
         MapLayer.STORMS -> listOf(Color(0xFFFFE15A) to "ومضات برق")
         MapLayer.QUAKES -> listOf(Color(0xFFD9452B) to "3 فأكثر", Pw.Amber to "أقل من 3")
         else -> emptyList()
     }
     if (items.isEmpty()) return
-    Column(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xEBFFFFFF)).padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
+    Row(box, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (c, t) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(if (c == Color.White) Color(0xFFB0BEC5) else c))
-                Text(t, fontSize = 11.sp, color = MAP_INK)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(c))
+                Text(t, fontSize = 10.sp, color = Color.White)
             }
         }
     }
@@ -687,64 +716,90 @@ private fun CityPanel(city: City, now: CityNow?, onOpen: () -> Unit) {
     }
 }
 
+/** One small chip of the layer row. */
 @Composable
-private fun TimePanel(
+private fun LayerChip(l: MapLayer, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.height(36.dp).clip(RoundedCornerShape(18.dp))
+            .background(if (selected) Pw.Selected else Pw.Card)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(l.icon, null, tint = if (selected) Pw.OnSelected else Pw.Ink, modifier = Modifier.size(16.dp))
+        Text(l.label, fontSize = 13.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, color = if (selected) Pw.OnSelected else Pw.Ink)
+    }
+}
+
+/**
+ * The pictures' time over the foot of the map: play, the slider with the shown time on it, and an
+ * «i» that opens a line on what the pictures show.
+ */
+@Composable
+private fun TimeBar(
     layer: MapLayer,
     imagery: MapImagery?,
     failed: Boolean,
     frameIdx: Float,
     playing: Boolean,
+    showNote: Boolean,
     onPlay: () -> Unit,
     onFrame: (Float) -> Unit,
+    onNote: () -> Unit,
+    modifier: Modifier,
 ) {
-    if (imagery == null || imagery.frames.isEmpty()) {
-        Text(
-            when {
-                failed -> "تعذّر تحميل الصور. حاول بعد قليل."
-                imagery == null -> "جارٍ تحميل الصور…"
-                layer == MapLayer.RAIN -> "لا تتوفر صور رادار حديثة الآن."
-                else -> "لا تتوفر صور حديثة الآن."
-            },
-            color = Pw.Muted, fontSize = 13.sp,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Pw.Card).padding(16.dp),
-        )
-        return
-    }
-    val last = imagery.times.size - 1
-    val k = frameIdx.roundToInt().coerceIn(0, last)
-    val clock = DateTimeFormatter.ofPattern("HH:mm", Locale.US).withZone(java.time.ZoneId.of("Asia/Hebron"))
-    val ago = java.time.Duration.between(imagery.times[k], imagery.times[last]).toMinutes()
-    val span = java.time.Duration.between(imagery.times[0], imagery.times[last]).toMinutes()
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Pw.Card).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RoundIconButton(if (playing) PwIcons.Pause else PwIcons.Play, if (playing) "إيقاف" else "تشغيل", onPlay, background = Pw.Action, tint = Pw.OnAction)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (k >= last) "آخر صورة · ${clock.format(imagery.times[k])}" else "قبل $ago د · ${clock.format(imagery.times[k])}",
-                    fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                )
-                Slider(
-                    value = frameIdx, onValueChange = onFrame, valueRange = 0f..last.toFloat().coerceAtLeast(0.01f),
-                    colors = if (Pw.glass) SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Pw.Link, inactiveTrackColor = Color.White.copy(alpha = 0.45f)) else SliderDefaults.colors(thumbColor = Pw.Brand, activeTrackColor = Pw.Brand, inactiveTrackColor = Color(0xFF17324A).copy(alpha = 0.25f)),
-                    modifier = Modifier.semantics { contentDescription = "الوقت" },
-                )
-                Row {
-                    Text("قبل $span د", fontSize = 11.sp, color = Pw.Muted, modifier = Modifier.weight(1f))
-                    Text("آخر صورة", fontSize = 11.sp, color = Pw.Muted)
-                }
-            }
-        }
-        Text(
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (showNote) Text(
             when (layer) {
                 MapLayer.RAIN -> "رادار الأمطار المباشر · صورة كل 5 دقائق · الألوان شدة المطر بالملم في الساعة"
                 MapLayer.CLOUDS -> "صور القمر الصناعي بالأشعة تحت الحمراء · الأبيض سحب، والأزرق والأخضر قمم باردة ممطرة"
                 else -> "ومضات البرق كما رصدها القمر الصناعي فوق السحب"
             },
-            fontSize = 12.sp, color = Pw.Muted,
+            fontSize = 12.sp, color = Color.White,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(GLASS).padding(horizontal = 12.dp, vertical = 8.dp),
         )
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(GLASS).padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (imagery == null || imagery.frames.isEmpty()) {
+                Text(
+                    when {
+                        failed -> "تعذّر تحميل الصور. حاول بعد قليل."
+                        imagery == null -> "جارٍ تحميل الصور…"
+                        layer == MapLayer.RAIN -> "لا تتوفر صور رادار حديثة الآن."
+                        else -> "لا تتوفر صور حديثة الآن."
+                    },
+                    color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(vertical = 6.dp),
+                )
+            } else {
+                val last = imagery.times.size - 1
+                val k = frameIdx.roundToInt().coerceIn(0, last)
+                val clock = DateTimeFormatter.ofPattern("HH:mm", Locale.US).withZone(java.time.ZoneId.of("Asia/Hebron"))
+                val ago = java.time.Duration.between(imagery.times[k], imagery.times[last]).toMinutes()
+                RoundIconButton(if (playing) PwIcons.Pause else PwIcons.Play, if (playing) "إيقاف" else "تشغيل", onPlay, background = Color.White, tint = MAP_INK, size = 40.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (k >= last) "${clock.format(imagery.times[k])} · آخر صورة" else "${clock.format(imagery.times[k])} · قبل $ago د",
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                    )
+                    Slider(
+                        value = frameIdx, onValueChange = onFrame, valueRange = 0f..last.toFloat().coerceAtLeast(0.01f),
+                        colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color(0xFFFFD27A), inactiveTrackColor = Color.White.copy(alpha = 0.3f)),
+                        modifier = Modifier.height(26.dp).semantics { contentDescription = "الوقت" },
+                    )
+                }
+            }
+            Box(
+                Modifier.size(30.dp).clip(CircleShape).border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.6f)), CircleShape)
+                    .background(if (showNote) Color.White.copy(alpha = 0.2f) else Color.Transparent)
+                    .clickable(role = Role.Button, onClickLabel = "عن هذه الصور", onClick = onNote),
+                contentAlignment = Alignment.Center,
+            ) { Text("i", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+        }
     }
 }
 
