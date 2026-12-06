@@ -252,6 +252,22 @@ data class MapPicture(val url: String, val alpha: Float, val glow: Boolean)
  */
 data class MapImagery(val bbox: List<Double>, val mercator: Boolean, val times: List<Instant>, val frames: List<List<MapPicture>>)
 
+/** One lightning strike: where, and how many minutes ago (0 the newest picture). */
+data class Strike(val lat: Double, val lon: Double, val age: Int)
+/** The last hour's lightning strikes, newest first; [at] the newest picture's time. */
+data class Lightning(val at: Instant, val strikes: List<Strike>)
+
+object LightningRepository {
+    suspend fun recent(): Fetched<Lightning> = Http.get("$API/lightning", "lightning").map { body ->
+        val d = JSONObject(body).getJSONObject("data")
+        val a = d.getJSONArray("strikes")
+        Lightning(
+            Instant.parse(d.getString("at")),
+            List(a.length()) { i -> a.getJSONArray(i).let { Strike(it.getDouble(0), it.getDouble(1), it.getInt(2)) } },
+        )
+    }
+}
+
 object ImageryRepository {
     /** The website's address without its /api part, for pictures it passes through. */
     private val SITE = API.removeSuffix("/api")
