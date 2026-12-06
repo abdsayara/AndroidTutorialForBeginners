@@ -45,6 +45,7 @@ const P = {
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
   wave: '<path d="M2 12h4l2-6 3 12 3-9 2 3h6"/>',
   cloud: '<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 10.6 3.7 3.7 0 0 0 7 18z"/>',
+  chevronDown: '<path d="M6 9l6 6 6-6"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
 };
 

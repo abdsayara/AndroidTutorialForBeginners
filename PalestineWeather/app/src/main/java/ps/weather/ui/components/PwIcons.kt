@@ -57,6 +57,7 @@ object PwIcons {
     val Locate = icon("locate", circle(12f, 12f, 3f), "M12 2v3M12 19v3M2 12h3M19 12h3")
     val Drop = icon("drop", "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z")
     val Cloud = icon("cloud", "M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 10.6 3.7 3.7 0 0 0 7 18z")
+    val ChevronDown = icon("chevronDown", "M6 9l6 6 6-6")
     val Bolt = icon("bolt", "M13 2 4 14h7l-1 8 9-12h-7z")
     val Wind = icon("wind", "M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3")
     val Moon = icon("moon", "M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z")

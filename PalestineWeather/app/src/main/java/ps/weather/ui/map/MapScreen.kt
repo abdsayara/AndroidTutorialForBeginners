@@ -763,7 +763,9 @@ private fun LayerButton(l: MapLayer, modifier: Modifier, onClick: () -> Unit) {
     ) {
         Icon(l.icon, null, tint = MAP_INK, modifier = Modifier.size(18.dp))
         Text(l.label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MAP_INK)
-        Text("▾", fontSize = 12.sp, color = MAP_INK)
+        Box(Modifier.size(24.dp).clip(CircleShape).background(MAP_INK.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
+            Icon(PwIcons.ChevronDown, null, tint = MAP_INK, modifier = Modifier.size(18.dp))
+        }
     }
 }
 

@@ -412,7 +412,7 @@ export function mountMap(el, ctx, cancelled) {
     $('#sub').textContent = SUBTITLE[st.layer];
     cv.setAttribute('aria-label', `خريطة فلسطين التفاعلية — ${SUBTITLE[st.layer]}`);
     const cur = LAYERS.find((x) => x[0] === st.layer);
-    $('#layer-btn').innerHTML = `${icon(cur[2], 18)}<span>${cur[1]}</span><b aria-hidden="true">▾</b>`;
+    $('#layer-btn').innerHTML = `${icon(cur[2], 18)}<span>${cur[1]}</span><span class="lb-chev" aria-hidden="true">${icon('chevronDown', 18)}</span>`;
     $('#layer-btn').setAttribute('aria-label', `الخريطة: ${cur[1]}. اضغط للاختيار`);
     $('#layers').innerHTML = LAYERS.map(([k, v, ic]) =>
       `<button class="ls-cell" data-action="layer" data-k="${k}" aria-pressed="${k === st.layer}">${icon(ic, 24)}<span>${v}</span></button>`).join('');

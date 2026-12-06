@@ -1452,7 +1452,8 @@ html, body { overscroll-behavior-y: contain; }
 .map-page .map-layout { gap: 8px; }
 .layer-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .layer-btn { position: absolute; top: 10px; inset-inline-start: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 13px; border: 0; background: #fff; color: #13263a; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
-.layer-btn b { font-size: 11px; font-weight: 400; }
+.layer-btn .lb-chev { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(19, 38, 58, 0.1); margin-inline-start: 2px; }
+.layer-btn .lb-chev svg { stroke-width: 3; }
 html:root[data-theme="light"] .layer-btn { background: var(--brand); color: #fff; }
 .layer-sub { font-size: 12px; opacity: .85; }
 .layer-sheet { position: fixed; inset: 0; z-index: 1000; }
