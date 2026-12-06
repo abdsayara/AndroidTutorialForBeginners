@@ -15,6 +15,7 @@ import * as SAT from './satellite.js';
 import * as IMG from './imagery.js';
 import * as WM from './ims-maps.js';
 import * as EC from './ecmwf.js';
+import * as LT from './lightning.js';
 import * as NC from './nowcast.js';
 import * as RN from './radar-now.js';
 import * as M from './markets.js';
@@ -428,6 +429,21 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       }).catch(() => ({ data: { clouds: SAT.fallbackTime(), lightning: SAT.fallbackTime() }, fetchedAt: Date.now(), stale: true }));
       const at = r.data;
       return { ...r, data: IMG.imagery(layer, { cloudsAt: at.clouds ?? SAT.fallbackTime(), lightningAt: at.lightning ?? SAT.fallbackTime() }), cdnSeconds: 300 };
+    },
+
+    // Lightning strikes of the last hour (from the satellite's Lightning Imager), for the map's storms layer.
+    '/api/lightning': async () => {
+      const r = await cache.get('lightning', 300, async () => {
+        const xml = await cache.text(SAT.CAPABILITIES_URL).catch(() => '');
+        const latest = SAT.parseLayerTime(xml, 'li_afa') ?? SAT.fallbackTime();
+        return LT.lightning(latest, async (u) => {
+          const res = await fetch(u, { signal: AbortSignal.timeout(15000) });
+          if (!res.ok) return null;
+          const body = Buffer.from(await res.arrayBuffer());
+          return body.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' ? body : null;
+        });
+      });
+      return { ...r, cdnSeconds: 300 };
     },
 
     // «خرائط الطقس»: IMS's forecast maps (hourly, and the 6-hourly rain of three models) and the analysed synoptic maps.

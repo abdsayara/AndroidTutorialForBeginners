@@ -29,23 +29,26 @@ const LAYERS = [
 ];
 const SUBTITLE = {
   temp: 'الحرارة الآن · اسحب وكبّر', wind: 'سرعة الرياح (كم/س)', rain: 'رادار الأمطار المباشر',
-  clouds: 'السحب من القمر الصناعي', storms: 'البرق المرصود من القمر الصناعي', quakes: 'الهزات الأرضية',
+  clouds: 'السحب من القمر الصناعي', storms: 'البرق في الساعة الأخيرة', quakes: 'الهزات الأرضية',
 };
 const LEGEND = {
   rain: [['#0165EF', 'خفيف جداً'], ['#00B02C', 'خفيف'], ['#FEFD19', 'متوسط'], ['#FF7D01', 'غزير'], ['#E10A12', 'غزير جداً']],
   clouds: [['#E8EEF3', 'سحب'], ['#2E8BE6', 'قمم باردة ممطرة'], ['#9BE15D', 'سحب ركامية عالية']],
-  storms: [['#FFE15A', 'ومضات برق']],
+  storms: [['#FFFFFF', 'الآن'], ['#FFE14D', '15 د'], ['#FF9A1F', '30 د'], ['#F03A24', '45 د'], ['#A3122E', 'ساعة']],
   quakes: [['#D9452B', '3 فأكثر'], ['#C77700', 'أقل من 3']],
 };
 const THEME = {
   // Glass: the sea lets the page's sky through, the land is a frosted light shape.
   light: { sea: 'rgba(8, 24, 40, 0.30)', land: 'rgba(248, 246, 238, 0.93)', coast: '#6E8577', lake: '#9CC3DA' },
-  storms: { sea: '#13202A', land: '#24343F', coast: '#8FA67F', lake: '#2C5878' },
   clouds: { sea: '#1B3A55', land: '#5E7A4E', coast: '#8FA67F', lake: '#2C5878' },
 };
 
 /** The layers drawn from observed pictures (the radar, the satellite), each a series of frames. */
-const IMAGERY = ['rain', 'clouds', 'storms'];
+const IMAGERY = ['rain', 'clouds'];
+/** A strike's colour by its age in minutes, as lightning maps show it: white when new, through yellow and orange to dark red. */
+const strikeColor = (age) => (age < 5 ? '#FFFFFF' : age < 15 ? '#FFE14D' : age < 30 ? '#FF9A1F' : age < 45 ? '#F03A24' : '#A3122E');
+/** Where the storms panel counts strikes: Palestine and its edges (west, south, east, north). */
+const NEAR = [33.8, 29.3, 36, 33.6];
 /** Web-map (Mercator) latitude scale, for the radar picture, which is laid out that way. */
 const mercY = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
 const fromMercY = (y) => (Math.atan(Math.exp(y)) - Math.PI / 4) * (360 / Math.PI);
@@ -73,7 +76,7 @@ export function mountMap(el, ctx, cancelled) {
   el.innerHTML = `<div class="page wide map-page">
     <header class="header"><div class="titles"><h1>خريطة فلسطين</h1><div class="subtitle" id="sub"></div></div></header>
     <div class="map-layout">
-      <div class="layers" role="tablist" aria-label="طبقة الخريطة" id="layers"></div>
+      <div class="layer-top"><button class="layer-btn" id="layer-btn" data-action="sheet" aria-haspopup="dialog" aria-expanded="false"></button><span class="layer-sub" id="layer-sub"></span></div>
       <div class="map-wrap" id="wrap">
         <canvas id="cv" role="img"></canvas>
         <div class="map-controls">
@@ -87,13 +90,20 @@ export function mountMap(el, ctx, cancelled) {
         <div class="scale" id="scale"><div class="bar"></div><span></span></div>
         <div class="map-credit" id="credit" hidden>IMS</div>
         <div class="map-loading" id="ml"></div>
-        <div class="map-time" id="timebar"></div>
       </div>
+      <div class="map-time" id="timebar"></div>
       <div id="panel"></div>
+    </div>
+    <div class="layer-sheet" id="sheet" hidden>
+      <div class="ls-dim" data-action="sheet"></div>
+      <div class="ls-box" role="dialog" aria-label="اختر الخريطة"><div class="ls-grab"></div><div class="ls-h">اختر الخريطة</div><div class="ls-grid" id="layers"></div></div>
     </div>
   </div>`;
 
-  const $ = (s) => el.querySelector(s);
+  const $ = (s) => el.querySelector(s) ?? sheet?.querySelector(s);
+  // The layer sheet lives on the page's body, above the tab bar.
+  const sheet = el.querySelector('#sheet');
+  document.body.append(sheet);
   const wrap = $('#wrap');
   const cv = $('#cv');
   const g = cv.getContext('2d');
@@ -258,10 +268,29 @@ export function mountMap(el, ctx, cancelled) {
     return w;
   }
 
+  /** Each strike as a small bolt, the oldest first so the newest lie on top; the newest also ringed. */
+  function drawStrikes(strikes) {
+    const sz = Math.min(11, 6 + st.zoom * 0.9);
+    for (let i = strikes.length - 1; i >= 0; i--) {
+      const [lat, lon, age] = strikes[i];
+      const [x, y] = toScreen(proj(lat, lon));
+      if (x < -12 || y < -12 || x > W + 12 || y > H + 12) continue;
+      const k = sz / 7;
+      g.beginPath();
+      g.moveTo(x + 1.5 * k, y - 7 * k); g.lineTo(x - 3.5 * k, y + 1 * k); g.lineTo(x - 0.3 * k, y + 1 * k);
+      g.lineTo(x - 1.5 * k, y + 7 * k); g.lineTo(x + 3.5 * k, y - 1 * k); g.lineTo(x + 0.3 * k, y - 1 * k); g.closePath();
+      g.fillStyle = strikeColor(age); g.fill();
+      g.lineWidth = 1; g.lineJoin = 'round'; g.strokeStyle = 'rgba(20,20,20,0.75)'; g.stroke();
+      if (age < 5) { g.beginPath(); g.arc(x, y, sz * 1.25, 0, Math.PI * 2); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,225,77,0.9)'; g.stroke(); }
+    }
+  }
+
   function draw() {
     if (!W) return;
     const theme = THEME[st.layer] ?? THEME.light;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Cleared first: the sea is see-through, and the last layer must not show under it.
+    g.clearRect(0, 0, W, H);
     g.fillStyle = theme.sea; g.fillRect(0, 0, W, H);
     g.direction = 'rtl';
 
@@ -287,6 +316,8 @@ export function mountMap(el, ctx, cancelled) {
         g.setLineDash([]);
       }
     }
+
+    if (st.layer === 'storms' && st.lightning) drawStrikes(st.lightning.strikes);
 
     if (st.layer === 'quakes' && st.quakes) {
       for (const q of st.quakes) {
@@ -380,8 +411,11 @@ export function mountMap(el, ctx, cancelled) {
   function chrome() {
     $('#sub').textContent = SUBTITLE[st.layer];
     cv.setAttribute('aria-label', `خريطة فلسطين التفاعلية — ${SUBTITLE[st.layer]}`);
+    const cur = LAYERS.find((x) => x[0] === st.layer);
+    $('#layer-btn').innerHTML = `${icon(cur[2], 18)}<span>${cur[1]}</span><b aria-hidden="true">▾</b>`;
+    $('#layer-btn').setAttribute('aria-label', `الخريطة: ${cur[1]}. اضغط للاختيار`);
     $('#layers').innerHTML = LAYERS.map(([k, v, ic]) =>
-      `<button class="lchip" role="tab" data-action="layer" data-k="${k}" aria-selected="${k === st.layer}">${icon(ic, 16)}${v}</button>`).join('');
+      `<button class="ls-cell" data-action="layer" data-k="${k}" aria-pressed="${k === st.layer}">${icon(ic, 24)}<span>${v}</span></button>`).join('');
     const reg = $('#reg-btn');
     reg.classList.toggle('on', st.regions);
     reg.setAttribute('aria-pressed', st.regions);
@@ -394,7 +428,7 @@ export function mountMap(el, ctx, cancelled) {
     legend.innerHTML = !lg ? '' : st.layer === 'rain'
       ? `<span>خفيف</span><b class="strip" aria-label="${esc(lg.map((x) => x[1]).join('، '))}"></b><span>غزير</span>`
       : lg.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
-    const busy = st.layer === 'quakes' ? st.loading.quakes : isImg() ? st.loading.img : ['temp', 'wind'].includes(st.layer) ? st.loading.now : st.loading.grid;
+    const busy = st.layer === 'quakes' ? st.loading.quakes : st.layer === 'storms' ? st.loading.lightning : isImg() ? st.loading.img : ['temp', 'wind'].includes(st.layer) ? st.loading.now : st.loading.grid;
     $('#ml').innerHTML = busy ? '<div class="spinner"></div>' : '';
     panel();
   }
@@ -402,9 +436,25 @@ export function mountMap(el, ctx, cancelled) {
   function panel() {
     const p = $('#panel');
     const msg = st.msg ? `<div class="banner" role="status">${esc(st.msg)}</div>` : '';
-    wrap.classList.toggle('timed', isImg());
-    wrap.classList.toggle('noted', isImg() && !!st.note);
+    $('#layer-sub').textContent = '';
     if (!isImg()) $('#timebar').innerHTML = '';
+    if (st.layer === 'storms') {
+      const lt = st.lightning;
+      if (!lt) {
+        p.innerHTML = `${msg}<section class="card"><div class="muted small">${st.loading.lightningError ? 'تعذّر تحميل بيانات البرق. حاول بعد قليل.' : 'جارٍ تحميل البرق…'}</div></section>`;
+        return;
+      }
+      const [w, so, e, n] = NEAR;
+      const near = lt.strikes.filter(([la, lo]) => la >= so && la <= n && lo >= w && lo <= e);
+      const recent = near.filter((x) => x[2] < 15).length;
+      $('#layer-sub').textContent = `آخر رصد ${hebronClock(lt.at)}`;
+      p.innerHTML = `${msg}<section class="card"><div class="row">
+        <span class="lt-badge">${icon('bolt', 22)}</span>
+        <div class="grow"><div class="bold">${near.length ? `${F.ltr(String(near.length))} موقع برق في فلسطين ومحيطها خلال الساعة الأخيرة` : 'لا برق في فلسطين ومحيطها خلال الساعة الأخيرة'}</div>
+        <div class="muted tiny">${near.length ? (recent ? `منها ${F.ltr(String(recent))} في آخر 15 دقيقة · ` : 'لا برق في آخر 15 دقيقة · ') : ''}من القمر الصناعي، كل 5 دقائق · اللون عمر الومضة</div></div>
+      </div></section>`;
+      return;
+    }
     if ((st.layer === 'temp' || st.layer === 'wind') && st.place) {
       const pl = st.place;
       const n = st.placeNow;
@@ -448,7 +498,7 @@ export function mountMap(el, ctx, cancelled) {
       if (!sr?.frames?.length) {
         const why = st.loading.img ? 'جارٍ تحميل الصور…' : st.loading.imgError ? 'تعذّر تحميل الصور. حاول بعد قليل.'
           : st.layer === 'rain' ? 'لا تتوفر صور رادار حديثة الآن.' : 'لا تتوفر صور حديثة الآن.';
-        tb.innerHTML = `<div class="mt-bar"><span class="grow small">${why}</span></div>`;
+        tb.innerHTML = `<div class="mt-bar"><span class="grow small" style="padding:8px 0">${why}</span></div>`;
         return;
       }
       const f = frameIdx();
@@ -456,16 +506,15 @@ export function mountMap(el, ctx, cancelled) {
       const note = {
         rain: 'رادار الأمطار المباشر · صورة كل 5 دقائق · الألوان شدة المطر بالملم في الساعة',
         clouds: 'صور القمر الصناعي بالأشعة تحت الحمراء · الأبيض سحب، والأزرق والأخضر قمم باردة ممطرة',
-        storms: 'ومضات البرق كما رصدها القمر الصناعي فوق السحب',
       }[st.layer];
-      tb.innerHTML = `${st.note ? `<div class="mt-note">${note}</div>` : ''}<div class="mt-bar">
+      $('#layer-sub').textContent = `آخر صورة ${hebronClock(sr.times[last])}`;
+      tb.innerHTML = `<div class="mt-bar">
           <button class="mt-play" data-action="play" id="play" aria-label="${st.playing ? 'إيقاف' : 'تشغيل'}">${icon(st.playing ? 'pause' : 'play', 18)}</button>
           <div class="timeline grow">
             <div class="tl-label" id="tl-label" aria-live="off">${esc(timeLabel(f))}</div>
             <input type="range" id="tl" min="0" max="${last}" step="0.01" value="${f}" aria-label="الوقت" aria-valuetext="${esc(timeLabel(f))}">
           </div>
-          <button class="mt-info" data-action="note" aria-pressed="${!!st.note}" aria-label="عن هذه الصور">i</button>
-        </div>`;
+        </div><div class="mt-note">${note}</div>`;
     }
   }
 
@@ -612,6 +661,18 @@ export function mountMap(el, ctx, cancelled) {
   }
   fetchInto('grid', '/api/grid');
   const loadQuakes = () => fetchInto('quakes', `/api/quakes?days=${st.days}`);
+  let lightningAt = 0;
+  const loadLightning = () => {
+    if (st.lightning && Date.now() - lightningAt < 4 * 60_000) return;
+    lightningAt = Date.now();
+    fetchInto('lightning', '/api/lightning');
+  };
+  // The layer list opens as a sheet from the foot of the page and closes on a choice.
+  function showSheet(open) {
+    sheet.hidden = !open;
+    $('#layer-btn').setAttribute('aria-expanded', String(open));
+    if (open) $('#layers [aria-pressed="true"]')?.focus();
+  }
   loadQuakes();
 
   // ---------------------------------------------------------------- size
@@ -718,11 +779,12 @@ export function mountMap(el, ctx, cancelled) {
 
   const stop = () => { st.playing = false; };
   const ac = new AbortController();
-  el.addEventListener('click', (e) => {
+  const onClick = (e) => {
     const t = e.target.closest('[data-action]');
     if (!t) return;
     switch (t.dataset.action) {
-      case 'layer': stop(); st.layer = t.dataset.k; st.frame = -1; if (isImg()) loadImagery(st.layer); break;
+      case 'layer': stop(); st.layer = t.dataset.k; st.frame = -1; showSheet(false); if (isImg()) loadImagery(st.layer); if (st.layer === 'storms') loadLightning(); break;
+      case 'sheet': showSheet(sheet.hidden); return;
       case 'zin': zoomAt(1.4, W / 2, H / 2); break;
       case 'zout': zoomAt(1 / 1.4, W / 2, H / 2); break;
       case 'reset': st.cx = 65; st.cy = 185; st.zoom = 1; break;
@@ -744,7 +806,6 @@ export function mountMap(el, ctx, cancelled) {
           loadPlaceNow();
         }).catch((e) => { if (!cancelled()) { st.msg = e.message; refresh(); } });
         break;
-      case 'note': st.note = !st.note; break;
       case 'days': st.days = Number(t.dataset.d); st.quake = null; loadQuakes(); return;
       case 'play':
         if (st.playing) stop();
@@ -753,7 +814,10 @@ export function mountMap(el, ctx, cancelled) {
       default: return;
     }
     refresh();
-  }, { signal: ac.signal });
+  };
+  el.addEventListener('click', onClick, { signal: ac.signal });
+  sheet.addEventListener('click', onClick, { signal: ac.signal });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) showSheet(false); }, { signal: ac.signal });
 
   el.addEventListener('input', (e) => {
     if (e.target.id !== 'tl') return;
@@ -777,5 +841,5 @@ export function mountMap(el, ctx, cancelled) {
   });
 
   refresh();
-  return () => { stop(); cancelAnimationFrame(raf); ro.disconnect(); ac.abort(); };
+  return () => { stop(); cancelAnimationFrame(raf); ro.disconnect(); ac.abort(); sheet.remove(); };
 }
