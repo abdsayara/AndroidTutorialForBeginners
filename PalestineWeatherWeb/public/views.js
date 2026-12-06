@@ -6,6 +6,7 @@ import { icon, starFilled, weatherIcon } from './icons.js';
 import { OUTER, REGION_LINES, LAKES } from './shape.js';
 import { minutesText, rainNowcast, summarize, outlookText, arrivalWords, localClock, isUnsettled, rainWatchText, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard, sunDay, moonPhase, wearKind, wearItems } from './insights.js';
 import { wearAvatar } from './avatar.js';
+import { mountQibla } from './qibla.js';
 
 // ---------------------------------------------------------------- helpers
 
@@ -1016,7 +1017,7 @@ function about(el) {
 
 async function prayer(el, ctx, cancelled) {
   const city = ctx.city;
-  el.innerHTML = `<div class="page">${header('أوقات الصلاة', `${city.name} · ${F.arabicDate()}`, { back: true })}<div id="slot"></div><div id="notify">${dailyToggle('prayer')}</div></div>`;
+  el.innerHTML = `<div class="page">${header('أوقات الصلاة', `${city.name} · ${F.arabicDate()}`, { back: true })}<div id="slot"></div><div id="qibla"></div><div id="notify">${dailyToggle('prayer')}</div></div>`;
   const redraw = () => { el.querySelector('#notify').innerHTML = dailyToggle('prayer'); };
   const slot = el.querySelector('#slot');
   const nowHm = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Hebron', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -1041,13 +1042,14 @@ async function prayer(el, ctx, cancelled) {
         const past = mins(t.time) <= now && !isNext;
         return `<div class="prow ${isNext ? 'next' : ''} ${past ? 'past' : ''}"><span class="dot"></span><span class="grow">${esc(t.name)}</span><span>${F.clock(t.time)}</span></div>`;
       }).join('')}</section>
-      <section class="card"><div class="row">
-        <span style="color:var(--brand);transform:rotate(${d.qibla}deg);display:inline-flex" aria-hidden="true">${icon('arrowUp', 36)}</span>
-        <div><div class="muted tiny">اتجاه القبلة</div><div class="bold">${Math.round(d.qibla)}° من الشمال</div></div>
-      </div></section>
     </div>`;
   };
-  const run = async () => { data = await load(slot, `/api/prayer?${ctx.placeQuery()}`, view, cancelled); };
+  // The compass sits outside the slot, so the 30-second redraw of the times leaves it turning.
+  let unQibla = null;
+  const run = async () => {
+    data = await load(slot, `/api/prayer?${ctx.placeQuery()}`, view, cancelled);
+    if (data && !unQibla && !cancelled()) unQibla = mountQibla(el.querySelector('#qibla'), data.qibla);
+  };
   run();
   // Refresh the countdown every 30 s without refetching.
   const timer = setInterval(() => { if (data && !cancelled()) slot.innerHTML = view(data); }, 30_000);
@@ -1056,7 +1058,7 @@ async function prayer(el, ctx, cancelled) {
     daily: async (t) => { await setDaily(t.dataset.k); redraw(); },
     pray: (t) => { togglePrayer(t.dataset.name); redraw(); },
   });
-  return () => { clearInterval(timer); off(); };
+  return () => { clearInterval(timer); off(); unQibla?.(); };
 }
 
 // ---------------------------------------------------------------- alerts

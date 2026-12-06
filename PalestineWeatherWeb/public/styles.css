@@ -1424,3 +1424,26 @@ html, body { overscroll-behavior-y: contain; }
 .ec-table .ec-cold { color: #8fd0ff; font-weight: 700; }
 /* Three tabs on a phone: the names may take two lines rather than run out of their buttons. */
 .wm-page .pills.even .pill { white-space: normal; line-height: 1.25; padding-inline: 6px; text-align: center; min-width: 0; }
+
+/* ---- qibla compass (prayer page) */
+.qibla [hidden] { display: none !important; }
+.qibla .qb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.qibla .btn.small { min-height: 38px; padding: 0 14px; font-size: 14px; background: var(--brand); border-color: var(--brand); color: #fff; }
+.qb-wrap { max-width: 300px; margin: 8px auto 0; }
+.qb-svg { display: block; width: 100%; height: auto; }
+.qb-rim { fill: #2b3440; }
+.qb-face { fill: #fbf4e6; }
+.qb-tick { stroke: #8a7b63; stroke-width: .8; }
+.qb-tick.major { stroke: #3d3326; stroke-width: 1.6; }
+.qb-letter { font-size: 13px; font-weight: 700; fill: #3d3326; text-anchor: middle; dominant-baseline: central; }
+.qb-letter.north { fill: #c0392b; }
+.qb-needle { fill: var(--brand); }
+.qb-tail { fill: #b9ad98; }
+.qb-hub { fill: #2b3440; }
+.qb-kaaba rect { fill: #16181b; }
+.qb-kaaba rect.band { fill: #d4a437; }
+.qb-mark { fill: #8a7b63; transition: fill .2s; }
+.qb-say { margin: 10px 0 2px; font-weight: 600; }
+.qibla.on .qb-mark { fill: #1e9e5a; }
+.qibla.on .qb-face { fill: #e5f6ea; }
+.qibla.on .qb-say { color: #1e9e5a; }

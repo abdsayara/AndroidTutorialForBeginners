@@ -189,15 +189,8 @@ fun PrayerScreen(city: City, prefs: Prefs, onBack: () -> Unit) {
                 }
             }
             item {
-                val bearing = PrayerRepository.qiblaBearing(city.lat, city.lon)
                 SectionCard {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Icon(PwIcons.ArrowUp, null, tint = Pw.Link, modifier = Modifier.size(36.dp).rotate(bearing.toFloat()))
-                        Column {
-                            Text("اتجاه القبلة", fontSize = 12.sp, color = Pw.Muted)
-                            Text("${bearing.toInt()}° من الشمال", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+                    ps.weather.ui.components.QiblaCompass(PrayerRepository.qiblaBearing(city.lat, city.lon), city.lat, city.lon)
                 }
             }
             item { NotifyCard { PrayerToggle(prefs) } }
