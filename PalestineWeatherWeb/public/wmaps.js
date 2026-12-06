@@ -58,7 +58,9 @@ function overlay(cities) {
     ${LAKES.map((d) => `<path class="wm-lake" d="${d}"/>`).join('')}${labels}`;
 }
 
-const svg = (inner, label) => `<svg class="wm-map" viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" role="img" aria-label="${esc(label)}" preserveAspectRatio="xMidYMid meet">${inner}</svg>`;
+// The source, small in the map's bottom right corner (the maps' data is IMS's).
+const MARK = `<text class="wm-mark" direction="ltr" text-anchor="end" x="${VIEW.x + VIEW.w - 1.5}" y="${VIEW.y + VIEW.h - 1.5}">IMS</text>`;
+const svg = (inner, label) => `<svg class="wm-map" viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" role="img" aria-label="${esc(label)}" preserveAspectRatio="xMidYMid meet">${inner}${MARK}</svg>`;
 
 /** A forecast picture over its box, under our outline. */
 function forecastMap(url, bbox, cities, label) {
@@ -105,7 +107,7 @@ function stationMap(stations, legend, value, text, cities, label, ours = []) {
 /** A picture with its English captions cut off (shares of its height at the top and bottom). */
 /** `ratio` is the picture's height over its width. */
 const cropped = (url, top, bottom, alt, ratio) => `<div class="wm-crop" style="aspect-ratio:1 / ${(ratio * (1 - top - bottom)).toFixed(4)}">
-    <img src="${esc(apiUrl(url))}" alt="${esc(alt)}" loading="lazy" style="margin-top:${(-top * ratio * 100).toFixed(3)}%"></div>`;
+    <img src="${esc(apiUrl(url))}" alt="${esc(alt)}" loading="lazy" style="margin-top:${(-top * ratio * 100).toFixed(3)}%"><span class="wm-mark">IMS</span></div>`;
 
 const fmt1 = (v) => (Math.round(v * 10) / 10).toString();
 
@@ -142,8 +144,7 @@ export async function weatherMaps(el, ctx, cancelled) {
       <button class="pill" role="tab" data-action="tab" data-tab="obs">خرائط القياسات</button>
       <button class="pill" role="tab" data-action="tab" data-tab="ec">جداول النماذج</button>
     </div>
-    <div id="wm-slot">${spinner}</div>
-    <p class="tiny muted center" id="wm-source">المصدر: IMS</p></div>`;
+    <div id="wm-slot">${spinner}</div></div>`;
   const slot = el.querySelector('#wm-slot');
   const stop = () => { clearInterval(timer); timer = null; };
   const setTabs = () => el.querySelectorAll('[data-action="tab"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
@@ -328,8 +329,6 @@ export async function weatherMaps(el, ctx, cancelled) {
       if (!cancelled()) slot.innerHTML = errorBox();
       return;
     }
-    // The source once, at the foot of the page: IMS's maps, or ECMWF's table.
-    el.querySelector('#wm-source').textContent = tab === 'ec' ? `المصدر: ${TABLES[model].name}` : 'المصدر: IMS';
     if (tab === 'fc') drawForecast(); else if (tab === 'ec') drawEcmwf(); else drawObs();
   }
 

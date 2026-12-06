@@ -53,7 +53,7 @@ private val SOURCES = listOf(
     "محطات إضافية" to "Weathercloud · Weather Underground",
     "النشرة والتقارير والمحطات" to "طقس الوطن",
     "صور الأقمار والبرق" to "EUMETSAT",
-    "رادار الأمطار" to "IMS",
+    "رادار الأمطار وخرائط الطقس" to "IMS",
     "التوقعات وجودة الهواء" to "Open-Meteo (CC BY 4.0)",
 )
 

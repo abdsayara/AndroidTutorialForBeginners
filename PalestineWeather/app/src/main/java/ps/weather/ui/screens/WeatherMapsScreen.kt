@@ -311,10 +311,6 @@ fun WeatherMapsScreen(city: ps.weather.data.City, onBack: () -> Unit) {
             if (needEc) item {
                 LoadBox(ecLoad, ecRetry) { rows -> MapCard { EcmwfTable(city.name, model, rows) } }
             }
-            // The source, once, at the foot of the page: IMS's maps, or ECMWF's table.
-            item {
-                Text(if (needEc) "المصدر: ${model.uppercase()}" else "المصدر: IMS", fontSize = 12.sp, color = Pw.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            }
         }
     }
 }
@@ -370,7 +366,17 @@ private fun PalestineCanvas(land: Boolean = false, under: DrawScope.() -> Unit =
                 over(boxes, 1f / s)
             }
         }
+        MapMark(Color.White)
     }
+}
+
+/** The source, small in the map's bottom right corner (the maps' data is IMS's). */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MapMark(color: Color) {
+    Text(
+        "IMS", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = color.copy(alpha = 0.7f),
+        modifier = Modifier.align(androidx.compose.ui.AbsoluteAlignment.BottomRight).padding(horizontal = 6.dp, vertical = 3.dp),
+    )
 }
 
 /** A forecast picture stretched over its box (west, south, east, north). */
@@ -399,6 +405,7 @@ private fun CroppedPicture(url: String, top: Float, bottom: Float, maxWidthFract
                 val h = (p.height * (1f - top - bottom)).roundToInt()
                 drawImage(p, srcOffset = IntOffset(0, y0), srcSize = IntSize(p.width, h), dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
             }
+            MapMark(Color(0xFF333333))
         }
     }
 }

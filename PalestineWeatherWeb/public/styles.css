@@ -1354,6 +1354,8 @@ html:root[data-theme="light"] .link-btn.danger { color: var(--red); }
 .wm-legend { padding-bottom: 16px; }
 .wm-crop { overflow: hidden; position: relative; background: #fff; }
 .wm-crop img { display: block; width: 100%; }
+.wm-crop .wm-mark { position: absolute; right: 6px; bottom: 4px; font-size: 11px; font-weight: 600; color: #333; opacity: .75; direction: ltr; pointer-events: none; }
+svg text.wm-mark { font-size: 3.2px; font-weight: 600; fill: currentColor; opacity: .55; pointer-events: none; }
 .wm-poster { max-width: 380px; margin: 0 auto; width: 100%; }
 .wm-src { opacity: .8; }
 .wm-h { color: #e0413a; } .wm-l { color: #3a6fe0; }
