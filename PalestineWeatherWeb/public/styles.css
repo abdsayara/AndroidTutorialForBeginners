@@ -1451,7 +1451,7 @@ html, body { overscroll-behavior-y: contain; }
 /* ---- map page: one button for the layer (a sheet lists them all), the time under the map */
 .map-page .map-layout { gap: 8px; }
 .layer-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.layer-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 14px; border: 0; background: #fff; color: #13263a; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.layer-btn { position: absolute; top: 10px; inset-inline-start: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 13px; border: 0; background: #fff; color: #13263a; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
 .layer-btn b { font-size: 11px; font-weight: 400; }
 html:root[data-theme="light"] .layer-btn { background: var(--brand); color: #fff; }
 .layer-sub { font-size: 12px; opacity: .85; }
@@ -1467,8 +1467,14 @@ html:root[data-theme="light"] .layer-btn { background: var(--brand); color: #fff
 .ls-cell[aria-pressed="true"] { border: 2px solid #1f74b0; background: #e8f2fa; font-weight: 700; }
 @media (max-width: 1099px) {
   .map-page .header { display: none; }
-  .map-page .map-wrap { height: calc(100dvh - 300px); min-height: 360px; }
+  /* The page fills the screen down to the tab bar; the map takes whatever the panel under it leaves. */
+  .map-page { height: calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height: 520px; }
+  .map-page .map-layout { flex: 1; min-height: 0; }
+  .map-page .map-wrap { flex: 1; height: auto; min-height: 300px; }
 }
+/* The colour key at the foot of the map, between the scale and the source. */
+.map-page .map-legend { top: auto; bottom: 10px; inset-inline-start: 50%; transform: translateX(50%); max-width: 74%; justify-content: center; gap: 4px 6px; }
+.map-page .map-legend span { white-space: nowrap; }
 .map-controls { gap: 5px; }
 .map-controls .icon-btn { width: 38px; height: 38px; background: rgba(19, 38, 58, 0.88); color: #fff; }
 .map-controls .icon-btn.on { background: #fff; color: #13263a; }
@@ -1477,7 +1483,7 @@ html:root[data-theme="light"] .layer-btn { background: var(--brand); color: #fff
 html:root .map-legend, .map-legend { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 10.5px; padding: 4px 9px; border-radius: 10px; background: rgba(19, 38, 58, 0.85); color: #fff; max-width: 72%; }
 .map-legend i { width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
 .map-legend .strip { display: inline-block; width: 96px; height: 7px; border-radius: 4px; background: linear-gradient(to left, #0165EF, #00B02C, #FEFD19, #FF7D01, #E10A12); }
-.map-time { display: flex; flex-direction: column; gap: 3px; }
+.map-time { display: flex; flex-direction: column; }
 .map-time:empty { display: none; }
 .mt-bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 16px; background: var(--card); }
 .mt-note { font-size: 11.5px; opacity: .8; padding: 0 6px; }
@@ -1491,5 +1497,5 @@ html:root .map-time .timeline input[type="range"]::-webkit-slider-thumb { width:
 @media (min-width: 1100px) {
   .map-layout .layer-top { grid-column: 1 / -1; }
   .map-layout .map-time { grid-column: 1; }
-  .map-layout #panel { grid-column: 2; grid-row: 2 / span 2; }
+  .map-layout #panel { grid-column: 2; grid-row: 1 / span 2; }
 }

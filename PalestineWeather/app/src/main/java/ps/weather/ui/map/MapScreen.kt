@@ -317,16 +317,6 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
     val lake = if (dark) Color(0xFF2C5878) else Color(0xFF9CC3DA)
 
     Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // One button names the layer; it opens the list of all six (proposal B).
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LayerButton(layer) { sheetOpen = true }
-            val sub = when {
-                layer == MapLayer.STORMS && lightning != null -> "آخر رصد ${HEBRON_CLOCK.format(lightning.at)}"
-                layer.timed && imagery != null && imagery.times.isNotEmpty() -> "آخر صورة ${HEBRON_CLOCK.format(imagery.times.last())}"
-                else -> ""
-            }
-            Text(sub, fontSize = 12.sp, color = Pw.Muted, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
-        }
         if (sheetOpen) LayerSheet(layer, onDismiss = { sheetOpen = false }) { l ->
             sheetOpen = false
             layer = l; playing = false; frame = -1f
@@ -581,7 +571,9 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                     else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 }, background = Color.White, tint = MAP_INK, size = 38.dp)
             }
-            Legend(layer, Modifier.align(Alignment.TopStart).padding(10.dp))
+            // The layer's name on the map (it opens the list of all six), the colour key at the map's foot.
+            LayerButton(layer, Modifier.align(Alignment.TopStart).padding(10.dp)) { sheetOpen = true }
+            Legend(layer, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
             val above = 10.dp
             ScaleBar(scale, Modifier.align(Alignment.BottomEnd).padding(start = 10.dp, end = 10.dp, bottom = above))
             // The radar comes from IMS: its name on the rain map, bottom right.
@@ -697,7 +689,7 @@ private fun Legend(layer: MapLayer, modifier: Modifier) {
     }
     val items: List<Pair<Color, String>> = when (layer) {
         MapLayer.CLOUDS -> listOf(Color.White to "سحب", Color(0xFF2E8BE6) to "قمم ممطرة", Color(0xFF9BE15D) to "ركامية")
-        MapLayer.STORMS -> listOf(Color.White to "الآن", Color(0xFFFFE14D) to "15 د", Color(0xFFFF9A1F) to "30 د", Color(0xFFF03A24) to "45 د", Color(0xFFA3122E) to "ساعة")
+        MapLayer.STORMS -> listOf(Color.White to "الآن", Color(0xFFFFE14D) to "15", Color(0xFFFF9A1F) to "30", Color(0xFFF03A24) to "45", Color(0xFFA3122E) to "60 د")
         MapLayer.QUAKES -> listOf(Color(0xFFD9452B) to "3 فأكثر", Pw.Amber to "أقل من 3")
         else -> emptyList()
     }
@@ -760,9 +752,9 @@ private val HEBRON_CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm
 
 /** The layer's name, with ▾: opens the list of layers. */
 @Composable
-private fun LayerButton(l: MapLayer, onClick: () -> Unit) {
+private fun LayerButton(l: MapLayer, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        Modifier.height(42.dp).clip(RoundedCornerShape(14.dp)).background(Color.White)
+        modifier.height(38.dp).clip(RoundedCornerShape(14.dp)).background(Color.White)
             .clickable(role = Role.Button, onClickLabel = "اختيار الخريطة", onClick = onClick)
             .semantics { contentDescription = "الخريطة: ${l.label}. اضغط للاختيار" }
             .padding(horizontal = 16.dp),
@@ -855,11 +847,6 @@ private fun TimeBar(
                 }
             }
         }
-        Text(
-            if (layer == MapLayer.RAIN) "رادار الأمطار المباشر · صورة كل 5 دقائق · الألوان شدة المطر بالملم في الساعة"
-            else "صور القمر الصناعي بالأشعة تحت الحمراء · الأبيض سحب، والأزرق والأخضر قمم باردة ممطرة",
-            fontSize = 11.sp, color = Pw.Muted, modifier = Modifier.padding(horizontal = 6.dp),
-        )
     }
 }
 
@@ -886,7 +873,7 @@ private fun StormPanel(lt: Lightning?, failed: Boolean) {
                 )
                 Text(
                     (if (near.isEmpty()) "" else if (recent > 0) "منها $recent في آخر 15 دقيقة · " else "لا برق في آخر 15 دقيقة · ") +
-                        "من القمر الصناعي، كل 5 دقائق · اللون عمر الومضة",
+                        "آخر رصد ${HEBRON_CLOCK.format(lt.at)} · اللون عمر الومضة",
                     fontSize = 12.sp, color = Pw.Muted,
                 )
             }

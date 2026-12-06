@@ -34,7 +34,7 @@ const SUBTITLE = {
 const LEGEND = {
   rain: [['#0165EF', 'خفيف جداً'], ['#00B02C', 'خفيف'], ['#FEFD19', 'متوسط'], ['#FF7D01', 'غزير'], ['#E10A12', 'غزير جداً']],
   clouds: [['#E8EEF3', 'سحب'], ['#2E8BE6', 'قمم باردة ممطرة'], ['#9BE15D', 'سحب ركامية عالية']],
-  storms: [['#FFFFFF', 'الآن'], ['#FFE14D', '15 د'], ['#FF9A1F', '30 د'], ['#F03A24', '45 د'], ['#A3122E', 'ساعة']],
+  storms: [['#FFFFFF', 'الآن'], ['#FFE14D', '15'], ['#FF9A1F', '30'], ['#F03A24', '45'], ['#A3122E', '60 د']],
   quakes: [['#D9452B', '3 فأكثر'], ['#C77700', 'أقل من 3']],
 };
 const THEME = {
@@ -76,9 +76,9 @@ export function mountMap(el, ctx, cancelled) {
   el.innerHTML = `<div class="page wide map-page">
     <header class="header"><div class="titles"><h1>خريطة فلسطين</h1><div class="subtitle" id="sub"></div></div></header>
     <div class="map-layout">
-      <div class="layer-top"><button class="layer-btn" id="layer-btn" data-action="sheet" aria-haspopup="dialog" aria-expanded="false"></button><span class="layer-sub" id="layer-sub"></span></div>
       <div class="map-wrap" id="wrap">
         <canvas id="cv" role="img"></canvas>
+        <button class="layer-btn" id="layer-btn" data-action="sheet" aria-haspopup="dialog" aria-expanded="false"></button>
         <div class="map-controls">
           <button class="icon-btn" data-action="zin" aria-label="تكبير">${icon('plus')}</button>
           <button class="icon-btn" data-action="zout" aria-label="تصغير">${icon('minus')}</button>
@@ -436,7 +436,6 @@ export function mountMap(el, ctx, cancelled) {
   function panel() {
     const p = $('#panel');
     const msg = st.msg ? `<div class="banner" role="status">${esc(st.msg)}</div>` : '';
-    $('#layer-sub').textContent = '';
     if (!isImg()) $('#timebar').innerHTML = '';
     if (st.layer === 'storms') {
       const lt = st.lightning;
@@ -447,11 +446,10 @@ export function mountMap(el, ctx, cancelled) {
       const [w, so, e, n] = NEAR;
       const near = lt.strikes.filter(([la, lo]) => la >= so && la <= n && lo >= w && lo <= e);
       const recent = near.filter((x) => x[2] < 15).length;
-      $('#layer-sub').textContent = `آخر رصد ${hebronClock(lt.at)}`;
       p.innerHTML = `${msg}<section class="card"><div class="row">
         <span class="lt-badge">${icon('bolt', 22)}</span>
         <div class="grow"><div class="bold">${near.length ? `${F.ltr(String(near.length))} موقع برق في فلسطين ومحيطها خلال الساعة الأخيرة` : 'لا برق في فلسطين ومحيطها خلال الساعة الأخيرة'}</div>
-        <div class="muted tiny">${near.length ? (recent ? `منها ${F.ltr(String(recent))} في آخر 15 دقيقة · ` : 'لا برق في آخر 15 دقيقة · ') : ''}من القمر الصناعي، كل 5 دقائق · اللون عمر الومضة</div></div>
+        <div class="muted tiny">${near.length ? (recent ? `منها ${F.ltr(String(recent))} في آخر 15 دقيقة · ` : 'لا برق في آخر 15 دقيقة · ') : ''}آخر رصد ${hebronClock(lt.at)} · اللون عمر الومضة</div></div>
       </div></section>`;
       return;
     }
@@ -503,18 +501,13 @@ export function mountMap(el, ctx, cancelled) {
       }
       const f = frameIdx();
       const last = sr.times.length - 1;
-      const note = {
-        rain: 'رادار الأمطار المباشر · صورة كل 5 دقائق · الألوان شدة المطر بالملم في الساعة',
-        clouds: 'صور القمر الصناعي بالأشعة تحت الحمراء · الأبيض سحب، والأزرق والأخضر قمم باردة ممطرة',
-      }[st.layer];
-      $('#layer-sub').textContent = `آخر صورة ${hebronClock(sr.times[last])}`;
       tb.innerHTML = `<div class="mt-bar">
           <button class="mt-play" data-action="play" id="play" aria-label="${st.playing ? 'إيقاف' : 'تشغيل'}">${icon(st.playing ? 'pause' : 'play', 18)}</button>
           <div class="timeline grow">
             <div class="tl-label" id="tl-label" aria-live="off">${esc(timeLabel(f))}</div>
             <input type="range" id="tl" min="0" max="${last}" step="0.01" value="${f}" aria-label="الوقت" aria-valuetext="${esc(timeLabel(f))}">
           </div>
-        </div><div class="mt-note">${note}</div>`;
+        </div>`;
     }
   }
 
