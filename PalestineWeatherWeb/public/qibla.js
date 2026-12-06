@@ -85,7 +85,12 @@ export function mountQibla(box, bearing) {
   let quiet = 0;
   const waitForSensor = () => {
     quiet = setTimeout(() => {
-      if (!got) say.textContent = `البوصلة تعمل على الهاتف. على الحاسوب: القبلة على ${deg}° من الشمال (جنوب شرق).`;
+      if (got) return;
+      // A phone whose browser waits for a yes, or a computer with no compass.
+      const phone = matchMedia('(pointer: coarse)').matches;
+      say.textContent = phone && !startBtn.hidden ? 'اضغط «تشغيل البوصلة» ثم اسمح باستخدام الحساسات.'
+        : phone ? 'لم تصل قراءة من بوصلة الهاتف. القبلة على ' + deg + '° من الشمال (جنوب شرق).'
+        : `البوصلة تعمل على الهاتف. على الحاسوب: القبلة على ${deg}° من الشمال (جنوب شرق).`;
     }, 2500);
   };
 
