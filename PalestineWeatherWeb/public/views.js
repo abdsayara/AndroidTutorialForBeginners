@@ -986,6 +986,7 @@ const SOURCES = [
   ['صور الأقمار والبرق', 'EUMETSAT'],
   ['رادار الأمطار وخرائط الطقس', 'IMS'],
   ['التوقعات وجودة الهواء', 'Open-Meteo (CC BY 4.0)'],
+  ['جداول النماذج', 'ECMWF (CC BY 4.0) · GFS من NOAA، عبر Open-Meteo'],
 ];
 
 /** About the app, and the company that builds it. */
