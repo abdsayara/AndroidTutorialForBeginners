@@ -23,11 +23,11 @@ import ps.weather.R
 import ps.weather.data.CurrencyRepository
 import ps.weather.data.Http
 import ps.weather.data.Prefs
+import ps.weather.data.RainWatchRepository
 import ps.weather.data.AlertType
 import ps.weather.data.AlertRecord
 import ps.weather.data.AlertLevel
 import ps.weather.data.WeatherRepository
-import ps.weather.data.rainNowcast
 import ps.weather.data.summarize
 import ps.weather.ui.deg
 import ps.weather.ui.weatherText
@@ -54,16 +54,23 @@ class RainSoonWorker(context: Context, params: WorkerParameters) : CoroutineWork
         runCatching { ps.weather.widget.InfoWidgets.update(applicationContext, place, fc) }
         if (fetched.fromCache || !prefs.rainSoonEnabled) return Result.success()
 
-        val nc = rainNowcast(fc.minutely, fc.currentTime ?: LocalDateTime.now()) ?: return Result.success()
-        val startsSoon = !nc.raining && nc.steps.take(4).any { it.precip >= 0.1 } // within the hour
+        // «المطر قادم» comes only from the radar: rain seen moving towards the place, not a model's guess.
+        val w = RainWatchRepository.watch(place.lat, place.lon) ?: return Result.success()
+        val fresh = w.at?.let { java.time.Duration.between(it, java.time.Instant.now()).toMinutes() <= 30 } ?: false
+        val startsSoon = fresh && w.state == "soon" && !w.tail && w.minutes in 1..60
         // One warning per shower: not again within 3 hours of the last one.
         val quiet = System.currentTimeMillis() - prefs.lastRainSoonAt > 3 * 3600 * 1000L
         if (startsSoon && quiet) {
+            val text = buildString {
+                append("يُظهر الرادار أمطاراً تقترب، ويُتوقع نزولها خلال نحو ${w.minutes} دقيقة")
+                if (w.from != null) append("، قادمة من ${w.from}")
+                append(".")
+            }
             prefs.lastRainSoonAt = System.currentTimeMillis()
-            DailyWorkers.post(applicationContext, 7001, "المطر قادم · ${place.name}", nc.text, DailyWorkers.CHANNEL_RAIN)
+            DailyWorkers.post(applicationContext, 7001, "المطر قادم · ${place.name}", text, DailyWorkers.CHANNEL_RAIN)
             // Kept in «التنبيهات السابقة» too.
             prefs.addAlert(
-                AlertRecord("rainsoon_${place.id}_${prefs.lastRainSoonAt / 60000}", AlertType.RAIN, AlertLevel.INFO, "المطر قادم", nc.text, place.name, prefs.lastRainSoonAt),
+                AlertRecord("rainsoon_${place.id}_${prefs.lastRainSoonAt / 60000}", AlertType.RAIN, AlertLevel.INFO, "المطر قادم", text, place.name, prefs.lastRainSoonAt),
             )
         }
         return Result.success()

@@ -294,9 +294,11 @@ async function checkDaily() {
     lastRain = Date.now();
     try {
       const { data } = await api(`/api/nowcast?${q}`);
-      if (data.state === 'soon') {
-        const when = data.minutes ? `خلال نحو ${data.minutes} دقيقة` : 'خلال دقائق';
-        sendOnce(`rain-${day}-${Math.floor(min / 120)}`, `المطر قادم · ${place}`, `يُتوقع نزول المطر ${when}.`);
+      // «المطر قادم» only from the radar: rain seen on its way, in the last half hour's picture.
+      const fresh = data.at && Date.now() - Date.parse(data.at) <= 30 * 60 * 1000;
+      if (fresh && data.state === 'soon' && !data.tail && data.minutes > 0 && data.minutes <= 60) {
+        const from = data.motion?.from ? `، قادمة من ${data.motion.from}` : '';
+        sendOnce(`rain-${day}-${Math.floor(min / 120)}`, `المطر قادم · ${place}`, `يُظهر الرادار أمطاراً تقترب، ويُتوقع نزولها خلال نحو ${data.minutes} دقيقة${from}.`);
       }
     } catch { /* offline */ }
   }
