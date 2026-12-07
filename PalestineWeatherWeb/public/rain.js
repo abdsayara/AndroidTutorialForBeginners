@@ -65,7 +65,29 @@ export async function rainPage(el, ctx, cancelled) {
   const st = { mode: 'event', ev: 0, list: 'all', gov: null, all: false };
   let r = null;
 
-  const draw = () => {
+  // A choice redraws the page without moving it: the tapped control stays where the finger is.
+  const draw = (anchor) => {
+    const y = window.scrollY;
+    const tabsLeft = slot.querySelector('.rn-tabs')?.scrollLeft;
+    const key = anchor ? ['action', 'v', 'i', 'g'].filter((k) => anchor.dataset[k] != null).map((k) => `[data-${k}="${CSS.escape(anchor.dataset[k])}"]`).join('') : null;
+    const top = anchor?.getBoundingClientRect().top;
+    render();
+    const tabs = slot.querySelector('.rn-tabs');
+    if (tabs) {
+      if (tabsLeft != null) tabs.scrollLeft = tabsLeft;
+      // The chosen spell comes into sight inside the strip only, never by scrolling the page.
+      const on = tabs.querySelector('[aria-selected="true"]');
+      if (on) {
+        const a = on.getBoundingClientRect(), b = tabs.getBoundingClientRect();
+        if (a.left < b.left || a.right > b.right) tabs.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2);
+      }
+    }
+    const same = key && slot.querySelector(key);
+    if (same) window.scrollTo({ top: y + same.getBoundingClientRect().top - top, behavior: 'instant' });
+    else window.scrollTo({ top: y, behavior: 'instant' });
+  };
+
+  const render = () => {
     const { events, season } = r.data;
     if (!events.length) { slot.innerHTML = '<div class="empty">لا توجد قراءات معتمدة بعد لهذا الموسم</div>'; return; }
     const seg = `<div class="rn-seg" role="tablist">
@@ -115,7 +137,6 @@ export async function rainPage(el, ctx, cancelled) {
     }
     slot.innerHTML = staleBanner(r) + seg + body
       + '<p class="tiny muted center">المصدر: مراسلو طقس الوطن · الكميات بالملم لكل منخفض كما أرسلها المراسل وراجعها الفريق</p>';
-    slot.querySelector('.rn-tabs [aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   };
 
   const load = async () => {
@@ -129,11 +150,11 @@ export async function rainPage(el, ctx, cancelled) {
   load();
   return actions(el, {
     retry: load,
-    mode: (t) => { st.mode = t.dataset.v; st.all = false; draw(); },
-    ev: (t) => { st.ev = Number(t.dataset.i); st.all = false; st.gov = null; draw(); },
-    list: (t) => { st.list = t.dataset.v; st.gov = null; draw(); },
-    gov: (t) => { st.gov = st.gov === t.dataset.g ? null : t.dataset.g; draw(); },
-    all: () => { st.all = true; draw(); },
+    mode: (t) => { st.mode = t.dataset.v; st.all = false; draw(t); },
+    ev: (t) => { st.ev = Number(t.dataset.i); st.all = false; st.gov = null; draw(t); },
+    list: (t) => { st.list = t.dataset.v; st.gov = null; draw(t); },
+    gov: (t) => { st.gov = st.gov === t.dataset.g ? null : t.dataset.g; draw(t); },
+    all: (t) => { st.all = true; draw(t); },
   });
 }
 

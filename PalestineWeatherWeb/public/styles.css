@@ -1598,3 +1598,6 @@ html[dir="ltr"] .dir-flip { transform: scaleX(-1); transform-origin: 12px 12px; 
 .rn-mini { display: flex; flex-wrap: wrap; gap: 6px; }
 .rn-mini > span { padding: 5px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); font-size: 13px; }
 .rn-home .link-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; }
+@keyframes rn-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.rn-gov-list { animation: rn-in 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .rn-gov-list { animation: none; } }
