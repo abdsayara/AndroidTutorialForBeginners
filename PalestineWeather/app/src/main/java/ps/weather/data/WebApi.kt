@@ -339,3 +339,30 @@ fun blendImsRain(fc: Forecast, ims: List<ImsRainDay>): Forecast {
         }
     })
 }
+
+// ---------------------------------------------------------------- rain amounts
+
+/** One station's total: for a spell, or for the season with [n] the spells it reported. */
+data class RainStation(val name: String, val gov: String, val mm: Double, val lat: Double?, val lon: Double?, val n: Int = 1)
+
+data class RainSpell(val id: String, val label: String, val from: String?, val to: String?, val stations: List<RainStation>)
+
+data class RainAmounts(val events: List<RainSpell>, val season: List<RainStation>)
+
+/** The reporters' approved totals (the website's /api/rain-amounts): station, governorate and millimetres only. */
+object RainAmountsRepository {
+    private fun station(o: JSONObject) = RainStation(
+        name = o.getString("name"), gov = o.optString("gov"), mm = o.optDouble("mm", 0.0),
+        lat = o.num("lat"), lon = o.num("lon"), n = o.optInt("n", 1),
+    )
+
+    suspend fun amounts(): Fetched<RainAmounts> = Http.get("$API/rain-amounts", "rain_amounts").map { body ->
+        val d = JSONObject(body).getJSONObject("data")
+        RainAmounts(
+            events = d.getJSONArray("events").list { e ->
+                RainSpell(e.getString("id"), e.optString("label"), e.str("from"), e.str("to"), e.getJSONArray("stations").list(::station))
+            },
+            season = d.optJSONArray("season")?.list(::station) ?: emptyList(),
+        )
+    }
+}

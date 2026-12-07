@@ -134,6 +134,7 @@ fun HomeScreen(
     onElevation: (Double) -> Unit = {},
     onConfirmPlace: () -> Unit = {},
     onFixPlace: () -> Unit = {},
+    onRain: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var order by remember { mutableStateOf(homeOrder(prefs.homeOrder)) }
@@ -208,7 +209,7 @@ fun HomeScreen(
                 }
             }
             item {
-                LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts, onWeatherMaps) }
+                LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts, onWeatherMaps, onRain) }
             }
         }
     }
@@ -242,6 +243,7 @@ private fun HomeContent(
     onPrayer: () -> Unit, prefs: Prefs,
     onSatellite: () -> Unit, onReport: (Int) -> Unit, onReports: () -> Unit, onAlerts: () -> Unit,
     onWeatherMaps: () -> Unit = {},
+    onRain: () -> Unit = {},
 ) {
     val aqi = air?.aqi
     val now = fc.nowIndex
@@ -321,6 +323,8 @@ private fun HomeContent(
     if (fresh != null && (fresh.wet || fresh.nearby.any { it.wet })) RadarCard(fresh)
     // Rain the radar sees coming here speaks louder than the models' guess.
     if (nc == null && fresh?.wet != true) outlookText(fc.rainOutlook, fc.currentTime ?: LocalDateTime.now())?.let { OutlookCard(it) }
+    // The reporters' totals for the latest rain spell (for three weeks after it).
+    RainAmountsCard(onRain)
 
     // Ads: never above the weather or inside a warning, and none while a warning is out.
     val adsOn = warning == null
