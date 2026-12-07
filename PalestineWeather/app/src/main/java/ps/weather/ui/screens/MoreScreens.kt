@@ -77,14 +77,13 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class Sub { NOTIFICATIONS, FARMING, FARM, FARM_SETUP, HOURLY, PRAYER, ALERTS, REPORTS, REPORT, STATIONS, CURRENCY, SATELLITE, WEATHER_MAPS, ABOUT, DIRECTORY, PLACE }
+enum class Sub { UNITS, FAVORITES, NOTIFICATIONS, FARMING, FARM, FARM_SETUP, HOURLY, PRAYER, ALERTS, REPORTS, REPORT, STATIONS, CURRENCY, SATELLITE, WEATHER_MAPS, ABOUT, DIRECTORY, PLACE }
 
 // ---------------------------------------------------------------- "More" hub
 
 @Composable
 fun MoreScreen(prefs: Prefs, onOpen: (Sub) -> Unit) {
     val entries = listOf(
-        Triple(Sub.NOTIFICATIONS, PwIcons.Bell, "الإشعارات"),
         Triple(Sub.FARMING, PwIcons.Leaf, "الزراعة"),
         Triple(Sub.HOURLY, PwIcons.Clock, "تفاصيل اليوم ساعة بساعة"),
         Triple(Sub.PRAYER, PwIcons.Moon, "أوقات الصلاة والقبلة"),
@@ -97,6 +96,7 @@ fun MoreScreen(prefs: Prefs, onOpen: (Sub) -> Unit) {
     )
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("المزيد", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
+        item { SettingsGroups(prefs, onNotifications = { onOpen(Sub.NOTIFICATIONS) }, onFavorites = { onOpen(Sub.FAVORITES) }, onUnits = { onOpen(Sub.UNITS) }) }
         items(entries) { (sub, icon, label) -> MenuRow(icon, label) { onOpen(sub) } }
         item { ps.weather.ui.components.AdSlot("more") }
         item {

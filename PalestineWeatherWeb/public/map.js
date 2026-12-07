@@ -28,7 +28,7 @@ const LAYERS = [
   ['clouds', 'السحب', 'cloud'], ['storms', 'العواصف', 'bolt'], ['quakes', 'الزلازل', 'wave'],
 ];
 const SUBTITLE = {
-  temp: 'الحرارة الآن · اسحب وكبّر', wind: 'سرعة الرياح (كم/س)', rain: 'رادار الأمطار المباشر',
+  temp: 'الحرارة الآن · اسحب وكبّر', get wind() { return `سرعة الرياح (${F.windUnit()})`; }, rain: 'رادار الأمطار المباشر',
   clouds: 'السحب من القمر الصناعي', storms: 'البرق في الساعة الأخيرة', quakes: 'الهزات الأرضية',
 };
 const LEGEND = {
@@ -355,7 +355,7 @@ export function mountMap(el, ctx, cancelled) {
       let pick = null;
       if (values) {
         const n = st.now?.[c.id];
-        const text = !n ? '…' : st.layer === 'wind' ? String(Math.round(n.wind ?? 0)) : (n.temp == null ? '—' : `${Math.round(n.temp)}°`);
+        const text = !n ? '…' : st.layer === 'wind' ? String(Math.round(F.windValue(n.wind ?? 0))) : (n.temp == null ? '—' : `${Math.round(F.tempValue(n.temp))}°`);
         g.font = '600 12px "MiSans Arabic", sans-serif';
         const pw = Math.max(g.measureText(text).width + 12, 32);
         // The first spot with no overlap; failing that, the one that overlaps least.

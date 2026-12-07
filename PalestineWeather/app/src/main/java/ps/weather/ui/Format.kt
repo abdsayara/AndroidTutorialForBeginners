@@ -45,7 +45,7 @@ fun hourLabel(t: LocalDateTime): String {
 }
 
 /** Isolated left-to-right (U+2066…U+2069) so Arabic text never moves the ° before the number. */
-fun deg(v: Double): String = "\u2066${v.roundToInt()}°\u2069"
+fun deg(v: Double): String = "\u2066${ps.weather.data.Units.tempValue(v).roundToInt()}°\u2069"
 
 /** Height above / below sea level: "754 م فوق سطح البحر", "258 م تحت سطح البحر". */
 fun elevationText(m: Double?): String? {

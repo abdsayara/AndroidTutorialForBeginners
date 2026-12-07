@@ -86,7 +86,7 @@ fun HourlyScreen(city: City, onBack: () -> Unit) {
                                 Text(hourLabel(h.time), fontSize = 14.sp, color = Pw.Muted, modifier = Modifier.width(52.dp))
                                 WeatherIcon(h.code, isDay = h.isDay, size = 20.dp)
                                 Text(weatherText(h.code), fontSize = 13.sp, color = Pw.Muted, modifier = Modifier.weight(1f))
-                                Text("${h.wind.roundToInt()} كم/س", fontSize = 12.sp, color = Pw.Muted)
+                                Text(ps.weather.data.Units.windText(h.wind), fontSize = 12.sp, color = Pw.Muted)
                                 Text("${h.precipProb}%", fontSize = 12.sp, color = Pw.Blue, modifier = Modifier.width(36.dp))
                                 Text(deg(h.temp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(36.dp))
                             }

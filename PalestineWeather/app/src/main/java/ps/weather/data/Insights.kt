@@ -124,7 +124,7 @@ fun summarize(fc: Forecast, now: LocalDateTime = fc.currentTime ?: LocalDateTime
     if (today != null && yMax != null) {
         val diff = (today.max - yMax).roundToInt()
         if (abs(diff) >= 2) {
-            val n = abs(diff)
+            val n = (abs(diff) * (if (Units.temp == "f") 1.8 else 1.0)).roundToInt()
             val deg = when { n == 2 -> "درجتين"; n <= 10 -> "$n درجات"; else -> "$n درجة" }
             parts += "${if (diff < 0) "أبرد" else "أدفأ"} من أمس بـ$deg"
         }
@@ -132,7 +132,7 @@ fun summarize(fc: Forecast, now: LocalDateTime = fc.currentTime ?: LocalDateTime
     if (today != null) when {
         today.max >= 35 -> parts += "حرارة مرتفعة نهاراً"
         today.min <= 3 -> parts += "برد شديد ليلاً واحتمال صقيع"
-        today.windMax >= 40 -> parts += "رياح نشطة تصل إلى ${today.windMax.roundToInt()} كم/س"
+        today.windMax >= 40 -> parts += "رياح نشطة تصل إلى ${Units.windText(today.windMax)}"
     }
     return parts.take(3).joinToString("، ") + "."
 }

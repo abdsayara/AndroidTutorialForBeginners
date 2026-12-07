@@ -1,6 +1,8 @@
 // Plain-language readings of a forecast: the rain nowcast, a one-line summary and the
 // kind of sky (for the hero's background). Pure functions, shared by the page and tests.
 
+import * as F from './format.js';
+
 /** Rain this heavy in a 15-minute step counts as rain (mm). */
 const WET = 0.1;
 
@@ -136,7 +138,7 @@ export function outlookText(ol, nowIso) {
   if (ol.to !== ol.from || started) steps.push(`وتتوقف قرابة ${hour12(nextHour(ol.to))}`);
   return {
     title,
-    detail: `${steps.join('، ')} · نحو ${ol.amount} ملم`,
+    detail: `${steps.join('، ')} · نحو ${F.rain(ol.amount)}`,
     confidence: ol.confidence,
     chance: CHANCE[ol.confidence],
   };
@@ -164,14 +166,14 @@ export function summarize(fc, nowIso, watch = null) {
   if (today && fc.yesterday && today.max != null && fc.yesterday.max != null) {
     const diff = Math.round(today.max - fc.yesterday.max);
     if (Math.abs(diff) >= 2) {
-      const n = Math.abs(diff);
+      const n = Math.round(Math.abs(diff) * (F.units.temp === 'f' ? 1.8 : 1));
       const deg = n === 2 ? 'درجتين' : n <= 10 ? `${n} درجات` : `${n} درجة`;
       parts.push(`${diff < 0 ? 'أبرد' : 'أدفأ'} من أمس بـ${deg}`);
     }
   }
   if (today?.max >= 35) parts.push('حرارة مرتفعة نهاراً');
   else if (today?.min != null && today.min <= 3) parts.push('برد شديد ليلاً واحتمال صقيع');
-  else if (today?.windMax >= 40) parts.push(`رياح نشطة تصل إلى ${Math.round(today.windMax)} كم/س`);
+  else if (today?.windMax >= 40) parts.push(`رياح نشطة تصل إلى ${F.wind(today.windMax)}`);
   return `${parts.slice(0, 3).join('، ')}.`;
 }
 

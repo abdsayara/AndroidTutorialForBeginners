@@ -94,7 +94,7 @@ object ShareCard {
         // Facts: high, low, rain and wind.
         val facts = listOf(
             "العظمى" to deg(today?.max), "الصغرى" to deg(today?.min),
-            "المطر" to "${today?.precipProbMax ?: 0}%", "الرياح" to "${c.windSpeed.roundToInt()} كم/س",
+            "المطر" to "${today?.precipProbMax ?: 0}%", "الرياح" to ps.weather.data.Units.windText(c.windSpeed),
         )
         val gap = 20f
         val tw = (right - 84f - gap * 3) / 4

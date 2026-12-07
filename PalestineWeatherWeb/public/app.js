@@ -32,7 +32,7 @@ const MORE = [
   { path: '/currency', label: 'أسعار العملات', icon: 'coins' },
   { path: '/directory', label: 'دليل فلسطين', icon: 'book' },
 ];
-const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/weather-maps': 'خرائط الطقس', '/about': 'عن التطبيق', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي', '/place': 'دليل فلسطين' };
+const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/weather-maps': 'خرائط الطقس', '/about': 'عن التطبيق', '/units': 'وحدات القياس', '/favorites': 'مواقعي المفضلة', '/notifications': 'الإشعارات', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي', '/place': 'دليل فلسطين' };
 
 const state = { cities: [], regions: {}, city: null, liveAlerts: false };
 let cleanup = null;

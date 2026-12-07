@@ -160,7 +160,6 @@ fun outlookText(ol: RainOutlook?, now: LocalDateTime): OutlookText? {
     val steps = mutableListOf(if (started) "مستمرة الآن" else "تبدأ نحو ${hour12(ol.from)}")
     if (ol.peak != null && ol.peak != ol.from && ol.peak != ol.to) steps += "وتشتد نحو ${hour12(ol.peak)}"
     if (ol.to != ol.from || started) steps += "وتتوقف قرابة ${hour12(ol.to.plusHours(1))}"
-    return OutlookText(title, "${steps.joinToString("، ")} · نحو ${num(ol.amount)} ملم", ol.confidence, chanceWords(ol.confidence))
+    return OutlookText(title, "${steps.joinToString("، ")} · نحو ${Units.rainText(ol.amount)}", ol.confidence, chanceWords(ol.confidence))
 }
 
-private fun num(x: Double) = if (x == x.toLong().toDouble()) x.toLong().toString() else x.toString()

@@ -48,7 +48,38 @@ export function hourLabel(iso) {
 
 // Isolated left-to-right (U+2066…U+2069) so Arabic text never moves the ° before the number.
 export const ltr = (s) => `\u2066${s}\u2069`;
-export const deg = (v) => (v == null ? '—' : ltr(`${Math.round(v)}°`));
+
+/**
+ * «وحدات النظام»: the visitor's units, kept on this browser. The data stay in °C, km/h and mm;
+ * only what is shown changes.
+ */
+const unitRead = (k, d) => { try { const v = localStorage.getItem(`pw.${k}`); return v == null ? d : JSON.parse(v); } catch { return d; } };
+export const units = {
+  temp: unitRead('unitTemp', 'c'),   // c | f
+  rain: unitRead('unitRain', 'mm'),  // mm | in
+  wind: unitRead('unitWind', 'kmh'), // kmh | ms | mph | kn
+};
+export function setUnit(kind, v) {
+  units[kind] = v;
+  try { localStorage.setItem(`pw.unit${kind[0].toUpperCase()}${kind.slice(1)}`, JSON.stringify(v)); } catch { /* private mode */ }
+}
+export const WIND_UNITS = { kmh: 'كم/س', ms: 'م/ث', mph: 'ميل/س', kn: 'عقدة' };
+export const RAIN_UNITS = { mm: 'ملم', in: 'إنش' };
+/** A temperature in the chosen unit, as a number. */
+export const tempValue = (c) => (units.temp === 'f' ? (c * 9) / 5 + 32 : c);
+export const deg = (v) => (v == null ? '—' : ltr(`${Math.round(tempValue(v))}°`));
+/** A wind speed (given in km/h) in the chosen unit, as a number. */
+export const windValue = (kmh) => (kmh == null ? null : { kmh, ms: kmh / 3.6, mph: kmh / 1.609344, kn: kmh / 1.852 }[units.wind] ?? kmh);
+export const windUnit = () => WIND_UNITS[units.wind] ?? 'كم/س';
+/** «12 كم/س» in the chosen unit. */
+export const wind = (kmh) => (kmh == null ? '—' : `${Math.round(windValue(kmh))} ${windUnit()}`);
+export const rainUnit = () => RAIN_UNITS[units.rain] ?? 'ملم';
+/** A rain amount (given in mm) in the chosen unit: «12 ملم» or «0.47 إنش». */
+export function rain(mm) {
+  if (mm == null) return '—';
+  if (units.rain === 'in') { const v = mm / 25.4; return `${v < 1 ? v.toFixed(2) : v.toFixed(1)} إنش`; }
+  return `${Math.round(mm)} ملم`;
+}
 export const round = (v) => (v == null ? '—' : String(Math.round(v)));
 
 /** Height above / below sea level: "754 م فوق سطح البحر", "258 م تحت سطح البحر". */

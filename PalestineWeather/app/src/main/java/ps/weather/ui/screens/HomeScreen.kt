@@ -306,7 +306,7 @@ private fun HomeContent(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HeroChip(PwIcons.Drop, "مطر ${fc.hours.getOrNull(now)?.precipProb ?: 0}%", Modifier.weight(1f))
-            HeroChip(PwIcons.Wind, "${c.windSpeed.roundToInt()} كم/س ${windDirectionName(c.windDirection)}", Modifier.weight(1f))
+            HeroChip(PwIcons.Wind, "${ps.weather.data.Units.windText(c.windSpeed)} ${windDirectionName(c.windDirection)}", Modifier.weight(1f))
         }
         HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
         Text(summarize(fc, watch = rainWatchText(watch)), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.White, lineHeight = 24.sp)
@@ -776,7 +776,7 @@ internal fun RadarCard(w: ps.weather.data.RainWatch) {
             Icon(PwIcons.Drop, null, tint = Pw.Link, modifier = Modifier.size(20.dp))
             Text(rainWatchText(w, w.at?.toEpochMilli() ?: System.currentTimeMillis()) ?: "أمطار على الرادار قريبة من منطقتك", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
         }
-        val move = w.from?.let { "قادمة من $it" + (if (w.speed >= 5) " بسرعة نحو ${w.speed} كم/س" else "") + " · " } ?: ""
+        val move = w.from?.let { "قادمة من $it" + (if (w.speed >= 5) " بسرعة نحو ${ps.weather.data.Units.windText(w.speed.toDouble())}" else "") + " · " } ?: ""
         Text("${move}من صور الرادار · تتحدّث كل 5 دقائق", fontSize = 13.sp, color = Pw.Muted, lineHeight = 20.sp)
         val near = w.nearby.filter { it.wet }.sortedBy { it.minutes }
         if (near.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

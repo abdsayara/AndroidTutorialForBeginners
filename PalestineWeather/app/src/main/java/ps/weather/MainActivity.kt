@@ -191,6 +191,8 @@ private fun App(initialSub: Sub?) {
             val back = { sub = null }
             when (sub) {
                 Sub.NOTIFICATIONS -> ps.weather.ui.screens.NotificationsScreen(prefs, back)
+                Sub.UNITS -> ps.weather.ui.screens.UnitsScreen(prefs, back)
+                Sub.FAVORITES -> ps.weather.ui.screens.FavoritesScreen(prefs, onOpen = { sub = null; selectCity(it) }, onAdd = { sub = null; tab = Tab.CITIES }, onBack = back)
                 Sub.FARMING -> FarmingScreen(city, prefs, onOpenFarm = { sub = if (prefs.farm != null) Sub.FARM else Sub.FARM_SETUP }, onBack = back)
                 Sub.FARM -> FarmScreen(prefs, onEdit = { sub = Sub.FARM_SETUP }, onBack = { sub = Sub.FARMING })
                 Sub.FARM_SETUP -> FarmSetupScreen(prefs, city, onSaved = { sub = Sub.FARM; AlertWorker.runNow(context) }, onBack = { sub = Sub.FARMING })

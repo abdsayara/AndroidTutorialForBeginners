@@ -35,6 +35,14 @@ data class AlertRecord(
 class Prefs(context: Context) {
     private val sp: SharedPreferences = context.getSharedPreferences("pw", Context.MODE_PRIVATE)
 
+    init { Units.load(sp) }
+
+    /** Sets one unit («temp», «rain» or «wind») and applies it at once. */
+    fun setUnit(kind: String, v: String) {
+        sp.edit().putString("unit_$kind", v).apply()
+        when (kind) { "temp" -> Units.temp = v; "rain" -> Units.rain = v; "wind" -> Units.wind = v }
+    }
+
     var cityId: String
         get() = sp.getString("city", CITIES.first().id)!!
         set(v) = sp.edit().putString("city", v).apply()

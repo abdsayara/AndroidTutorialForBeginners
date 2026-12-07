@@ -504,7 +504,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                     var least = Double.MAX_VALUE
                     if (showValues) {
                         val now = cityNow[city.id]
-                        val text = when { now == null -> "…"; layer == MapLayer.WIND -> now.wind.roundToInt().toString(); else -> deg(now.temp) }
+                        val text = when { now == null -> "…"; layer == MapLayer.WIND -> ps.weather.data.Units.windValue(now.wind).roundToInt().toString(); else -> deg(now.temp) }
                         val pw = maxOf(tm.measure(text, valueStyle).size.width + 12 * dp1, 32 * dp1)
                         val ph = 22 * dp1
                         for ((dx, dy) in SHIFTS) {

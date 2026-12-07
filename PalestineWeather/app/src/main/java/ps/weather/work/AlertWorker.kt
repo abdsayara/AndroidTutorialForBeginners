@@ -54,7 +54,7 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                         "rain_${city.id}_${day.date}", AlertType.RAIN,
                         if (day.precipSum >= 20) AlertLevel.WARN else AlertLevel.INFO,
                         "أمطار متوقعة $when_",
-                        "احتمال ${day.precipProbMax}% وكمية نحو ${day.precipSum.roundToInt()} ملم",
+                        "احتمال ${day.precipProbMax}% وكمية نحو ${ps.weather.data.Units.rainText(day.precipSum)}",
                         city.name, now,
                     )
                     if (day.min <= 3) found += AlertRecord(
@@ -71,7 +71,7 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
                     )
                     if (day.windMax >= 50) found += AlertRecord(
                         "wind_${city.id}_${day.date}", AlertType.WIND, AlertLevel.WARN,
-                        "رياح قوية $when_", "هبات حتى ${day.windMax.roundToInt()} كم/س وقد يرافقها غبار",
+                        "رياح قوية $when_", "هبات حتى ${ps.weather.data.Units.windText(day.windMax)} وقد يرافقها غبار",
                         city.name, now,
                     )
                 }

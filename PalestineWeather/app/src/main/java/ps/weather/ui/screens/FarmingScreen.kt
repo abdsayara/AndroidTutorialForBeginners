@@ -117,7 +117,7 @@ fun FarmingScreen(city: City, prefs: Prefs, onOpenFarm: () -> Unit, onBack: () -
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         StatTile(
                             "الري",
-                            if (rain3 >= 5) "أجّل الري — ${rain3.roundToInt()} ملم متوقعة" else "الري مناسب — لا أمطار مؤثرة",
+                            if (rain3 >= 5) "أجّل الري — ${ps.weather.data.Units.rainText(rain3)} متوقعة" else "الري مناسب — لا أمطار مؤثرة",
                             Modifier.weight(1f),
                         )
                         StatTile(

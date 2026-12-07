@@ -2,6 +2,7 @@
 // shared through the system sheet where the browser can, downloaded where it cannot.
 import { weatherIcon } from './icons.js';
 import { weatherText, arabicDate } from './format.js';
+import * as F from './format.js';
 import { summarize, skyKind } from './insights.js';
 
 const W = 1080;
@@ -22,7 +23,7 @@ const SKIES = {
   snow: ['#7194B3', '#4B6E8C', '#355069'],
 };
 
-const plainDeg = (v) => (v == null ? '—' : `${Math.round(v)}°`);
+const plainDeg = (v) => (v == null ? '—' : `${Math.round(F.tempValue(v))}°`);
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
@@ -123,7 +124,7 @@ export async function shareCardBlob(placeName, fc) {
     ['العظمى', plainDeg(today.max)],
     ['الصغرى', plainDeg(today.min)],
     ['المطر', `${today.precipProbMax ?? 0}%`],
-    ['الرياح', `${Math.round(c.wind ?? 0)} كم/س`],
+    ['الرياح', F.wind(c.wind ?? 0)],
   ];
   const gap = 20;
   const tw = (R - 84 - gap * 3) / 4;

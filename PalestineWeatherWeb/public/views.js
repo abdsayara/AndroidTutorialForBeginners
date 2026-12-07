@@ -465,7 +465,7 @@ function homeBody(fc, air, prayer) {
       </div>
       <div class="chips">
         <div class="chip">${icon('drop', 16)} مطر ${fc.hours[nowIdx]?.precipProb ?? 0}%</div>
-        <div class="chip">${icon('wind', 16)} ${F.round(c.wind)} كم/س ${F.windDir(c.windDir)}</div>
+        <div class="chip">${icon('wind', 16)} ${F.wind(c.wind)} ${F.windDir(c.windDir)}</div>
       </div>
       <p class="hero-summary">${esc(summarize(fc, nowIso))}</p>
     </section>
@@ -712,7 +712,7 @@ function radarCard(w) {
   const near = (w.nearby ?? []).filter(wet).sort((a, b) => (a.minutes ?? 0) - (b.minutes ?? 0));
   if (!wet(w) && !near.length) return '';
   const title = rainWatchText(w) ?? 'أمطار على الرادار قريبة من منطقتك';
-  const move = w.motion ? `قادمة من ${w.motion.from}${w.motion.speed >= 5 ? ` بسرعة نحو ${w.motion.speed} كم/س` : ''} · ` : '';
+  const move = w.motion ? `قادمة من ${w.motion.from}${w.motion.speed >= 5 ? ` بسرعة نحو ${F.wind(w.motion.speed)}` : ''} · ` : '';
   const when = (r) => (r.state === 'now' ? 'تمطر الآن' : r.minutes <= 30 ? arrivalWords(r).replace('خلال نحو ', 'بعد ') : `نحو ${localClock(r.eta)}`);
   return `
     <div class="row">${icon('drop', 20)}<strong class="grow">${esc(title)}</strong></div>
@@ -745,7 +745,7 @@ async function hourly(el, ctx, cancelled) {
           <span class="muted" style="width:52px">${F.hourLabel(h.time)}</span>
           ${weatherIcon(h.code, { isDay: h.isDay, size: 20 })}
           <span class="grow muted small">${F.weatherText(h.code)}</span>
-          <span class="muted tiny">${F.round(h.wind)} كم/س</span>
+          <span class="muted tiny">${F.wind(h.wind)}</span>
           <span class="tiny" style="color:var(--blue);width:36px">${h.precipProb}%</span>
           <span class="bold" style="width:36px">${F.deg(h.temp)}</span>
         </div>`).join('')}</section>
@@ -980,7 +980,7 @@ async function farming(el, ctx, cancelled) {
         }).join('')}</div>
       </section>
       <div class="grid2">
-        <div class="tile"><div class="label">الري</div><div class="value" style="font-size:15px">${rain3 >= 5 ? `أجّل الري — ${Math.round(rain3)} ملم متوقعة` : 'الري مناسب — لا أمطار مؤثرة'}</div></div>
+        <div class="tile"><div class="label">الري</div><div class="value" style="font-size:15px">${rain3 >= 5 ? `أجّل الري — ${F.rain(rain3)} متوقعة` : 'الري مناسب — لا أمطار مؤثرة'}</div></div>
         <div class="tile"><div class="label">الرش والمبيدات</div><div class="value" style="font-size:15px">${spray ? `مناسب ${F.relativeDay(spray.date)}` : 'رياح أو أمطار — انتظر'}</div></div>
       </div>
     </div>`;
@@ -1009,7 +1009,6 @@ function notifications(el) {
 
 function more(el) {
   const items = [
-    ['/notifications', 'bell', 'الإشعارات'],
     ['/farming', 'leaf', 'الزراعة'],
     ['/hourly', 'clock', 'تفاصيل اليوم ساعة بساعة'],
     ['/prayer', 'moon', 'أوقات الصلاة والقبلة'],
@@ -1028,6 +1027,7 @@ function more(el) {
       <span class="grow"><span class="bold">الوضع الفاتح</span><span class="muted tiny" style="display:block">ألوان فاتحة هادئة بدل السماء المتحركة</span></span>
       <button class="switch" role="switch" aria-checked="${light()}" data-action="theme" aria-label="الوضع الفاتح"></button>
     </div>
+    ${settingsGroups()}
     <nav class="menu">${items.map(([href, ic, label, page]) =>
     `<a href="${href}" ${page ? '' : 'data-link'}><span class="badge">${icon(ic)}</span><span class="grow">${label}</span>${icon('forward', 20)}</a>`).join('')}</nav>
     <a class="dev-line" href="/about" data-link><img src="/nexera.png" width="34" height="34" alt=""><span>تطوير <b>NexEra</b> · حلول الذكاء الاصطناعي والتدريب</span></a>
@@ -1035,6 +1035,79 @@ function more(el) {
   return actions(el, {
     // The light mode is the visitor's choice, kept on this browser; off, the living sky is back.
     theme: (t) => { t.setAttribute('aria-checked', String(toggleTheme())); },
+    shareApp: async () => {
+      const data = { title: 'طقس الوطن', text: 'طقس كل مدينة وقرية في فلسطين', url: APP_URL };
+      try {
+        if (navigator.share) { await navigator.share(data); return; }
+        await navigator.clipboard.writeText(APP_URL);
+        el.querySelector('[data-action="shareApp"] .set-val').textContent = 'نُسخ الرابط';
+      } catch { /* cancelled */ }
+    },
+  });
+}
+
+// ---------------------------------------------------------------- settings
+
+const APP_URL = 'https://palestine-weather.vercel.app';
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=ps.weather';
+
+/** One row of a settings group: an icon, the name, its current value and an arrow. */
+const setRow = ({ href, action, ic, label, value = '', ext = false, page = false }) => {
+  const inner = `<span class="set-ic">${icon(ic, 22)}</span><span class="grow set-label">${label}</span>${value ? `<span class="set-val">${value}</span>` : '<span class="set-val"></span>'}${icon('forward', 18)}`;
+  if (action) return `<button class="set-row" data-action="${action}">${inner}</button>`;
+  return `<a class="set-row" href="${href}" ${ext ? 'target="_blank" rel="noopener"' : page ? '' : 'data-link'}>${inner}</a>`;
+};
+
+/** «المزيد»'s settings: notifications, favourite places and units; then contact, share, rate and privacy. */
+function settingsGroups() {
+  const on = settings.notify && 'Notification' in window && Notification.permission === 'granted';
+  const unitsNow = `${F.ltr(F.units.temp === 'f' ? '°F' : '°C')} · ${F.windUnit()}`;
+  return `<section class="set-group" aria-label="الإعدادات">
+      ${setRow({ href: '/notifications', ic: 'bell', label: 'الإشعارات', value: on ? '<b class="set-on">فعّالة</b>' : 'متوقفة' })}
+      ${setRow({ href: '/favorites', ic: 'star', label: 'مواقعي المفضلة', value: F.ltr(String(settings.favorites.length)) })}
+      ${setRow({ href: '/units', ic: 'thermo', label: 'وحدات القياس', value: unitsNow })}
+    </section>
+    <section class="set-group" aria-label="التطبيق">
+      ${setRow({ href: `${WHATSAPP}?text=${encodeURIComponent('مرحباً، بخصوص تطبيق طقس الوطن:')}`, ic: 'phone', label: 'اتصل بنا', ext: true })}
+      ${setRow({ action: 'shareApp', ic: 'share', label: 'مشاركة التطبيق' })}
+      ${setRow({ href: PLAY_URL, ic: 'star', label: 'تقييم التطبيق', ext: true })}
+      ${setRow({ href: '/privacy.html', ic: 'info', label: 'الخصوصية والأمان', page: true })}
+    </section>`;
+}
+
+/** A row of choices: the chosen one white, as a segmented control. */
+const segment = (kind, choices) => `<div class="seg-ctl" role="radiogroup">${Object.entries(choices).map(([k, v]) =>
+  `<button role="radio" data-action="unit" data-kind="${kind}" data-v="${k}" aria-checked="${F.units[kind] === k}">${esc(v)}</button>`).join('')}</div>`;
+
+/** «وحدات القياس»: temperature, rain and wind units. */
+function unitsPage(el) {
+  const draw = () => {
+    el.innerHTML = `<div class="page">${header('وحدات القياس', 'تُطبّق على كل الصفحات', { back: true })}
+      <section class="card units-card">
+        <div class="unit-h">${icon('thermo', 20)} درجة الحرارة</div>${segment('temp', { c: '\u2066°C\u2069', f: '\u2066°F\u2069' })}
+        <div class="unit-h">${icon('drop', 20)} الهطول</div>${segment('rain', F.RAIN_UNITS)}
+        <div class="unit-h">${icon('wind', 20)} سرعة الرياح</div>${segment('wind', F.WIND_UNITS)}
+      </section></div>`;
+  };
+  draw();
+  return actions(el, { unit: (t) => { F.setUnit(t.dataset.kind, t.dataset.v); draw(); } });
+}
+
+/** «مواقعي المفضلة»: the starred cities, first on the cities page; tap one to open it, the star to remove it. */
+function favoritesPage(el, ctx) {
+  const draw = () => {
+    const favs = settings.favorites.map((id) => ctx.cities.find((c) => c.id === id)).filter(Boolean);
+    el.innerHTML = `<div class="page">${header('مواقعي المفضلة', 'تظهر أولاً في قائمة المدن', { back: true })}
+      <div class="city-list">${favs.length ? favs.map((c) => `<div class="city">
+        <button class="pick" data-action="pick" data-id="${c.id}"><span class="bold" style="font-size:16px">${esc(c.name)}</span><span class="muted tiny">${esc(ctx.regions[c.region] ?? '')}</span></button>
+        <button class="icon-btn star" style="background:none" data-action="unfav" data-id="${c.id}" aria-pressed="true" aria-label="إزالة ${esc(c.name)} من المفضلة">${starFilled()}</button>
+      </div>`).join('') : '<div class="empty">لا مواقع مفضلة بعد</div>'}</div>
+      <a class="locate" href="/cities" data-link>${icon('plus', 20)} أضف من قائمة المدن (اضغط النجمة)</a></div>`;
+  };
+  draw();
+  return actions(el, {
+    pick: (t) => { const c = ctx.cities.find((x) => x.id === t.dataset.id); if (c) ctx.setPlace(c); },
+    unfav: (t) => { settings.favorites = settings.favorites.filter((id) => id !== t.dataset.id); draw(); },
   });
 }
 
@@ -1874,6 +1947,8 @@ export const views = {
   '/cities': cities,
   '/farming': farming,
   '/notifications': notifications,
+  '/units': unitsPage,
+  '/favorites': favoritesPage,
   '/more': more,
   '/prayer': prayer,
   '/alerts': alerts,

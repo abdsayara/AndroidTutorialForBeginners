@@ -127,9 +127,9 @@ object InfoWidgets {
     private fun tomorrow(context: Context, place: City, fc: Forecast) {
         val d = fc.days.getOrNull(1) ?: return
         val rain = if (d.precipProbMax >= 20) {
-            "احتمال المطر ${d.precipProbMax}٪" + if (d.precipSum >= 1) " · نحو ${d.precipSum.roundToInt()} ملم" else ""
+            "احتمال المطر ${d.precipProbMax}٪" + if (d.precipSum >= 1) " · نحو ${ps.weather.data.Units.rainText(d.precipSum)}" else ""
         } else "لا مطر متوقعاً"
-        val wind = if (d.windMax >= 40) "\nرياح حتى ${d.windMax.roundToInt()} كم/س" else ""
+        val wind = if (d.windMax >= 40) "\nرياح حتى ${ps.weather.data.Units.windText(d.windMax)}" else ""
         val bg = when (d.code) {
             in 51..67, in 80..82, in 95..99 -> R.drawable.widget_bg_rain
             3, 45, 48, in 71..77, 85, 86 -> R.drawable.widget_bg_cloudy
