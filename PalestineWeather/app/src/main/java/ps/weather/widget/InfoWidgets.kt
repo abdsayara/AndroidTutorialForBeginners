@@ -104,10 +104,10 @@ object InfoWidgets {
         val ids = ids(context, cls)
         if (ids.isEmpty()) return
         val views = RemoteViews(context.packageName, R.layout.widget_info).apply {
-            setTextViewText(R.id.widget_kind, kind)
-            setTextViewText(R.id.widget_place, place)
-            setTextViewText(R.id.widget_title, title)
-            setTextViewText(R.id.widget_body, body)
+            setTextViewText(R.id.widget_kind, ps.weather.i18n.tr(kind))
+            setTextViewText(R.id.widget_place, ps.weather.i18n.tr(place))
+            setTextViewText(R.id.widget_title, ps.weather.i18n.tr(title))
+            setTextViewText(R.id.widget_body, ps.weather.i18n.tr(body))
             setInt(R.id.widget_root, "setBackgroundResource", background)
             val intent = Intent(context, MainActivity::class.java).apply { open?.let { putExtra("open", it) } }
             setOnClickPendingIntent(

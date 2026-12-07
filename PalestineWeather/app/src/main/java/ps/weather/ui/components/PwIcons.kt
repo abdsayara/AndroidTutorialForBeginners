@@ -13,8 +13,8 @@ object PwIcons {
     private fun circle(cx: Float, cy: Float, r: Float) =
         "M${cx - r} ${cy}a$r $r 0 1 0 ${2 * r} 0a$r $r 0 1 0 ${-2 * r} 0"
 
-    private fun icon(name: String, vararg paths: String, filled: Boolean = false): ImageVector =
-        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+    private fun icon(name: String, vararg paths: String, filled: Boolean = false, mirror: Boolean = false): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = mirror).apply {
             paths.forEach { d ->
                 addPath(
                     pathData = PathParser().parsePathString(d).toNodes(),
@@ -33,8 +33,9 @@ object PwIcons {
     val Leaf = icon("leaf", "M5 19C5 10 11 5 20 4c-1 9-6 15-15 15z", "M5 19l7-7")
     val More = icon("more", circle(5f, 12f, 1f), circle(12f, 12f, 1f), circle(19f, 12f, 1f))
     val Search = icon("search", circle(11f, 11f, 7f), "M20 20l-4-4")
-    val Back = icon("back", "M9 6l6 6-6 6")
-    val Forward = icon("forward", "M15 6l-6 6 6 6")
+    // Drawn left to right, turned round in Arabic.
+    val Back = icon("back", "M15 6l-6 6 6 6", mirror = true)
+    val Forward = icon("forward", "M9 6l6 6-6 6", mirror = true)
     val Clock = icon("clock", circle(12f, 12f, 9f), "M12 7v5l3 2")
     val Bell = icon("bell", "M6 16V11a6 6 0 0 1 12 0v5l2 2H4z", "M10 21h4")
     val Share = icon("share", circle(18f, 5f, 2.5f), circle(6f, 12f, 2.5f), circle(18f, 19f, 2.5f), "M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4")

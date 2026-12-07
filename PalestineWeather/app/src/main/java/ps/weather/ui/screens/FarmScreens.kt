@@ -25,7 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ps.weather.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -262,17 +262,17 @@ private fun NightCurve(c: FarmCurve) {
         fun x(i: Int) = padX + w - i.toFloat() / (c.points.size - 1) * w
         fun y(v: Double) = top + ((1 - (v - lo) / (hi - lo)) * h).toFloat()
         drawLine(limitColor, Offset(padX, y(c.limit)), Offset(padX + w, y(c.limit)), 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 9f)))
-        val label = tm.measure("حدّ ${c.crop.substringBefore(" (")} ${c.limit}°", TextStyle(color = limitColor, fontSize = 10.sp))
+        val label = tm.measure(ps.weather.i18n.tr("حدّ ${c.crop.substringBefore(" (")} ${c.limit}°"), TextStyle(color = limitColor, fontSize = 10.sp))
         drawText(label, topLeft = Offset(padX + w - label.size.width, y(c.limit) + 3))
         val path = Path().apply { c.points.forEachIndexed { i, p -> if (i == 0) moveTo(x(i), y(p.second)) else lineTo(x(i), y(p.second)) } }
         drawPath(path, ink, style = Stroke(2.5.dp.toPx()))
         val mi = c.points.indexOf(min)
         drawCircle(ink, 3.5.dp.toPx(), Offset(x(mi), y(min.second)))
-        val ml = tm.measure("${min.second}°", TextStyle(color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
+        val ml = tm.measure(ps.weather.i18n.tr("${min.second}°"), TextStyle(color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold))
         drawText(ml, topLeft = Offset(x(mi) - ml.size.width / 2, y(min.second) - ml.size.height - 4))
         c.points.forEachIndexed { i, p ->
             if (i % 3 != 0) return@forEachIndexed
-            val t = tm.measure(p.first, TextStyle(color = ink.copy(alpha = 0.75f), fontSize = 10.sp))
+            val t = tm.measure(ps.weather.i18n.tr(p.first), TextStyle(color = ink.copy(alpha = 0.75f), fontSize = 10.sp))
             drawText(t, topLeft = Offset(x(i) - t.size.width / 2, size.height - t.size.height))
         }
     }

@@ -35,7 +35,7 @@ data class AlertRecord(
 class Prefs(context: Context) {
     private val sp: SharedPreferences = context.getSharedPreferences("pw", Context.MODE_PRIVATE)
 
-    init { Units.load(sp) }
+    init { Units.load(sp); ps.weather.i18n.I18n.load(context) }
 
     /** Sets one unit («temp», «rain» or «wind») and applies it at once. */
     fun setUnit(kind: String, v: String) {

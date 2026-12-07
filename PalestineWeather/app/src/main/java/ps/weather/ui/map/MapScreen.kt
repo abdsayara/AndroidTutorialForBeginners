@@ -37,7 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ps.weather.ui.Text
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
@@ -497,7 +497,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                 pinSpots.clear()
                 order.forEach { city ->
                     val c = toScreen(MapProjection.point(city.lat, city.lon))
-                    val name = tm.measure(city.name, nameStyle)
+                    val name = tm.measure(ps.weather.i18n.tr(city.name), nameStyle)
                     val nw = name.size.width + 6 * dp1
                     val nh = name.size.height.toFloat()
                     var best: Spot? = null
@@ -505,7 +505,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                     if (showValues) {
                         val now = cityNow[city.id]
                         val text = when { now == null -> "…"; layer == MapLayer.WIND -> ps.weather.data.Units.windValue(now.wind).roundToInt().toString(); else -> deg(now.temp) }
-                        val pw = maxOf(tm.measure(text, valueStyle).size.width + 12 * dp1, 32 * dp1)
+                        val pw = maxOf(tm.measure(ps.weather.i18n.tr(text), valueStyle).size.width + 12 * dp1, 32 * dp1)
                         val ph = 22 * dp1
                         for ((dx, dy) in SHIFTS) {
                             val p = Offset(c.x + dx * dp1, c.y + dy * dp1)
@@ -547,9 +547,9 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                         return
                     }
                     val darkPic = layer != MapLayer.RAIN
-                    val halo = tm.measure(text, style.copy(color = if (darkPic) Color(0xBF0A141E) else Color(0xD9FFFFFF), drawStyle = Stroke(3.dp.toPx(), join = StrokeJoin.Round)))
+                    val halo = tm.measure(ps.weather.i18n.tr(text), style.copy(color = if (darkPic) Color(0xBF0A141E) else Color(0xD9FFFFFF), drawStyle = Stroke(3.dp.toPx(), join = StrokeJoin.Round)))
                     drawText(halo, topLeft = tl)
-                    drawText(tm.measure(text, style.copy(color = if (darkPic) Color.White else MAP_INK)), topLeft = tl)
+                    drawText(tm.measure(ps.weather.i18n.tr(text), style.copy(color = if (darkPic) Color.White else MAP_INK)), topLeft = tl)
                 }
                 if (zoom >= PLACES_ZOOM) {
                     val townStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MAP_INK)
@@ -562,7 +562,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                             (if (v.isTown) 3f else 2.2f).dp.toPx(), pt,
                         )
                         if (zoom >= (if (v.isTown) 2.8f else 4.5f)) {
-                            val lbl = tm.measure(v.name, if (v.isTown) townStyle else villageStyle)
+                            val lbl = tm.measure(ps.weather.i18n.tr(v.name), if (v.isTown) townStyle else villageStyle)
                             val tl = Offset(pt.x + 5.dp.toPx(), pt.y - lbl.size.height / 2f)
                             if (free(Rect(tl, Size(lbl.size.width + 6.dp.toPx(), lbl.size.height.toFloat())))) {
                                 nameLabel(lbl, v.name, if (v.isTown) townStyle else villageStyle, tl, Color(0xC7FFFFFF))
@@ -585,7 +585,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                     if (!inView(k.c)) return@forEach
                     if (showValues) {
                         val (bg, fg) = pinColors(layer, cityNow[city.id])
-                        val label = tm.measure(k.text, valueStyle.copy(color = fg))
+                        val label = tm.measure(ps.weather.i18n.tr(k.text), valueStyle.copy(color = fg))
                         val h = 22 * dp1
                         val tl = Offset(k.pin.x - k.pinW / 2, k.pin.y - h / 2)
                         drawRoundRect(bg, tl, Size(k.pinW, h), CornerRadius(h / 2))
@@ -619,7 +619,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                     drawLine(Pw.Brand, pt - Offset(0f, 8.dp.toPx()), pt, 3.dp.toPx())
                     drawCircle(Color.White, 3.dp.toPx(), pt - Offset(0f, 14.dp.toPx()))
                     val selStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MAP_INK)
-                    val lbl = tm.measure(selected.name, selStyle)
+                    val lbl = tm.measure(ps.weather.i18n.tr(selected.name), selStyle)
                     val tl = Offset(pt.x - lbl.size.width / 2f, pt.y + 4.dp.toPx())
                     nameLabel(lbl, selected.name, selStyle, tl, Color(0xEBFFFFFF))
                 }

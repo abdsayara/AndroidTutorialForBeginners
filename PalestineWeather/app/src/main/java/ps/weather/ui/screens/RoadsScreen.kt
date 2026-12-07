@@ -24,7 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
+import ps.weather.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -223,7 +223,7 @@ private fun CheckpointRow(c: Checkpoint) {
     ) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(roadColor(c.status)))
         Column(Modifier.weight(1f)) {
-            Text(c.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            androidx.compose.material3.Text(c.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(agoText(c.at) + if (old) " · قد يكون الوضع تغيّر" else "", fontSize = 12.sp, color = Pw.Muted)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -280,7 +280,7 @@ private fun RoadsMap(cps: List<Checkpoint>) {
             class Lab(val c: Offset, val box: androidx.compose.ui.geometry.Rect, val far: Boolean, val text: androidx.compose.ui.text.TextLayoutResult)
             val labels = ps.weather.data.CITIES.filter { it.id in ROAD_TOWNS }.map { city ->
                 val c = t(MapProjection.point(city.lat, city.lon))
-                val text = tm.measure(city.name, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF12241B)))
+                val text = tm.measure(ps.weather.i18n.tr(city.name), TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF12241B)))
                 val bw = text.size.width + 2 * pad; val bh = text.size.height + 2f
                 var best: Pair<androidx.compose.ui.geometry.Rect, Float>? = null
                 var dist = 0f

@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ps.weather.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +37,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
+import android.app.Activity
+import ps.weather.i18n.I18n
 import ps.weather.data.CITIES
 import ps.weather.data.City
 import ps.weather.data.Prefs
@@ -75,7 +77,7 @@ private fun SetGroup(content: @Composable () -> Unit) {
 
 /** «المزيد»'s settings: notifications, favourite places and units; then contact, share, rate and privacy. */
 @Composable
-fun SettingsGroups(prefs: Prefs, onNotifications: () -> Unit, onFavorites: () -> Unit, onUnits: () -> Unit) {
+fun SettingsGroups(prefs: Prefs, onNotifications: () -> Unit, onFavorites: () -> Unit, onUnits: () -> Unit, onLanguage: () -> Unit) {
     val context = LocalContext.current
     val on = NotificationManagerCompat.from(context).areNotificationsEnabled()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -85,6 +87,8 @@ fun SettingsGroups(prefs: Prefs, onNotifications: () -> Unit, onFavorites: () ->
             SetRow(PwIcons.Star, "مواقعي المفضلة", "⁦${prefs.favorites.size}⁩", onClick = onFavorites)
             HorizontalDivider(color = Pw.Line)
             SetRow(PwIcons.Thermometer, "وحدات القياس", "${Units.TEMP[Units.temp]} · ${Units.windUnit()}", onClick = onUnits)
+            HorizontalDivider(color = Pw.Line)
+            SetRow(PwIcons.Globe, "لغة التطبيق", if (I18n.en) "English" else "العربية", onClick = onLanguage)
         }
         SetGroup {
             SetRow(PwIcons.Phone, "اتصل بنا") { openUri(context, CONTACT_URL + Uri.encode("مرحباً، بخصوص تطبيق طقس الوطن:")) }
@@ -103,6 +107,31 @@ fun SettingsGroups(prefs: Prefs, onNotifications: () -> Unit, onFavorites: () ->
             }
             HorizontalDivider(color = Pw.Line)
             SetRow(PwIcons.Info, "الخصوصية والأمان") { openUri(context, PRIVACY_URL) }
+        }
+    }
+}
+
+/** «لغة التطبيق»: Arabic or English; the screen is rebuilt in the chosen language. */
+@Composable
+fun LanguageScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { ScreenHeader("لغة التطبيق", "ستُعرض الواجهة بالإنجليزية. أسماء الأماكن والأخبار تبقى كما هي", onBack) }
+        item {
+            SetGroup {
+                listOf(false to "العربية", true to "English").forEachIndexed { i, (en, label) ->
+                    if (i > 0) HorizontalDivider(color = Pw.Line)
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.RadioButton) {
+                            if (en != I18n.en) { I18n.setEnglish(context, en); (context as? Activity)?.recreate() }
+                        }.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        if (en == I18n.en) Icon(PwIcons.Check, null, tint = Color(0xFF3FCF8A), modifier = Modifier.size(22.dp))
+                    }
+                }
+            }
         }
     }
 }

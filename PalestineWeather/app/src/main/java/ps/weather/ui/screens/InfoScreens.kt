@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ps.weather.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,8 +79,8 @@ fun BulletinCard() {
         }
         (if (open) days else days.take(1)).forEachIndexed { i, d ->
             if (i > 0) androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(Pw.Line))
-            Text(d.day, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            Text(d.text, fontSize = 14.sp, lineHeight = 24.sp, color = Pw.Ink.copy(alpha = 0.92f))
+            androidx.compose.material3.Text(d.day, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            androidx.compose.material3.Text(d.text, fontSize = 14.sp, lineHeight = 24.sp, color = Pw.Ink.copy(alpha = 0.92f))
         }
         if (days.size > 1) Text(
             if (open) "إخفاء الأيام القادمة" else "الأيام القادمة (${days.size - 1})",
@@ -110,8 +110,8 @@ fun ReportsScreen(onOpen: (Int) -> Unit, onBack: () -> Unit) {
                         ) {
                             r.image?.let { RemoteImage(it, Modifier.size(84.dp).clip(RoundedCornerShape(14.dp)), maxSide = 300) }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(r.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Pw.Link, lineHeight = 22.sp)
-                                r.excerpt?.let { Text(it, fontSize = 13.sp, color = Pw.Muted, maxLines = 2, lineHeight = 20.sp) }
+                                androidx.compose.material3.Text(r.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Pw.Link, lineHeight = 22.sp)
+                                r.excerpt?.let { androidx.compose.material3.Text(it, fontSize = 13.sp, color = Pw.Muted, maxLines = 2, lineHeight = 20.sp) }
                                 Text(listOfNotNull(r.tag, dateText(r.date)).joinToString(" · "), fontSize = 12.sp, color = Pw.Muted)
                             }
                         }
@@ -158,7 +158,7 @@ fun ReportScreen(id: Int, onBack: () -> Unit) {
             item {
                 LoadBox(load, refresh) { a ->
                     val parts = remember(a.html) { blocks(a.html) }
-                    Text(a.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
+                    androidx.compose.material3.Text(a.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 32.sp)
                     Text(listOfNotNull(a.tag, dateText(a.date)).joinToString(" · "), fontSize = 12.sp, color = Pw.Muted)
                     if (parts.none { it is Block.Pic }) a.image?.let {
                         RemoteImage(it, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)))
@@ -169,7 +169,7 @@ fun ReportScreen(id: Int, onBack: () -> Unit) {
                     ) {
                         parts.forEach { b ->
                             when (b) {
-                                is Block.Para -> Text(b.text, fontSize = 15.sp, lineHeight = 27.sp)
+                                is Block.Para -> androidx.compose.material3.Text(b.text, fontSize = 15.sp, lineHeight = 27.sp)
                                 is Block.Pic -> RemoteImage(
                                     b.url, Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.FillWidth,
                                 )

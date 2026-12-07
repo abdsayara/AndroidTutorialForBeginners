@@ -23,7 +23,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
+import ps.weather.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,7 +77,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class Sub { UNITS, FAVORITES, NOTIFICATIONS, FARMING, FARM, FARM_SETUP, HOURLY, PRAYER, ALERTS, REPORTS, REPORT, STATIONS, CURRENCY, SATELLITE, WEATHER_MAPS, ABOUT, DIRECTORY, PLACE }
+enum class Sub { LANGUAGE, UNITS, FAVORITES, NOTIFICATIONS, FARMING, FARM, FARM_SETUP, HOURLY, PRAYER, ALERTS, REPORTS, REPORT, STATIONS, CURRENCY, SATELLITE, WEATHER_MAPS, ABOUT, DIRECTORY, PLACE }
 
 // ---------------------------------------------------------------- "More" hub
 
@@ -96,7 +96,7 @@ fun MoreScreen(prefs: Prefs, onOpen: (Sub) -> Unit) {
     )
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("المزيد", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        item { SettingsGroups(prefs, onNotifications = { onOpen(Sub.NOTIFICATIONS) }, onFavorites = { onOpen(Sub.FAVORITES) }, onUnits = { onOpen(Sub.UNITS) }) }
+        item { SettingsGroups(prefs, onNotifications = { onOpen(Sub.NOTIFICATIONS) }, onFavorites = { onOpen(Sub.FAVORITES) }, onUnits = { onOpen(Sub.UNITS) }, onLanguage = { onOpen(Sub.LANGUAGE) }) }
         items(entries) { (sub, icon, label) -> MenuRow(icon, label) { onOpen(sub) } }
         item { ps.weather.ui.components.AdSlot("more") }
         item {

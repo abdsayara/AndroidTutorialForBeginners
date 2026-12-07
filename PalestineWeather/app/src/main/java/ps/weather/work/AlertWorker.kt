@@ -137,9 +137,9 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         val text = if (a.cityName.isBlank()) a.body else "${a.cityName} · ${a.body}"
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_weather)
-            .setContentTitle(a.title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentTitle(ps.weather.i18n.tr(a.title))
+            .setContentText(ps.weather.i18n.tr(text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(ps.weather.i18n.tr(text)))
             .setPriority(if (a.level == AlertLevel.HIGH) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(open)
             .setAutoCancel(true)

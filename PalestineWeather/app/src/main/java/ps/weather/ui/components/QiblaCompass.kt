@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Text
+import ps.weather.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -144,7 +144,7 @@ fun QiblaCompass(bearing: Double, lat: Double, lon: Double) {
                 return Offset(c.x + (sin(a) * dist).toFloat(), c.y - (cos(a) * dist).toFloat())
             }
             listOf("ش" to 0f, "ق" to 90f, "ج" to 180f, "غ" to 270f).forEach { (t, d) ->
-                val m = measurer.measure(t, TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (d == 0f) Color(0xFFC0392B) else Color(0xFF3D3326)))
+                val m = measurer.measure(ps.weather.i18n.tr(t), TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = if (d == 0f) Color(0xFFC0392B) else Color(0xFF3D3326)))
                 val p = at(d, r * 0.72f)
                 drawText(m, topLeft = Offset(p.x - m.size.width / 2f, p.y - m.size.height / 2f))
             }

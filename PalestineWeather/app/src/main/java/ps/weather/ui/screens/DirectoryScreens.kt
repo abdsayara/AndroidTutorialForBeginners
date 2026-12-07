@@ -34,7 +34,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
+import ps.weather.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -227,7 +227,7 @@ private fun PlaceCard(p: Item, showCategory: Boolean, onClick: () -> Unit) {
             Text(cat?.emoji ?: "📍", fontSize = 20.sp)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(p.name, fontWeight = FontWeight.Bold, color = Pw.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            androidx.compose.material3.Text(p.name, fontWeight = FontWeight.Bold, color = Pw.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val meta = listOfNotNull(
                 if (showCategory) cat?.name else null,
                 p.kind?.takeIf { it != cat?.name },

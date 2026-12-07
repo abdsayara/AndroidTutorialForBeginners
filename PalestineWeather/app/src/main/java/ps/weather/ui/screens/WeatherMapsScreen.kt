@@ -20,7 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
+import ps.weather.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -287,7 +287,7 @@ fun WeatherMapsScreen(city: ps.weather.data.City, onBack: () -> Unit) {
                                     }
                                     drawRoundRect(c, Offset(at.x - 3.1f, at.y - 1.9f), Size(6.2f, 3.8f), androidx.compose.ui.geometry.CornerRadius(1.9f))
                                     if (mine) drawRoundRect(Color.White, Offset(at.x - 3.1f, at.y - 1.9f), Size(6.2f, 3.8f), androidx.compose.ui.geometry.CornerRadius(1.9f), style = androidx.compose.ui.graphics.drawscope.Stroke(0.6f))
-                                    val label = measurer.measure(o.text(v), TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = inkOn(c)))
+                                    val label = measurer.measure(ps.weather.i18n.tr(o.text(v)), TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Bold, color = inkOn(c)))
                                     // Text is measured in pixels; the map is drawn in map units.
                                     withTransform({ scale(pxToUnits, pxToUnits, at) }) {
                                         drawText(label, topLeft = Offset(at.x - label.size.width / 2f, at.y - label.size.height / 2f))
@@ -341,7 +341,7 @@ private fun PalestineCanvas(land: Boolean = false, under: DrawScope.() -> Unit =
     val measurer = rememberTextMeasurer()
     val ink = Color(0xFF0D1B2A)
     val labels = remember(measurer) {
-        cities.map { it to measurer.measure(it.name, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ink)) }
+        cities.map { it to measurer.measure(ps.weather.i18n.tr(it.name), TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = ink)) }
     }
     Box(Modifier.fillMaxWidth().aspectRatio(VW / VH).clip(RoundedCornerShape(16.dp)).background(Color(0xFF16324C)).clipToBounds()) {
         Canvas(Modifier.fillMaxSize()) {

@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Text
+import ps.weather.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -98,11 +98,12 @@ class MainActivity : ComponentActivity() {
         val openSub = intent?.getStringExtra("open")?.let { runCatching { Sub.valueOf(it) }.getOrNull() }
             ?: if (openAlerts) Sub.ALERTS else null
         val firstStart = savedInstanceState == null
+        ps.weather.i18n.I18n.load(this)
         Pw.sky = runCatching { ps.weather.data.Sky.valueOf(Prefs(this).lastSky) }.getOrDefault(ps.weather.data.Sky.DAY)
         setContent {
             PalestineWeatherTheme {
-                // The whole app is Arabic: force right-to-left whatever the device language.
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                // Arabic reads right to left, English left to right, whatever the device language.
+                CompositionLocalProvider(LocalLayoutDirection provides if (ps.weather.i18n.I18n.en) LayoutDirection.Ltr else LayoutDirection.Rtl) {
                     var intro by remember { mutableStateOf(firstStart && openSub == null) }
                     Box(Modifier.fillMaxSize()) {
                         App(openSub)
@@ -192,6 +193,7 @@ private fun App(initialSub: Sub?) {
             when (sub) {
                 Sub.NOTIFICATIONS -> ps.weather.ui.screens.NotificationsScreen(prefs, back)
                 Sub.UNITS -> ps.weather.ui.screens.UnitsScreen(prefs, back)
+                Sub.LANGUAGE -> ps.weather.ui.screens.LanguageScreen(back)
                 Sub.FAVORITES -> ps.weather.ui.screens.FavoritesScreen(prefs, onOpen = { sub = null; selectCity(it) }, onAdd = { sub = null; tab = Tab.CITIES }, onBack = back)
                 Sub.FARMING -> FarmingScreen(city, prefs, onOpenFarm = { sub = if (prefs.farm != null) Sub.FARM else Sub.FARM_SETUP }, onBack = back)
                 Sub.FARM -> FarmScreen(prefs, onEdit = { sub = Sub.FARM_SETUP }, onBack = { sub = Sub.FARMING })

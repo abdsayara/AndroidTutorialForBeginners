@@ -50,10 +50,10 @@ class WeatherWidget : AppWidgetProvider() {
             val ids = manager.getAppWidgetIds(ComponentName(context, WeatherWidget::class.java))
             if (ids.isEmpty()) return
             val views = RemoteViews(context.packageName, R.layout.widget_weather).apply {
-                setTextViewText(R.id.widget_place, place.name)
-                setTextViewText(R.id.widget_temp, deg(fc.current.temp))
-                setTextViewText(R.id.widget_sky, weatherText(fc.current.code))
-                setTextViewText(R.id.widget_summary, summarize(fc))
+                setTextViewText(R.id.widget_place, ps.weather.i18n.tr(place.name))
+                setTextViewText(R.id.widget_temp, ps.weather.i18n.tr(deg(fc.current.temp)))
+                setTextViewText(R.id.widget_sky, ps.weather.i18n.tr(weatherText(fc.current.code)))
+                setTextViewText(R.id.widget_summary, ps.weather.i18n.tr(summarize(fc)))
                 setInt(
                     R.id.widget_root, "setBackgroundResource",
                     when (skyKind(fc)) {

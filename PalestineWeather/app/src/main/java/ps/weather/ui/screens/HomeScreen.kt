@@ -29,7 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import ps.weather.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -426,7 +426,7 @@ private fun TodaySection(fc: Forecast, prayer: PrayerDay?, nowTime: LocalDateTim
         // «شو نلبس بكرا؟»: the day's bulletin advice (ours until it loads), with a figure dressed for tomorrow.
         val tomorrow = fc.days.getOrNull(1) ?: fc.days.firstOrNull()
         val (bulletinLoad, _) = rememberLoad("bulletin") { BulletinRepository.bulletin() }
-        val wearText = (bulletinLoad as? Load.Ok)?.value?.wear ?: clothingAdvice(tomorrow)
+        val wearText = (bulletinLoad as? Load.Ok)?.value?.wear?.takeUnless { ps.weather.i18n.I18n.en } ?: clothingAdvice(tomorrow)
         if (wearText != null) WearCard(tomorrow, wearText)
         // The next prayer's weather and the farming season
         seasonCard(fc.days, nowTime.toLocalDate()) { relativeDayName(it) }?.let { MiniCard(PwIcons.Leaf, it.title, it.text) }
