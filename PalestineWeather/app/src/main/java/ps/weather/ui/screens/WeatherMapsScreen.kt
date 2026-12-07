@@ -141,6 +141,8 @@ fun WeatherMapsScreen(city: ps.weather.data.City, onBack: () -> Unit) {
     var frame by rememberSaveable { mutableIntStateOf(0) }
     var rainFrame by rememberSaveable { mutableIntStateOf(0) }
     var rainModel by rememberSaveable { mutableStateOf("icon") }
+    var rainMode by rememberSaveable { mutableStateOf("six") }
+    var rainPeriod by rememberSaveable { mutableStateOf("all") }
     var playing by remember { mutableStateOf(false) }
     val (mapsLoad, mapsRetry) = rememberLoad("weather_maps") { WeatherMapsRepository.maps() }
     val needObs = tab == WmTab.OBS && obsLayer != "synoptic"
@@ -199,12 +201,23 @@ fun WeatherMapsScreen(city: ps.weather.data.City, onBack: () -> Unit) {
                             Text("توقعات كل ساعة لخمسة أيام", fontSize = 12.sp, color = Pw.Muted)
                         }
                     } else m.rain?.let { r ->
-                        if (r.models.none { it.first == rainModel }) rainModel = r.models.first().first
+                        val total = rainMode == "total"
+                        // The totals always have the three models; the 6-hour list can lack one.
+                        val models = if (total) TOTAL_MODEL_NAMES else r.models
+                        if (models.none { it.first == rainModel }) rainModel = models.first().first
                         val i = rainFrame.coerceIn(0, r.frames.lastIndex)
                         val f = r.frames[i]
                         val url = f.maps[rainModel] ?: f.maps.values.first()
                         MapCard {
-                            PillRow(r.models.map { it.first }, rainModel, { id -> r.models.first { it.first == id }.second }) { rainModel = it }
+                            PillRow(models.map { it.first }, rainModel, { id -> models.first { it.first == id }.second }) { rainModel = it }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PillButton("كل 6 ساعات", !total) { rainMode = "six" }
+                                PillButton("المجموع التراكمي", total) { rainMode = "total" }
+                            }
+                            if (total) {
+                                RainTotalSection(rainModel, rainPeriod, ::whenText) { rainPeriod = it }
+                                return@MapCard
+                            }
                             val end = localTime(f.time)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text("المطر المتوقع ${end?.let { relativeDayName(it.toLocalDate()) } ?: ""}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
@@ -218,6 +231,10 @@ fun WeatherMapsScreen(city: ps.weather.data.City, onBack: () -> Unit) {
                             )
                             m.legends["rain"]?.let { LegendBar(it) }
                             Text("كمية المطر المتجمعة خلال ست ساعات، بحسب ثلاثة نماذج: ICON وCOSMO وECMWF (المركز الأوروبي). تشغيل ${whenText(r.run)}", fontSize = 12.sp, color = Pw.Muted)
+                        }
+                        if (total) {
+                            Box(Modifier.height(12.dp))
+                            MapCard { RainTotalsCompare(::whenText) }
                         }
                     }
                 }

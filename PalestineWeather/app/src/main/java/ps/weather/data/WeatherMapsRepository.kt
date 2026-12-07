@@ -111,4 +111,35 @@ object WeatherMapsRepository {
             }
         }
     }
+
+    // ------------------------------------------------------------ each model's rain added up
+
+    /** A model's total on the fine grid (millimetres, west→east within each row, north row first). */
+    data class RainTotalModel(val model: String, val run: String?, val from: String?, val to: String?, val frames: Int, val fine: FloatArray)
+    data class RainTotalCity(val id: String, val name: String, val lat: Double, val lon: Double, val mm: Map<String, Double?>)
+    /** grid: west, south, east, north, step. */
+    data class RainTotals(val period: String, val grid: List<Double>, val models: List<RainTotalModel>, val cities: List<RainTotalCity>)
+
+    /** Two bytes per cell, little-endian, in half millimetres. */
+    private fun decodeMm(b64: String): FloatArray {
+        val b = android.util.Base64.decode(b64, android.util.Base64.DEFAULT)
+        return FloatArray(b.size / 2) { ((b[2 * it].toInt() and 0xFF) or ((b[2 * it + 1].toInt() and 0xFF) shl 8)) / 2f }
+    }
+
+    suspend fun rainTotals(period: String): Fetched<RainTotals> = Http.get("${PlacesRepository.API}/ims-rain-total?period=$period", "ims_rain_total_$period").map { body ->
+        val d = JSONObject(body).getJSONObject("data")
+        val g = d.getJSONArray("grid")
+        RainTotals(
+            d.optString("period", period),
+            List(g.length()) { g.getDouble(it) },
+            d.optJSONArray("models").list { m ->
+                RainTotalModel(m.optString("model"), m.str("run"), m.str("from"), m.str("to"), m.optInt("frames"), decodeMm(m.optString("fine")))
+            },
+            d.optJSONArray("cities").list { c ->
+                val mm = c.optJSONObject("mm")
+                RainTotalCity(c.optString("id"), c.optString("name"), c.optDouble("lat"), c.optDouble("lon"),
+                    buildMap { mm?.keys()?.forEach { put(it, mm.dbl(it)) } })
+            },
+        )
+    }
 }
