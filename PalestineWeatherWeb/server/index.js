@@ -248,7 +248,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   const radarOrNull = (promise) => promise.then((r) => r.data ?? r).catch(() => null);
   // The IMS models' 6-hour rain pictures read onto a grid over Palestine (all three models, every
   // 6 hours of their latest runs); null when they cannot be had (the forecast then stands as it is).
-  const imsRain = () => cache.get('ims_rain_grid', 1800, async () => IR.rainGrid(await cache.json(WM.RAIN_FORECAST_URL), async (url) => {
+  const imsRain = () => cache.get('ims_rain_grid2', 1800, async () => IR.rainGrid(await cache.json(WM.RAIN_FORECAST_URL), async (url) => {
     const res = await cache.fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PalestineWeather)' }, signal: AbortSignal.timeout(20000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return Buffer.from(await res.arrayBuffer());
@@ -318,7 +318,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       return {
         data: {
           period, grid: IR.FINE_GRID,
-          models: t.map(({ coarse, ...m }) => m),
+          models: t.map(({ values, ...m }) => m),
           cities: cities.map((c) => ({ id: c.id, name: c.name, lat: c.lat, lon: c.lon, mm: Object.fromEntries(t.map((m) => [m.model, IR.totalAt(m, c.lat, c.lon)])) })),
         },
         fetchedAt: Date.now(), stale: false, cdnSeconds: 900,

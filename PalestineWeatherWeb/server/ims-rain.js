@@ -17,11 +17,15 @@ const ROWS = Math.round((GRID[3] - GRID[1]) / GRID[4]) + 1;
 export const FINE_GRID = [34.0, 31.0, 35.8, 33.4, 0.02];
 const dims = (g) => [Math.round((g[2] - g[0]) / g[4]) + 1, Math.round((g[3] - g[1]) / g[4]) + 1];
 
-// The pictures' colours, lightest rain first, each with the middle of its band (mm in 6 hours).
+// The pictures' colours, lightest rain first, each with the millimetres it stands for in 6 hours.
+// IMS publishes no legend with these pictures: the values were fitted against model totals drawn
+// with a legend (the same COSMO and ECMWF runs summed over 12–15 pictures, 630 points each), and
+// both runs gave the same values: about 0.3, 0.75, 2, 4, 7 and 15 mm up to the dark green. The
+// rarer colours above it continue the same bands (20–30, 30–40, 40–50 … mm).
 const PALETTE = [
-  ['#02e8e6', 0.15], ['#029cf0', 0.45], ['#0302f1', 0.95], ['#03f802', 1.6], ['#01c602', 3], ['#038d03', 5],
-  ['#faf602', 7.5], ['#e5bc01', 11], ['#f99303', 15.5], ['#f90603', 21], ['#ca0107', 27], ['#aa0b10', 35],
-  ['#ff555a', 45], ['#ff339e', 75], ['#b000b0', 150], ['#ff00fd', 250],
+  ['#02e8e6', 0.3], ['#029cf0', 0.75], ['#0302f1', 2], ['#03f802', 4], ['#01c602', 7], ['#038d03', 15],
+  ['#faf602', 25], ['#e5bc01', 35], ['#f99303', 45], ['#f90603', 62], ['#ca0107', 87], ['#aa0b10', 125],
+  ['#ff555a', 175], ['#ff339e', 250], ['#b000b0', 350], ['#ff00fd', 500],
 ].map(([hex, mm]) => [[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), mm]);
 // Some areas are drawn shaded (the colours at 73%); they are read the same.
 const SHADE = 0.73;
@@ -244,33 +248,33 @@ export const PERIODS = ['today', '24', '48', 'all'];
 
 /**
  * Each model's rain added up over a period from now: the 6-hour pictures that end after now and
- * by the period's end ('today' to midnight, '24' / '48' hours, 'all' to the model's last picture).
- * The fine grid for the map, and the coarse one for places.
+ * by the period's end ('today' to midnight, '24' / '48' hours); 'all' is the model's whole run.
+ * The fine grid, for the map and the places on it.
  */
 export function totals(g, period = 'all', now = Date.now()) {
   if (!g?.models?.length) return null;
   const limit = period === 'today' ? endOfToday(now) : period === '24' ? now + 24 * 3600_000 : period === '48' ? now + 48 * 3600_000 : Infinity;
   return g.models.map((m) => {
-    const frames = m.frames.filter((f) => { const t = Date.parse(f.time); return t > now && t <= limit; });
+    // The whole run for 'all' (as model totals are drawn), else what is still to come.
+    const frames = period === 'all' ? m.frames : m.frames.filter((f) => { const t = Date.parse(f.time); return t > now && t <= limit; });
     const [fc, fr] = dims(FINE_GRID);
     const fine = new Array(fc * fr).fill(0);
-    const coarse = new Array(COLS * ROWS).fill(0);
     for (const f of frames) {
       if (f.fine) decodeMm(f.fine).forEach((v, i) => { fine[i] += v; });
-      f.mm.forEach((v, i) => { coarse[i] += v ?? 0; });
     }
     return {
       model: m.model, run: m.run, frames: frames.length,
       from: frames.length ? new Date(Date.parse(frames[0].time) - 6 * 3600_000).toISOString() : null,
-      to: frames.at(-1)?.time ?? null, fine: encodeMm(fine), coarse,
+      to: frames.at(-1)?.time ?? null, fine: encodeMm(fine), values: fine,
     };
   });
 }
 
-/** A place's total from [totals]' coarse grid (nearest cell), or null outside it. */
+/** A place's total from [totals]' fine grid (nearest cell, the one the map colours), or null outside it. */
 export function totalAt(t, lat, lon) {
-  const [w, s, e, n, step] = GRID;
+  const [w, s, e, n, step] = FINE_GRID;
   if (lat < s || lat > n || lon < w || lon > e) return null;
-  const v = t.coarse[Math.round((n - lat) / step) * COLS + Math.round((lon - w) / step)];
+  const [cols] = dims(FINE_GRID);
+  const v = t.values[Math.round((n - lat) / step) * cols + Math.round((lon - w) / step)];
   return v == null ? null : Math.round(v * 10) / 10;
 }
