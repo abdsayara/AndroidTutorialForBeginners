@@ -14,6 +14,7 @@ import * as R from './roads.js';
 import * as SAT from './satellite.js';
 import * as IMG from './imagery.js';
 import * as WM from './ims-maps.js';
+import * as IR from './ims-rain.js';
 import * as EC from './ecmwf.js';
 import * as LT from './lightning.js';
 import * as NC from './nowcast.js';
@@ -239,6 +240,14 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   });
   /** The radar's reading, or null when it cannot be had (the forecast then stands as it is). */
   const radarOrNull = (promise) => promise.then((r) => r.data ?? r).catch(() => null);
+  // The IMS models' 6-hour rain pictures read onto a grid over Palestine (all three models, every
+  // 6 hours of their latest runs); null when they cannot be had (the forecast then stands as it is).
+  const imsRain = () => cache.get('ims_rain_grid', 1800, async () => IR.rainGrid(await cache.json(WM.RAIN_FORECAST_URL), async (url) => {
+    const res = await cache.fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PalestineWeather)' }, signal: AbortSignal.timeout(20000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return Buffer.from(await res.arrayBuffer());
+  })).then((r) => r.data).catch(() => null);
+  const imsDays = async (p) => IR.daysAt(await imsRain(), p.lat, p.lon);
 
   // The ground's height at a free point itself (the forecast is shared by the points about a
   // kilometre around, and in the hills their heights differ by up to 150 m). Kept for a year;
@@ -274,8 +283,17 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       const p = requirePlace(q);
       const c = weatherPlace(p);
       // Rain "now" is the radar's: read it beside the cached forecast and correct this hour by it.
-      const [r, radar, height] = await Promise.all([forecastFor(c), radarOrNull(nowcastAt(p)), elevationAt(p)]);
-      return { ...r, data: RN.radarCorrect(S.atElevation(r.data, height), radar), cdnSeconds: 120 };
+      const [r, radar, height, ims] = await Promise.all([forecastFor(c), radarOrNull(nowcastAt(p)), elevationAt(p), imsDays(p)]);
+      const data = RN.radarCorrect(S.atElevation(r.data, height), radar);
+      // The coming days' rain is weighed with the IMS models' rain maps too, not Open-Meteo's alone.
+      return { ...r, data: { ...data, days: IR.blendDays(data.days, ims) }, cdnSeconds: 120 };
+    },
+
+    // The IMS models' rain for a place, day by day (the app weighs its own forecast with it).
+    '/api/ims-rain': async (q) => {
+      const p = requirePlace(q);
+      const g = await imsRain();
+      return { data: { days: IR.daysAt(g, p.lat, p.lon) ?? [], models: (g?.models ?? []).map((m) => ({ model: m.model, run: m.run })) }, fetchedAt: Date.now(), stale: false, cdnSeconds: 900 };
     },
 
 

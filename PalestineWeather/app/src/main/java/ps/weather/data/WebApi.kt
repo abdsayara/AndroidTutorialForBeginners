@@ -287,3 +287,44 @@ object ImageryRepository {
         MapImagery(bbox, d.optBoolean("mercator"), times, frames)
     }
 }
+
+// ---------------------------------------------------------------- IMS models' rain
+
+/** A day's rain in the IMS models (ICON-IL, COSMO-IL, ECMWF): how many of them see rain, of how many, and their median (mm). */
+data class ImsRainDay(val date: java.time.LocalDate, val wet: Int, val of: Int, val mm: Double)
+
+object ImsRainRepository {
+    /** The IMS models' rain for a place, read by our server off their 6-hour rain maps. */
+    suspend fun days(lat: Double, lon: Double): List<ImsRainDay> =
+        Http.get("$API/ims-rain?lat=$lat&lon=$lon", "imsrain_${"%.2f".format(java.util.Locale.ROOT, lat)}_${"%.2f".format(java.util.Locale.ROOT, lon)}").value.let { body ->
+            JSONObject(body).getJSONObject("data").getJSONArray("days").list { d ->
+                ImsRainDay(java.time.LocalDate.parse(d.getString("date")), d.getInt("wet"), d.getInt("of"), d.optDouble("mm", 0.0))
+            }
+        }
+}
+
+/**
+ * The forecast's days weighed with the IMS models (the same rule as the website's): where most of
+ * them see rain the day gets a rain probability and amount that say so and a rainy sky; where one
+ * of them does, at least 40%. Dry IMS days leave the day as it was.
+ */
+fun blendImsRain(fc: Forecast, ims: List<ImsRainDay>): Forecast {
+    if (ims.isEmpty()) return fc
+    val byDate = ims.associateBy { it.date }
+    return fc.copy(days = fc.days.map { d ->
+        val m = byDate[d.date] ?: return@map d
+        when {
+            m.wet * 2 > m.of -> {
+                val prob = if (m.of == 1) 60 else if (m.wet == m.of) 80 else 65
+                val sum = maxOf(d.precipSum, m.mm)
+                d.copy(
+                    precipProbMax = maxOf(d.precipProbMax, prob),
+                    precipSum = sum,
+                    code = if (d.code >= 51 || sum < 1) d.code else if (sum >= 5) 63 else 61,
+                )
+            }
+            m.wet > 0 -> d.copy(precipProbMax = maxOf(d.precipProbMax, 40))
+            else -> d
+        }
+    })
+}

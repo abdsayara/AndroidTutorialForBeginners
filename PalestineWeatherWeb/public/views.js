@@ -987,6 +987,7 @@ const SOURCES = [
   ['رادار الأمطار وخرائط الطقس', 'IMS'],
   ['التوقعات وجودة الهواء', 'Open-Meteo (CC BY 4.0)'],
   ['جداول النماذج', 'ECMWF (CC BY 4.0) · GFS من NOAA، عبر Open-Meteo'],
+  ['أمطار الأيام القادمة', 'تُوزن أيضاً بخرائط المطر كل ٦ ساعات لنماذج ICON و COSMO و ECMWF من IMS'],
 ];
 
 /** About the app, and the company that builds it. */

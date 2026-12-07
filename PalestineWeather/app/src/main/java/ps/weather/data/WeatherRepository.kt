@@ -104,9 +104,11 @@ object WeatherRepository {
         val models = runCatching { parseRainModels(Http.get(rainModelsUrl(lat, lon), "rainmodels_${lat}_$lon").value) }.getOrNull()
         // Rain "now" is the radar's: this hour is corrected by it.
         val radar = RainWatchRepository.watch(lat, lon)
+        // The coming days are weighed with the IMS models' rain maps too, not Open-Meteo's alone.
+        val ims = runCatching { ImsRainRepository.days(lat, lon) }.getOrDefault(emptyList())
         return fc.map { f ->
             val majority = if (models == null) f else applyRainMajority(f, rainOutlook(f.hours, models, f.currentTime ?: LocalDateTime.now()))
-            radarCorrect(majority, radar)
+            blendImsRain(radarCorrect(majority, radar), ims)
         }
     }
 
