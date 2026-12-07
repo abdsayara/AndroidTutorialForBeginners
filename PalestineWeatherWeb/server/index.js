@@ -24,6 +24,7 @@ import * as DIR from './directory.js';
 import * as FARM from './farm.js';
 import * as ADS from './ads.js';
 import * as W from './watan.js';
+import * as RA from './rain-amounts.js';
 import * as WU from './wunderground.js';
 import { PALHUB_URL, parsePalhub } from './palhub.js';
 import { telegramConfigured, readChats } from './telegram.js';
@@ -426,6 +427,12 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       const r = await cache.get('watan_bulletin', 1800, async () => W.parseBulletin(await cache.text(W.BULLETIN_URL)));
       // A day's bulletin goes away once that day is over, even from a cached copy.
       return { ...r, data: { ...r.data, days: W.currentDays(r.data.days, S.palestineDate()) }, cdnSeconds: 600 };
+    },
+
+    // The reporters' approved rain totals, spell by spell and for the season (no names of people).
+    '/api/rain-amounts': async () => {
+      const r = await cache.get('rain_amounts', 900, async () => RA.parseRainSheet(await cache.text(RA.SHEET_CSV_URL), RA.placeIndex(await placesList())));
+      return { ...r, cdnSeconds: 600 };
     },
 
     '/api/reports': async () => {

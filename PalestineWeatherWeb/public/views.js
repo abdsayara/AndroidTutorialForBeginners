@@ -8,6 +8,7 @@ import { OUTER, REGION_LINES, LAKES } from './shape.js';
 import { minutesText, rainNowcast, summarize, outlookText, arrivalWords, localClock, isUnsettled, rainWatchText, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard, sunDay, moonPhase, wearKind, wearItems } from './insights.js';
 import { wearAvatar } from './avatar.js';
 import { mountQibla } from './qibla.js';
+import { rainPage, loadRainHome } from './rain.js';
 import { ACTIVITIES, HEALTH, LEVELS as ACT_LEVELS, RISKS, ratingDay, ratingLine } from './activities.js';
 
 // ---------------------------------------------------------------- helpers
@@ -464,6 +465,7 @@ ${dustCard(air)}
 ${nowcast}
     <section class="card nowcast radar" id="radar-card" hidden aria-live="polite" aria-label="المطر على الرادار"></section>
 ${outlook}
+    <section class="card rn-home" id="rain-home" hidden aria-label="كميات الأمطار"></section>
 ${homeOrder().filter((id) => !hidden.has(id)).map((id) => sections[id]).join('\n')}
     <div class="center"><button class="link-btn" data-action="customize">${icon('edit', 16)} تخصيص الرئيسية</button></div>
     <section class="card customize" id="customize" hidden aria-label="تخصيص الرئيسية"></section>
@@ -581,6 +583,7 @@ async function home(el, ctx, cancelled) {
     showChosenChip(slot.querySelector('#activities'));
     loadBulletin(slot.querySelector('#bulletin'), cancelled);
     loadRoadsHome(slot.querySelector('#roads-home'), cancelled);
+    loadRainHome(slot.querySelector('#rain-home'), cancelled);
     markBell(el.querySelector('#bell'), cancelled);
     loadNewsHome(slot.querySelector('#news-home'), cancelled);
     loadSatTile(slot.querySelector('#sat-tile'), cancelled);
@@ -1000,6 +1003,7 @@ function notifications(el) {
 function more(el) {
   const items = [
     ['/farming', 'leaf', 'الزراعة'],
+    ['/rain', 'drop', 'كميات الأمطار'],
     ['/hourly', 'clock', 'تفاصيل اليوم ساعة بساعة'],
     ['/prayer', 'moon', 'أوقات الصلاة والقبلة'],
     ['/alerts', 'bell', 'التنبيهات السابقة'],
@@ -1951,6 +1955,7 @@ export const views = {
   '/report': report,
   '/stations': stations,
   '/roads': roads,
+  '/rain': rainPage,
   '/currency': currency,
   '/farm': farmView,
   '/farm-setup': farmSetup,

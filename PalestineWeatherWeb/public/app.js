@@ -25,6 +25,7 @@ const TABS = [
 const MORE = [
   { path: '/notifications', label: 'الإشعارات', icon: 'bell' },
   { path: '/farming', label: 'الزراعة', icon: 'leaf' },
+  { path: '/rain', label: 'كميات الأمطار', icon: 'drop' },
   { path: '/hourly', label: 'تفاصيل اليوم', icon: 'clock' },
   { path: '/prayer', label: 'أوقات الصلاة', icon: 'moon' },
   { path: '/alerts', label: 'التنبيهات السابقة', icon: 'bell' },
