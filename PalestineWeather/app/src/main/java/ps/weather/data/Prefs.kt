@@ -241,6 +241,14 @@ class Prefs(context: Context) {
         get() = sp.getString("activity", "car")!!
         set(v) = sp.edit().putString("activity", v).apply()
 
+    /** «صحتي»: the health index last chosen, and whether that tab is open. */
+    var healthKind: String
+        get() = sp.getString("health_kind", "asthma")!!
+        set(v) = sp.edit().putString("health_kind", v).apply()
+    var lifeHealth: Boolean
+        get() = sp.getBoolean("life_health", false)
+        set(v) = sp.edit().putBoolean("life_health", v).apply()
+
     /** The coming days as a list (false) or as columns with a curve (true). */
     var weekColumns: Boolean
         get() = sp.getBoolean("week_columns", false)

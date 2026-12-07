@@ -268,7 +268,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   // Counting ad views and clicks: a few each second at most, so a flood cannot fill the report.
   const countBudget = new Budget(30, 5);
   const num0 = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-  const forecastFor = (c) => cache.get(`forecast7_${c.id}`, 900, costly(async () => {
+  const forecastFor = (c) => cache.get(`forecast8_${c.id}`, 900, costly(async () => {
     // The other models' rain rides along; without them the forecast still stands on its own.
     const [o, models] = await Promise.all([
       cache.json(S.forecastUrl(c.lat, c.lon)),
@@ -303,7 +303,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
 
     '/api/air': async (q) => {
       const c = weatherPlace(requirePlace(q));
-      return cache.get(`air2_${c.id}`, 1800, costly(async () => S.parseAir(await cache.json(S.airUrl(c.lat, c.lon)))));
+      return cache.get(`air3_${c.id}`, 1800, costly(async () => S.parseAir(await cache.json(S.airUrl(c.lat, c.lon)))));
     },
 
     // Both corrected by the majority of three models where the other two can be reached.

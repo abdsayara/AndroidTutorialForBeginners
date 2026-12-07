@@ -74,6 +74,11 @@ export const settings = {
   /** «أنشطتي»: the activity last chosen on the home page. */
   get activity() { return read('activity', 'car'); },
   set activity(v) { write('activity', v); },
+  /** «صحتي»: the health index last chosen, and which of the two tabs is open. */
+  get healthKind() { return read('healthKind', 'asthma'); },
+  set healthKind(v) { write('healthKind', v); },
+  get lifeTab() { return read('lifeTab', 'act'); },
+  set lifeTab(v) { write('lifeTab', v); },
   get weekColumns() { return read('weekColumns', false); },
   set weekColumns(v) { write('weekColumns', v); },
   /** «مزرعتي»: {name, lat, lon, topo, crops: [{crop, system}]}, kept on this browser only; null until set up. */

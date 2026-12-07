@@ -1518,3 +1518,4 @@ html:root .map-time .timeline input[type="range"]::-webkit-slider-thumb { width:
 .act-mark.lv1 { background: rgba(255, 196, 77, .26); color: #E0A100; }
 .act-mark.lv0 { background: rgba(255, 110, 96, .26); color: #FF6E60; }
 .act-line { margin: 10px 0 0; }
+.act-mark.lvmax { background: #FF6E60; color: #3B0B06; }

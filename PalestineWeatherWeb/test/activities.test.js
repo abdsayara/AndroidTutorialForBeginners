@@ -26,3 +26,20 @@ test('a car wash looks two days ahead, and past periods are marked', () => {
   assert.equal(p[3].level, 0);
   assert.match(activityLine(p), /^لا يُنصح/);
 });
+
+test('dust, fog and the felt heat count too, not only rain', async () => {
+  const { ratingDay, ratingLine } = await import('../public/activities.js');
+  const fc = {
+    hours: hours('2026-12-09', (h) => ({ feels: h >= 11 && h < 14 ? 41 : 22, visibility: h < 11 ? 150 : 20000, code: h < 11 ? 45 : 1 })),
+    air: Array.from({ length: 24 }, (_, h) => ({ time: `2026-12-09T${String(h).padStart(2, '0')}:00`, dust: h >= 14 && h < 17 ? 150 : 5, pm10: 20 })),
+  };
+  const cyc = ratingDay(fc, 'cycling', '2026-12-09', null);
+  assert.equal(cyc[0].level, 0); // thick fog
+  assert.equal(cyc[1].level, 0); // heat
+  assert.equal(cyc[2].level, 1); // dust
+  const asthma = ratingDay(fc, 'asthma', '2026-12-09', null);
+  assert.equal(asthma[2].level, 2);
+  assert.match(ratingLine(asthma, true), /^مرتفع عصراً/);
+  const heat = ratingDay(fc, 'heat', '2026-12-09', null);
+  assert.equal(heat[1].level, 3);
+});

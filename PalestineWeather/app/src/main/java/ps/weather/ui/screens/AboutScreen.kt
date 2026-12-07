@@ -57,7 +57,7 @@ private val SOURCES = listOf(
     "التوقعات وجودة الهواء" to "Open-Meteo (CC BY 4.0)",
     "جداول النماذج" to "ECMWF (CC BY 4.0) · GFS من NOAA، عبر Open-Meteo",
     "أمطار الأيام القادمة" to "تُوزن أيضاً بخرائط المطر كل ٦ ساعات لنماذج ICON و COSMO و ECMWF من IMS",
-    "أنشطتي" to "تقييمنا من التوقعات المحلية: Open-Meteo مع خرائط مطر IMS والرادار",
+    "أنشطتي وصحتي" to "تقييمنا من التوقعات المحلية: Open-Meteo (الحرارة المحسوسة والرياح والرطوبة والرؤية والأشعة والضغط والغبار) مع خرائط مطر IMS والرادار",
 )
 
 private fun open(context: Context, url: String) {

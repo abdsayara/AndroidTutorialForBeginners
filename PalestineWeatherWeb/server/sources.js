@@ -10,7 +10,7 @@ const AIR = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 export function forecastUrl(lat, lon) {
   return `${FORECAST}?latitude=${lat}&longitude=${lon}` +
     '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,uv_index' +
-    '&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,is_day' +
+    '&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,is_day,uv_index,visibility,pressure_msl' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset' +
     // Rain every 15 minutes for the next 3 hours (the nowcast), and yesterday for comparison.
     '&minutely_15=precipitation&forecast_minutely_15=12&past_minutely_15=0&past_days=1' +
@@ -90,6 +90,10 @@ function parseForecastLists(o, c, h, d) {
       code: num(h.weather_code?.[i]) ?? 0,
       wind: num(h.wind_speed_10m?.[i]),
       humidity: num(h.relative_humidity_2m?.[i]),
+      feels: num(h.apparent_temperature?.[i]),
+      uv: num(h.uv_index?.[i]),
+      visibility: num(h.visibility?.[i]),
+      pressure: num(h.pressure_msl?.[i]),
       isDay: h.is_day?.[i] !== 0,
     })),
     days: (d.time ?? []).map((t, i) => ({
@@ -211,7 +215,7 @@ export function applyRainMajority(fc, ol) {
 }
 
 export function airUrl(lat, lon) {
-  return `${AIR}?latitude=${lat}&longitude=${lon}&current=european_aqi,pm10,dust&hourly=dust&forecast_days=2&timezone=auto`;
+  return `${AIR}?latitude=${lat}&longitude=${lon}&current=european_aqi,pm10,dust&hourly=dust,pm10&forecast_days=2&timezone=auto`;
 }
 
 /** Air quality now, plus the dust (µg/m³) now and at its worst in the next 24 hours. */
@@ -229,6 +233,8 @@ export function parseAir(o) {
     dust: num(c.dust),
     dustMax: peak ? peak[1] : null,
     dustMaxAt: peak ? peak[0] : null,
+    // Today and tomorrow hour by hour, for «أنشطتي» and «صحتي».
+    hourly: times.map((t, i) => ({ time: t, dust: num(dust[i]), pm10: num(o?.hourly?.pm10?.[i]) })),
   };
 }
 

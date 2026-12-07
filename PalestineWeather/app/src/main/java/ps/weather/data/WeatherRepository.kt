@@ -28,6 +28,11 @@ data class HourPoint(
     val isDay: Boolean,
     /** Relative humidity (%), when given. */
     val humidity: Double? = null,
+    /** The temperature as it feels, the UV index, visibility (m) and sea-level pressure (hPa), when given. */
+    val feels: Double? = null,
+    val uv: Double? = null,
+    val visibility: Double? = null,
+    val pressure: Double? = null,
 )
 
 data class DayPoint(
@@ -43,7 +48,14 @@ data class DayPoint(
     val sunset: LocalDateTime?,
 )
 
-data class AirInfo(val aqi: Int?, val dust: Double?, val dustMax: Double?, val dustMaxAt: LocalDateTime?, val time: LocalDateTime?)
+/** Dust and PM10 (µg/m³) for an hour. */
+data class AirHour(val time: LocalDateTime, val dust: Double?, val pm10: Double?)
+
+data class AirInfo(
+    val aqi: Int?, val dust: Double?, val dustMax: Double?, val dustMaxAt: LocalDateTime?, val time: LocalDateTime?,
+    /** Today and tomorrow hour by hour, for «أنشطتي» and «صحتي». */
+    val hourly: List<AirHour> = emptyList(),
+)
 
 /** Rain in one 15-minute step (mm). */
 data class MinutePoint(val time: LocalDateTime, val precip: Double)
@@ -98,12 +110,12 @@ object WeatherRepository {
     suspend fun forecast(lat: Double, lon: Double): Fetched<Forecast> {
         val url = "$FORECAST?latitude=$lat&longitude=$lon" +
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,uv_index" +
-            "&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,is_day" +
+            "&hourly=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,is_day,uv_index,visibility,pressure_msl" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset" +
             // Rain every 15 minutes for the next 3 hours (the nowcast), and yesterday for comparison.
             "&minutely_15=precipitation&forecast_minutely_15=12&past_minutely_15=0&past_days=1" +
             "&timezone=auto&forecast_days=14"
-        val fc = Http.get(url, "forecast5_${lat}_$lon").map { parseForecast(JSONObject(it)) }
+        val fc = Http.get(url, "forecast6_${lat}_$lon").map { parseForecast(JSONObject(it)) }
         // The other models' rain rides along; without them the forecast still stands on its own.
         val models = runCatching { parseRainModels(Http.get(rainModelsUrl(lat, lon), "rainmodels_${lat}_$lon").value) }.getOrNull()
         // Rain "now" is the radar's: this hour is corrected by it.
@@ -119,8 +131,8 @@ object WeatherRepository {
     /** European AQI, or null when unavailable. */
     /** Air quality now, and dust (µg/m³) now and at its worst over the next 24 hours. */
     suspend fun air(lat: Double, lon: Double): AirInfo? = runCatching {
-        val url = "$AIR?latitude=$lat&longitude=$lon&current=european_aqi,dust&hourly=dust&forecast_days=2&timezone=auto"
-        val o = JSONObject(Http.get(url, "air2_${lat}_$lon").value)
+        val url = "$AIR?latitude=$lat&longitude=$lon&current=european_aqi,dust&hourly=dust,pm10&forecast_days=2&timezone=auto"
+        val o = JSONObject(Http.get(url, "air3_${lat}_$lon").value)
         val c = o.getJSONObject("current")
         val now = runCatching { LocalDateTime.parse(c.optString("time")) }.getOrNull()
         val h = o.optJSONObject("hourly")
@@ -138,6 +150,9 @@ object WeatherRepository {
             dustMax = peak?.second,
             dustMaxAt = peak?.first,
             time = now,
+            hourly = h?.optJSONArray("pm10")?.doubles().let { pm ->
+                times.indices.map { i -> AirHour(LocalDateTime.parse(times[i]), dust.getOrNull(i)?.takeIf { !it.isNaN() }, pm?.getOrNull(i)?.takeIf { !it.isNaN() }) }
+            },
         )
     }.getOrNull()
 
@@ -244,6 +259,12 @@ object WeatherRepository {
         val hWind = h.getJSONArray("wind_speed_10m").doubles()
         val hDay = h.getJSONArray("is_day").doubles()
         val hHum = h.optJSONArray("relative_humidity_2m")?.doubles()
+        fun opt(name: String) = h.optJSONArray(name)?.doubles()
+        val hFeels = opt("apparent_temperature")
+        val hUv = opt("uv_index")
+        val hVis = opt("visibility")
+        val hPres = opt("pressure_msl")
+        fun DoubleArray?.at(i: Int) = this?.getOrNull(i)?.takeIf { !it.isNaN() }
         val hours = hTimes.indices.map { i ->
             HourPoint(
                 time = LocalDateTime.parse(hTimes[i]),
@@ -254,6 +275,7 @@ object WeatherRepository {
                 wind = hWind[i].orZero(),
                 isDay = hDay[i].orZero() > 0.5,
                 humidity = hHum?.getOrNull(i)?.takeIf { !it.isNaN() },
+                feels = hFeels.at(i), uv = hUv.at(i), visibility = hVis.at(i), pressure = hPres.at(i),
             )
         }
 

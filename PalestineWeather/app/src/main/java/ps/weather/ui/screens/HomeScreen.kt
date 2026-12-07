@@ -338,7 +338,7 @@ private fun HomeContent(
             "roads" -> RoadsSummaryCard(onOpenRoads)
             "sky" -> if (today != null) PrayerSunRow(today, prayer, onPrayer)
             "details" -> { DetailsSection(fc, aqi); if (adsOn) AdSlot("home-2", home = true) }
-            "activities" -> ActivitiesCard(fc, prefs, nowTime)
+            "activities" -> ActivitiesCard(fc, air, prefs, nowTime)
             "week" -> WeekSection(fc, prefs)
         }
     }
@@ -353,7 +353,7 @@ val HOME_SECTIONS = listOf(
     "roads" to "أحوال الطرق",
     "sky" to "الصلاة والشروق والغروب",
     "details" to "الرطوبة والأشعة والهواء والقمر",
-    "activities" to "أنشطتي",
+    "activities" to "أنشطتي وصحتي",
     "week" to "توقعات 14 يوماً",
     // Named anew when they moved below the 14 days, so an order saved before takes the new place.
     "tiles" to "خرائط الطقس وصور الأقمار",
@@ -449,7 +449,7 @@ private fun DetailsSection(fc: Forecast, aqi: Int?) {
             )
             MetricTile(
                 PwIcons.Sun, "الأشعة فوق البنفسجية", uvNow?.let { "${it.roundToInt()}" } ?: "—",
-                uvNow?.let { now -> uvText(now) + (today?.uvMax?.takeIf { it.roundToInt() != now.roundToInt() }?.let { " · أعلى اليوم ${it.roundToInt()}" } ?: "") },
+                uvNow?.let { now -> uvText(now) + (today?.uvMax?.takeIf { it.roundToInt() != now.roundToInt() }?.let { " · العظمى اليوم ${it.roundToInt()}" } ?: "") },
                 uvNow?.let { (it / 11.0).toFloat() }, SCALE, Modifier.weight(1f).fillMaxHeight(),
             )
         }

@@ -7,7 +7,7 @@ import { OUTER, REGION_LINES, LAKES } from './shape.js';
 import { minutesText, rainNowcast, summarize, outlookText, arrivalWords, localClock, isUnsettled, rainWatchText, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard, sunDay, moonPhase, wearKind, wearItems } from './insights.js';
 import { wearAvatar } from './avatar.js';
 import { mountQibla } from './qibla.js';
-import { ACTIVITIES, LEVELS as ACT_LEVELS, activityDay, activityLine } from './activities.js';
+import { ACTIVITIES, HEALTH, LEVELS as ACT_LEVELS, RISKS, ratingDay, ratingLine } from './activities.js';
 
 // ---------------------------------------------------------------- helpers
 
@@ -291,7 +291,7 @@ const HOME_SECTIONS = [
   ['roads', 'أحوال الطرق'],
   ['sky', 'الصلاة والشروق والغروب'],
   ['details', 'الرطوبة والأشعة والهواء والقمر'],
-  ['activities', 'أنشطتي'],
+  ['activities', 'أنشطتي وصحتي'],
   ['week', 'توقعات 14 يوماً'],
   // Named anew when they moved below the 14 days, so an order saved before takes the new place.
   ['tiles', 'خرائط الطقس وصور الأقمار'],
@@ -299,26 +299,37 @@ const HOME_SECTIONS = [
 ];
 const HOME_NAMES = Object.fromEntries(HOME_SECTIONS);
 
-// «أنشطتي»: the chosen activity's five parts of the day, today or tomorrow.
+// «أنشطتي» and «صحتي»: the chosen activity or health index over the day's five parts, today or tomorrow.
 const LEVEL_MARK = ['✕', '!', '✓', '✓'];
-function activitiesCard(fc, nowIso, tomorrow = false) {
-  const kind = ACTIVITIES.some(([k]) => k === settings.activity) ? settings.activity : ACTIVITIES[0][0];
+const RISK_MARK = ['✓', '!', '!', '✕'];
+function activitiesCard(fc, air, nowIso, tomorrow = false) {
+  const health = settings.lifeTab === 'health';
+  const list = health ? HEALTH : ACTIVITIES;
+  const saved = health ? settings.healthKind : settings.activity;
+  const kind = list.some(([k]) => k === saved) ? saved : list[0][0];
   const date = (tomorrow ? fc.days[1] : fc.days[0])?.date;
   if (!date) return '';
-  const periods = activityDay(fc, kind, date, tomorrow ? null : nowIso);
-  const line = activityLine(periods);
-  return `<div class="row"><h2 class="grow">أنشطتي</h2>
+  const src = { hours: fc.hours, imsWindows: fc.imsWindows, air: air?.hourly };
+  const periods = ratingDay(src, kind, date, tomorrow ? null : nowIso);
+  const line = ratingLine(periods, health);
+  // Health risks read the other way round: low is green.
+  const cls = (lv) => (health ? ['lv3', 'lv1', 'lv0', 'lv0 lvmax'][lv] : `lv${lv}`);
+  return `<div class="row"><div class="seg life-tabs" role="tablist" aria-label="حياتك والطقس">
+        <button role="tab" data-action="life-tab" data-t="act" aria-selected="${!health}" aria-pressed="${!health}">أنشطتي</button>
+        <button role="tab" data-action="life-tab" data-t="health" aria-selected="${health}" aria-pressed="${health}">صحتي</button>
+      </div><span class="grow"></span>
       <div class="seg" role="group" aria-label="اليوم">
         <button data-action="act-day" data-t="0" aria-pressed="${!tomorrow}">اليوم</button>
         <button data-action="act-day" data-t="1" aria-pressed="${tomorrow}">غداً</button>
       </div></div>
-    <div class="act-chips" role="tablist" aria-label="النشاط">${ACTIVITIES.map(([k, name]) => `<button role="tab" class="act-chip" data-action="act" data-k="${k}" aria-selected="${k === kind}">${name}</button>`).join('')}</div>
+    <div class="act-chips" role="tablist" aria-label="${health ? 'الحالة' : 'النشاط'}">${list.map(([k, name]) => `<button role="tab" class="act-chip" data-action="act" data-k="${k}" aria-selected="${k === kind}">${name}</button>`).join('')}</div>
     <div class="act-periods">${periods.map((p) => `<div class="act-p${p.past ? ' past' : ''}" title="${esc(p.why)}">
       <span class="muted tiny">${p.label}</span>
-      <span class="act-mark lv${p.level ?? 'x'}" aria-hidden="true">${p.past || p.level == null ? '–' : LEVEL_MARK[p.level]}</span>
-      <span class="tiny">${p.past ? 'مضى' : p.level == null ? '—' : ACT_LEVELS[p.level]}</span>
+      <span class="act-mark ${p.past || p.level == null ? 'lvx' : cls(p.level)}" aria-hidden="true">${p.past || p.level == null ? '–' : (health ? RISK_MARK : LEVEL_MARK)[p.level]}</span>
+      <span class="tiny">${p.past ? 'مضى' : p.level == null ? '—' : (health ? RISKS : ACT_LEVELS)[p.level]}</span>
     </div>`).join('')}</div>
-    ${line ? `<p class="small act-line">${esc(line)}</p>` : ''}`;
+    ${line ? `<p class="small act-line">${esc(line)}</p>` : ''}
+    ${health ? '<p class="tiny muted act-line">إرشادات عامة من الطقس، وليست بديلاً عن استشارة الطبيب.</p>' : ''}`;
 }
 
 /** The saved order, with any section added since appended at its default place. */
@@ -387,7 +398,7 @@ function homeBody(fc, air, prayer) {
 
   // The UV index now (nothing at night), with the day's highest beside it when it differs.
   const uvNow = c.uv ?? today.uvMax;
-  const uvNote = uvNow == null ? '' : `${F.uvText(uvNow)}${today.uvMax != null && Math.round(today.uvMax) !== Math.round(uvNow) ? ` · أعلى اليوم ${F.round(today.uvMax)}` : ''}`;
+  const uvNote = uvNow == null ? '' : `${F.uvText(uvNow)}${today.uvMax != null && Math.round(today.uvMax) !== Math.round(uvNow) ? ` · العظمى اليوم ${F.round(today.uvMax)}` : ''}`;
   const sections = {
     hours: `<section aria-labelledby="h-hours">
       <div class="row"><h2 id="h-hours" class="grow">الساعات القادمة</h2><a class="link-btn" href="/hourly" data-link>التفاصيل</a></div>
@@ -418,7 +429,7 @@ function homeBody(fc, air, prayer) {
       ${moonTile()}
       ${metric('wind', 'جودة الهواء', aqi != null ? String(aqi) : '—', aqi != null ? F.aqiText(aqi) : '', aqi != null ? aqi / 100 : null, true)}
     </section>`,
-    activities: `<section class="card activities" id="activities" aria-label="أنشطتي">${activitiesCard(fc, nowIso)}</section>`,
+    activities: `<section class="card activities" id="activities" aria-label="أنشطتي وصحتي">${activitiesCard(fc, air, nowIso)}</section>`,
     week: `<section aria-labelledby="h-week">
       <div class="row"><h2 id="h-week" class="grow">توقعات ${fc.days.length} يوماً</h2>
         <div class="wk-toggle" role="group" aria-label="طريقة العرض">
@@ -523,6 +534,10 @@ async function home(el, ctx, cancelled) {
   let last = null;
   let editing = false;
   let actTomorrow = false;
+  const redrawLife = () => {
+    const box = slot.querySelector('#activities');
+    if (box && last) box.innerHTML = activitiesCard(last[0].data, last[1]?.data, last[0].data.current.time, actTomorrow);
+  };
   // Rain on its way to this place (asked only while the weather is unsettled), shown in the hero's sentence.
   let watch = null;
   const showWatch = () => {
@@ -622,15 +637,11 @@ async function home(el, ctx, cancelled) {
     },
     theme: (t) => { toggleTheme(); t.outerHTML = themeButton(); },
     act: (t) => {
-      settings.activity = t.dataset.k;
-      const box = slot.querySelector('#activities');
-      if (box && last) box.innerHTML = activitiesCard(last[0].data, last[0].data.current.time, actTomorrow);
+      if (settings.lifeTab === 'health') settings.healthKind = t.dataset.k; else settings.activity = t.dataset.k;
+      redrawLife();
     },
-    'act-day': (t) => {
-      actTomorrow = t.dataset.t === '1';
-      const box = slot.querySelector('#activities');
-      if (box && last) box.innerHTML = activitiesCard(last[0].data, last[0].data.current.time, actTomorrow);
-    },
+    'act-day': (t) => { actTomorrow = t.dataset.t === '1'; redrawLife(); },
+    'life-tab': (t) => { settings.lifeTab = t.dataset.t; redrawLife(); },
     'week-cols': () => { settings.weekColumns = true; if (last) draw(); },
     'week-list': () => { settings.weekColumns = false; if (last) draw(); },
     'wear-day': (t) => swapWear(t, false),
@@ -1024,7 +1035,7 @@ const SOURCES = [
   ['التوقعات وجودة الهواء', 'Open-Meteo (CC BY 4.0)'],
   ['جداول النماذج', 'ECMWF (CC BY 4.0) · GFS من NOAA، عبر Open-Meteo'],
   ['أمطار الأيام القادمة', 'تُوزن أيضاً بخرائط المطر كل ٦ ساعات لنماذج ICON و COSMO و ECMWF من IMS'],
-  ['أنشطتي', 'تقييمنا من التوقعات المحلية: Open-Meteo مع خرائط مطر IMS والرادار'],
+  ['أنشطتي وصحتي', 'تقييمنا من التوقعات المحلية: Open-Meteo (الحرارة المحسوسة والرياح والرطوبة والرؤية والأشعة والضغط والغبار) مع خرائط مطر IMS والرادار'],
 ];
 
 /** About the app, and the company that builds it. */
