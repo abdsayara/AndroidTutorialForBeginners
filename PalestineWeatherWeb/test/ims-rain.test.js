@@ -69,3 +69,27 @@ test('days most IMS models see rain on become rainy; dry ones are left alone', (
   assert.equal(c.precipSum, 4);
   assert.deepEqual(d, days[3]);
 });
+
+test('rain totals: millimetres travel as half-millimetre steps', () => {
+  assert.deepEqual(IR.decodeMm(IR.encodeMm([0, 0.5, 12.3, 40000])), [0, 0.5, 12.5, 32767.5]);
+});
+
+test('rain totals add the pictures that end after now and by the period\'s end', () => {
+  const cells = Math.round((IR.FINE_GRID[2] - IR.FINE_GRID[0]) / IR.FINE_GRID[4] + 1) * Math.round((IR.FINE_GRID[3] - IR.FINE_GRID[1]) / IR.FINE_GRID[4] + 1);
+  const coarseCells = Math.round((IR.GRID[2] - IR.GRID[0]) / IR.GRID[4] + 1) * Math.round((IR.GRID[3] - IR.GRID[1]) / IR.GRID[4] + 1);
+  const frame = (time, v) => ({ time, mm: new Array(coarseCells).fill(v), fine: IR.encodeMm(new Array(cells).fill(v)) });
+  const g = { grid: IR.GRID, models: [{ model: 'icon', run: '2026-12-07T00:00:00.000Z', frames: [
+    frame('2026-12-07T06:00:00.000Z', 100), frame('2026-12-07T12:00:00.000Z', 2), frame('2026-12-07T18:00:00.000Z', 3),
+    frame('2026-12-08T12:00:00.000Z', 5), frame('2026-12-09T12:00:00.000Z', 7),
+  ] }] };
+  const now = Date.parse('2026-12-07T08:00:00.000Z');
+  const at = (period) => IR.totalAt(IR.totals(g, period, now)[0], 31.78, 35.23);
+  assert.equal(at('today'), 5); // 12:00 and 18:00 UTC are still the 7th in Palestine
+  assert.equal(at('24'), 5);
+  assert.equal(at('48'), 10);
+  assert.equal(at('all'), 17);
+  const t = IR.totals(g, 'all', now)[0];
+  assert.equal(t.from, '2026-12-07T06:00:00.000Z');
+  assert.equal(IR.decodeMm(t.fine)[0], 17);
+  assert.equal(IR.totalAt(t, 29.5, 35), null);
+});

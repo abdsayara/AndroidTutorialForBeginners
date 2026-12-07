@@ -13,6 +13,9 @@ export const PICTURE_BOX = [33.0, 29.0, 36.0, 34.5];
 export const GRID = [34.0, 31.0, 35.8, 33.4, 0.05];
 const COLS = Math.round((GRID[2] - GRID[0]) / GRID[4]) + 1;
 const ROWS = Math.round((GRID[3] - GRID[1]) / GRID[4]) + 1;
+/** A finer grid over the same box, for the rain totals drawn as a map (≈2 km). */
+export const FINE_GRID = [34.0, 31.0, 35.8, 33.4, 0.02];
+const dims = (g) => [Math.round((g[2] - g[0]) / g[4]) + 1, Math.round((g[3] - g[1]) / g[4]) + 1];
 
 // The pictures' colours, lightest rain first, each with the middle of its band (mm in 6 hours).
 const PALETTE = [
@@ -49,18 +52,19 @@ export function frameOf({ width: w, height: h, rgba }) {
 }
 
 /** One picture read onto the grid: mm in 6 hours per cell, rows north to south. */
-export function readPicture(png) {
+export function readPicture(png, grid = GRID) {
+  const [COLS, ROWS] = dims(grid);
   const f = frameOf(png);
   if (!f) throw new Error('no map frame');
   const [w, s, e, n] = PICTURE_BOX;
   const px = (lon) => f.x0 + ((lon - w) / (e - w)) * (f.x1 - f.x0);
   const py = (lat) => f.y0 + ((n - lat) / (n - s)) * (f.y1 - f.y0);
-  const half = Math.max(1, Math.round(((f.x1 - f.x0) / (e - w)) * GRID[4] / 2));
+  const half = Math.max(1, Math.round(((f.x1 - f.x0) / (e - w)) * grid[4] / 2));
   const out = new Array(COLS * ROWS);
   for (let r = 0; r < ROWS; r++) {
-    const lat = GRID[3] - r * GRID[4];
+    const lat = grid[3] - r * grid[4];
     for (let c = 0; c < COLS; c++) {
-      const lon = GRID[0] + c * GRID[4];
+      const lon = grid[0] + c * grid[4];
       const cx = Math.round(px(lon)), cy = Math.round(py(lat));
       let sum = 0, count = 0;
       for (let y = cy - half; y <= cy + half; y++) {
@@ -111,13 +115,16 @@ export async function rainGrid(json, fetchPng, limit = 6) {
   await Promise.all(Array.from({ length: limit }, async () => {
     while (next < jobs.length) {
       const { f } = jobs[next++];
-      try { read.set(f.path, readPicture(decodePng(await fetchPng(pictureUrl(f.path))))); } catch { /* a missing picture is left out */ }
+      try {
+        const png = decodePng(await fetchPng(pictureUrl(f.path)));
+        read.set(f.path, { mm: readPicture(png), fine: encodeMm(readPicture(png, FINE_GRID)) });
+      } catch { /* a missing picture is left out */ }
     }
   }));
   const models = runs.map((r) => ({
     model: r.model,
     run: r.run,
-    frames: r.frames.filter((f) => read.has(f.path)).map((f) => ({ time: f.time, mm: read.get(f.path) })),
+    frames: r.frames.filter((f) => read.has(f.path)).map((f) => ({ time: f.time, ...read.get(f.path) })),
   })).filter((m) => m.frames.length);
   if (!models.length) throw new Error('no IMS rain pictures');
   return { grid: GRID, models };
@@ -210,4 +217,60 @@ export function blendDays(days, ims) {
     }
     return out;
   });
+}
+
+// ---------------------------------------------------------------- rain totals
+
+/** Millimetres as half-millimetre steps in two bytes each, base64 (a grid travels small). */
+export function encodeMm(values) {
+  const buf = Buffer.alloc(values.length * 2);
+  values.forEach((v, i) => buf.writeUInt16LE(Math.min(65535, Math.max(0, Math.round((v ?? 0) * 2))), i * 2));
+  return buf.toString('base64');
+}
+export function decodeMm(b64) {
+  const buf = Buffer.from(b64, 'base64');
+  return Array.from({ length: buf.length / 2 }, (_, i) => buf.readUInt16LE(i * 2) / 2);
+}
+
+/** Midnight at the end of today in Palestine, as epoch ms. */
+function endOfToday(now) {
+  const day = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Asia/Hebron' });
+  const noon = Date.parse(`${day}T12:00:00Z`);
+  const off = new Date(noon).toLocaleString('en-US', { timeZone: 'Asia/Hebron', hour: 'numeric', hour12: false });
+  return noon + (24 - Number(off)) * 3600_000;
+}
+
+export const PERIODS = ['today', '24', '48', 'all'];
+
+/**
+ * Each model's rain added up over a period from now: the 6-hour pictures that end after now and
+ * by the period's end ('today' to midnight, '24' / '48' hours, 'all' to the model's last picture).
+ * The fine grid for the map, and the coarse one for places.
+ */
+export function totals(g, period = 'all', now = Date.now()) {
+  if (!g?.models?.length) return null;
+  const limit = period === 'today' ? endOfToday(now) : period === '24' ? now + 24 * 3600_000 : period === '48' ? now + 48 * 3600_000 : Infinity;
+  return g.models.map((m) => {
+    const frames = m.frames.filter((f) => { const t = Date.parse(f.time); return t > now && t <= limit; });
+    const [fc, fr] = dims(FINE_GRID);
+    const fine = new Array(fc * fr).fill(0);
+    const coarse = new Array(COLS * ROWS).fill(0);
+    for (const f of frames) {
+      if (f.fine) decodeMm(f.fine).forEach((v, i) => { fine[i] += v; });
+      f.mm.forEach((v, i) => { coarse[i] += v ?? 0; });
+    }
+    return {
+      model: m.model, run: m.run, frames: frames.length,
+      from: frames.length ? new Date(Date.parse(frames[0].time) - 6 * 3600_000).toISOString() : null,
+      to: frames.at(-1)?.time ?? null, fine: encodeMm(fine), coarse,
+    };
+  });
+}
+
+/** A place's total from [totals]' coarse grid (nearest cell), or null outside it. */
+export function totalAt(t, lat, lon) {
+  const [w, s, e, n, step] = GRID;
+  if (lat < s || lat > n || lon < w || lon > e) return null;
+  const v = t.coarse[Math.round((n - lat) / step) * COLS + Math.round((lon - w) / step)];
+  return v == null ? null : Math.round(v * 10) / 10;
 }

@@ -8,6 +8,7 @@ import { esc } from './format.js';
 import { icon } from './icons.js';
 import { LAKES, OUTER, REGION_LINES } from './shape.js';
 import { actions, errorBox, header, spinner, staleBanner } from './views.js';
+import { decodeMm, drawTotal, totalsLegend } from './raintotal.js';
 
 // The shape's own projection (shape.js): x = (lon − 34.1)·92·cos 31.5°, y = (33.4 − lat)·92.
 const K = Math.cos((31.5 * Math.PI) / 180);
@@ -131,6 +132,10 @@ export async function weatherMaps(el, ctx, cancelled) {
   let rainModel = 'icon';
   let frame = 0;
   let rainFrame = 0;
+  // The rain models: each 6 hours, or added up over a period (and the three side by side).
+  let rainMode = 'six';
+  let rainPeriod = 'all';
+  const totals = {};
   let timer = null;
   let fc = null;
   let obs = null;
@@ -191,7 +196,22 @@ export async function weatherMaps(el, ctx, cancelled) {
 
   function drawRain(layers) {
     const r = fc.rain;
-    if (!r.models.some(([m]) => m === rainModel)) rainModel = r.models[0][0];
+    const y = window.scrollY;
+    const shownModels = rainMode === 'total' ? [['icon', 'ICON'], ['cosmo', 'COSMO'], ['ifs', 'ECMWF']] : r.models;
+    if (rainMode !== 'total' && !r.models.some(([m]) => m === rainModel)) rainModel = r.models[0][0];
+    const modelPills = `<div class="pills even" role="tablist" aria-label="النموذج">${shownModels.map(([m, name]) =>
+      `<button class="pill" role="tab" data-action="model" data-m="${m}" aria-selected="${m === rainModel}">${esc(name)}</button>`).join('')}</div>`;
+    const modeSeg = `<div class="rt-seg" role="tablist" aria-label="طريقة العرض">
+      <button role="tab" data-action="rmode" data-v="six" aria-selected="${rainMode === 'six'}">كل 6 ساعات</button>
+      <button role="tab" data-action="rmode" data-v="total" aria-selected="${rainMode === 'total'}">المجموع التراكمي</button></div>`;
+    if (rainMode === 'total') {
+      slot.innerHTML = `${fcStale ?? ''}${layerPills(layers, 'rain6', 'fclayer')}
+        <section class="card wm-card">${modelPills}${modeSeg}<div id="rt-one">${spinner}</div></section>
+        <section class="card wm-card" id="rt-cmp" aria-label="مقارنة النماذج">${spinner}</section>`;
+      window.scrollTo({ top: y, behavior: 'instant' });
+      drawTotals(r);
+      return;
+    }
     rainFrame = Math.min(rainFrame, r.frames.length - 1);
     const f = r.frames[rainFrame];
     const url = f.maps[rainModel] ?? Object.values(f.maps)[0];
@@ -199,8 +219,7 @@ export async function weatherMaps(el, ctx, cancelled) {
     const start = local(new Date(Date.parse(f.time) - 6 * 3600_000).toISOString());
     slot.innerHTML = `${fcStale ?? ''}${layerPills(layers, 'rain6', 'fclayer')}
       <section class="card wm-card">
-        <div class="pills even" role="tablist" aria-label="النموذج">${r.models.map(([m, name]) =>
-          `<button class="pill" role="tab" data-action="model" data-m="${m}" aria-selected="${m === rainModel}">${esc(name)}</button>`).join('')}</div>
+        ${modelPills}${modeSeg}
         <div class="wm-when"><b>المطر المتوقع ${esc(F.relativeDay(end))}</b><span class="tiny">من ${esc(F.hourLabel(start))} حتى ${esc(F.hourLabel(end))}</span></div>
         <div class="wm-stage wm-poster">${cropped(url, r.cropTop, 0, `المطر المتوقع حتى ${whenText(f.time)}`, 2)}</div>
         <div class="wm-player">
@@ -211,7 +230,53 @@ export async function weatherMaps(el, ctx, cancelled) {
         ${legendBar(fc.legends.rain)}
         <p class="tiny wm-src">كمية المطر المتجمعة خلال ست ساعات، بحسب ثلاثة نماذج: ICON وCOSMO وECMWF (المركز الأوروبي). تشغيل ${esc(whenText(r.run))}</p>
       </section>`;
+    window.scrollTo({ top: y, behavior: 'instant' });
     slot.querySelector('#wm-rrange').addEventListener('input', (e) => { rainFrame = Number(e.target.value); drawForecast(); });
+  }
+
+  /** Each model's total over the chosen period, and the three over all they forecast, side by side. */
+  async function drawTotals(r) {
+    const names = { icon: 'ICON', cosmo: 'COSMO', ifs: 'ECMWF', ...Object.fromEntries(r.models) };
+    const load = (p) => (totals[p] ??= api(`/api/ims-rain-total?period=${p}`).then((x) => x.data).catch((e) => { delete totals[p]; throw e; }));
+    const ON_MAP = ['jenin', 'tulkarm', 'nablus', 'ramallah', 'jericho', 'jerusalem', 'hebron', 'gaza'];
+    const span = (m) => (m.from ? `من ${whenText(m.from)} حتى ${whenText(m.to)}` : 'لا توقعات في هذه الفترة');
+    try {
+      const d = await load(rainPeriod);
+      const one = slot.querySelector('#rt-one');
+      if (!one) return;
+      const m = d.models.find((x) => x.model === rainModel) ?? d.models[0];
+      const periods = [['today', 'اليوم'], ['24', '24 ساعة'], ['48', '48 ساعة'], ['all', 'كل المدة']];
+      one.innerHTML = `<div class="rt-chips" role="tablist" aria-label="المدة">${periods.map(([v, t]) =>
+        `<button role="tab" data-action="rperiod" data-v="${v}" aria-selected="${v === rainPeriod}">${t}</button>`).join('')}</div>
+        <div class="wm-when"><b>مجموع المطر المتوقع · ${esc(names[m.model] ?? m.model)}</b><span class="tiny">${esc(span(m))}</span></div>
+        <canvas class="rt-map" role="img" aria-label="مجموع المطر المتوقع"></canvas>
+        ${totalsLegend()}
+        <p class="tiny wm-src">مجموع خرائط المطر كل 6 ساعات لنموذج ${esc(names[m.model] ?? m.model)} (تشغيل ${esc(whenText(m.run))})، محسوباً من خرائط الأرصاد (IMS). الخرائط تغطي من شمال النقب شمالاً.</p>`;
+      const labels = d.cities.filter((c) => ON_MAP.includes(c.id)).map((c) => ({ ...c, mm: c.mm[m.model] }));
+      drawTotal(one.querySelector('.rt-map'), d.grid, decodeMm(m.fine), labels);
+
+      const all = await load('all');
+      const cmp = slot.querySelector('#rt-cmp');
+      if (!cmp) return;
+      cmp.innerHTML = `<div class="wm-when"><b>مقارنة النماذج · المجموع حتى نهاية كل نموذج</b></div>
+        <div class="rt-grid">${all.models.map((x) => `<figure><canvas class="rt-map sm" data-m="${x.model}" role="img" aria-label="${esc(names[x.model] ?? x.model)}"></canvas>
+          <figcaption>${esc(names[x.model] ?? x.model)}<small>${x.to ? `حتى ${esc(whenText(x.to))}` : '—'}</small></figcaption></figure>`).join('')}</div>
+        ${totalsLegend()}
+        <table class="rt-table"><thead><tr><th>المدينة (ملم)</th>${all.models.map((x) => `<th>${esc(names[x.model] ?? x.model)}</th>`).join('')}</tr></thead>
+        <tbody>${all.cities.map((c) => {
+          const v = all.models.map((x) => c.mm[x.model]);
+          const top = Math.max(...v.filter((x) => x != null).map(Math.round));
+          return `<tr><td>${esc(c.name)}</td>${v.map((x) => `<td class="${x != null && Math.round(x) === top && top > 0 ? 'hi' : ''}">${x == null ? '—' : Math.round(x)}</td>`).join('')}</tr>`;
+        }).join('')}</tbody></table>`;
+      cmp.querySelectorAll('canvas[data-m]').forEach((cv) => {
+        const x = all.models.find((y) => y.model === cv.dataset.m);
+        drawTotal(cv, all.grid, decodeMm(x.fine));
+      });
+    } catch {
+      const one = slot.querySelector('#rt-one');
+      if (one) one.innerHTML = '<div class="empty">تعذّر حساب المجموع الآن. حاول بعد قليل.</div>';
+      slot.querySelector('#rt-cmp')?.remove();
+    }
   }
 
   // ---------------------------------------------------------------- observations
@@ -335,7 +400,20 @@ export async function weatherMaps(el, ctx, cancelled) {
     tab: (t) => { tab = t.dataset.tab; draw(); },
     fclayer: (t) => { fcLayer = t.dataset.id; draw(); },
     obslayer: (t) => { obsLayer = t.dataset.id; draw(); },
-    model: (t) => { rainModel = t.dataset.m; drawForecast(); },
+    model: (t) => {
+      rainModel = t.dataset.m;
+      // The totals' map changes in place: the page does not move.
+      if (rainMode === 'total' && slot.querySelector('#rt-one')) {
+        slot.querySelectorAll('[data-action="model"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.m === rainModel)));
+        drawTotals(fc.rain);
+      } else drawForecast();
+    },
+    rmode: (t) => { rainMode = t.dataset.v; drawForecast(); },
+    rperiod: (t) => {
+      rainPeriod = t.dataset.v;
+      slot.querySelectorAll('[data-action="rperiod"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === rainPeriod)));
+      drawTotals(fc.rain);
+    },
     rprev: () => { rainFrame = Math.max(0, rainFrame - 1); drawForecast(); },
     rnext: () => { rainFrame = Math.min(fc.rain.frames.length - 1, rainFrame + 1); drawForecast(); },
     play: (t) => {

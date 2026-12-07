@@ -30,6 +30,9 @@ import { PALHUB_URL, parsePalhub } from './palhub.js';
 import { telegramConfigured, readChats } from './telegram.js';
 import { demoFetch } from './demo.js';
 
+/** The cities in the models' rain totals table, north to south. */
+const RAIN_TOTAL_CITIES = ['jenin', 'tubas', 'tulkarm', 'nablus', 'qalqilya', 'salfit', 'ramallah', 'jericho', 'jerusalem', 'bethlehem', 'hebron', 'gaza', 'khanyunis', 'rafah'];
+
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, '..', 'public');
 const DATA = process.env.DATA_DIR ?? path.join(ROOT, '..', 'data');
@@ -303,6 +306,24 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       return { data: { days: IR.daysAt(g, p.lat, p.lon) ?? [], windows: IR.windowsAt(g, p.lat, p.lon) ?? [], models: (g?.models ?? []).map((m) => ({ model: m.model, run: m.run })) }, fetchedAt: Date.now(), stale: false, cdnSeconds: 900 };
     },
 
+
+    // Each model's rain added up from now (today, 24 / 48 hours, or all it forecasts): a fine grid
+    // for the map and the totals at the main cities.
+    '/api/ims-rain-total': async (q) => {
+      const period = IR.PERIODS.includes(q.get('period')) ? q.get('period') : 'all';
+      const g = await imsRain();
+      const t = IR.totals(g, period);
+      if (!t) throw new HttpError(503, 'IMS rain maps unavailable');
+      const cities = RAIN_TOTAL_CITIES.map((id) => cityById(id)).filter(Boolean);
+      return {
+        data: {
+          period, grid: IR.FINE_GRID,
+          models: t.map(({ coarse, ...m }) => m),
+          cities: cities.map((c) => ({ id: c.id, name: c.name, lat: c.lat, lon: c.lon, mm: Object.fromEntries(t.map((m) => [m.model, IR.totalAt(m, c.lat, c.lon)])) })),
+        },
+        fetchedAt: Date.now(), stale: false, cdnSeconds: 900,
+      };
+    },
 
     '/api/air': async (q) => {
       const c = weatherPlace(requirePlace(q));

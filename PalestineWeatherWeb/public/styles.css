@@ -1601,3 +1601,26 @@ html[dir="ltr"] .dir-flip { transform: scaleX(-1); transform-origin: 12px 12px; 
 @keyframes rn-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .rn-gov-list { animation: rn-in 0.18s ease-out; }
 @media (prefers-reduced-motion: reduce) { .rn-gov-list { animation: none; } }
+
+/* ---------------------------------------------------------------- the models' rain totals */
+.rt-seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.18); }
+.rt-seg button { flex: 1; border: 0; padding: 9px 8px; border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+.rt-seg button[aria-selected="true"] { background: #fff; color: #12241B; font-weight: 700; }
+.rt-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.rt-chips button { flex: 0 0 auto; border: 0; padding: 7px 13px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.rt-chips button[aria-selected="true"] { background: rgba(255, 255, 255, 0.92); color: #12241B; font-weight: 700; }
+#rt-one { display: flex; flex-direction: column; gap: 10px; }
+.rt-map { display: block; width: 100%; border-radius: 14px; background: #DCE8F2; }
+.rt-map.sm { border-radius: 10px; }
+.rt-legend { display: flex; flex-wrap: wrap; gap: 3px 7px; align-items: center; font-size: 10.5px; opacity: 0.9; }
+.rt-legend span { display: inline-flex; gap: 3px; align-items: center; }
+.rt-legend i { display: inline-block; width: 14px; height: 9px; border-radius: 2px; }
+.rt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rt-grid figure { margin: 0; text-align: center; font-size: 13px; font-weight: 700; }
+.rt-grid figcaption { margin-top: 4px; }
+.rt-grid small { display: block; font-size: 11px; font-weight: 400; opacity: 0.75; }
+.rt-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rt-table th, .rt-table td { padding: 7px 4px; text-align: center; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.rt-table th { font-size: 12px; font-weight: 600; opacity: 0.85; }
+.rt-table th:first-child, .rt-table td:first-child { text-align: start; }
+.rt-table .hi { font-weight: 800; color: #FFD27A; }
