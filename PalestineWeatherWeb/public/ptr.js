@@ -6,8 +6,8 @@ import { icon } from './icons.js';
 const MARK = 70; // px of pull that refreshes
 const MAX = 110;
 
-/** Pages where a pull would lose what the person is doing (a map being moved, a form being filled). */
-const NO_PULL = ['/map', '/farm-setup', '/satellite'];
+/** Pages where a pull would lose what the person is doing (a form being filled, pictures being compared). */
+const NO_PULL = ['/farm-setup', '/satellite'];
 
 export function mountPullToRefresh(main, redraw) {
   if (typeof window === 'undefined' || !('ontouchstart' in window)) return;
@@ -29,8 +29,9 @@ export function mountPullToRefresh(main, redraw) {
   const reset = () => { pull = 0; startY = null; dot.classList.add('back'); show(0); setTimeout(() => dot.classList.remove('back'), 250); };
 
   window.addEventListener('touchstart', (e) => {
-    // Only from the very top, with one finger, on a page that refreshes, and not inside a map.
-    if (window.scrollY > 0 || e.touches.length !== 1 || !can() || e.target.closest('.leaflet-container, .wm-stage, input, [data-no-ptr]')) return;
+    // Only from the very top, with one finger, on a page that refreshes, and not inside a map (on the
+    // map page, a pull starts on the title or the time bar under the map).
+    if (window.scrollY > 0 || e.touches.length !== 1 || !can() || e.target.closest('.leaflet-container, .wm-stage, .map-wrap, .layer-sheet, input, [data-no-ptr]')) return;
     startY = e.touches[0].clientY;
     pull = 0;
   }, { passive: true });

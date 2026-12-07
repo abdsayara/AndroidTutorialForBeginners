@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -171,10 +172,12 @@ private const val PLACES_ZOOM = 2.2f
 @Composable
 fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLayer = MapLayer.TEMP) {
     var layer by rememberSaveable { mutableStateOf(startLayer) }
-    val (citiesLoad, _) = rememberLoad("citiesNow") { WeatherRepository.citiesNow(CITIES) }
-    val (gridLoad, _) = rememberLoad("grid") { WeatherRepository.grid() }
+    val (citiesLoad, citiesRetry) = rememberLoad("citiesNow") { WeatherRepository.citiesNow(CITIES) }
+    val (gridLoad, gridRetry) = rememberLoad("grid") { WeatherRepository.grid() }
+    // A pull down fetches everything again and keeps the view, the layer and the chosen place.
+    var reloads by remember { mutableIntStateOf(0) }
     var quakeDays by rememberSaveable { mutableIntStateOf(7) }
-    val (quakeLoad, _) = rememberLoad("quakes", quakeDays) { QuakeRepository.recent(quakeDays) }
+    val (quakeLoad, quakeRetry) = rememberLoad("quakes", quakeDays) { QuakeRepository.recent(quakeDays) }
     // Villages and towns (Arabic names only), shown once zoomed in; skip ones that are listed cities.
     val (placesLoad, _) = rememberLoad("places") { PlacesRepository.places() }
     val places: List<PlacePoint> = (placesLoad as? Load.Ok)?.value ?: emptyList()
@@ -187,7 +190,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
     val quakes: List<Quake> = (quakeLoad as? Load.Ok)?.value ?: emptyList()
 
     // Observed pictures for the rain radar, the clouds and the lightning: the frames' list, then the pictures.
-    val imageryLoad by androidx.compose.runtime.produceState<Load<MapImagery>>(Load.Loading, layer) {
+    val imageryLoad by androidx.compose.runtime.produceState<Load<MapImagery>>(Load.Loading, layer, reloads) {
         val kind = layer.imagery ?: return@produceState
         value = Load.Loading
         value = runCatching { ImageryRepository.imagery(kind) }
@@ -195,7 +198,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
     }
     val imagery: MapImagery? = if (layer.imagery != null) (imageryLoad as? Load.Ok)?.value else null
     // The last hour's lightning strikes, for the storms layer.
-    val lightningLoad by androidx.compose.runtime.produceState<Load<Lightning>>(Load.Loading, layer) {
+    val lightningLoad by androidx.compose.runtime.produceState<Load<Lightning>>(Load.Loading, layer, reloads) {
         if (layer != MapLayer.STORMS) return@produceState
         value = runCatching { LightningRepository.recent() }
             .fold({ Load.Ok(it.value, it.fromCache, it.savedAt) }, { Load.Error(it.message ?: "") })
@@ -261,7 +264,7 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
     var gps by remember { mutableStateOf(initialCity.takeIf { it.kind == PlaceKind.GPS }) }
     var placeNow by remember { mutableStateOf<CityNow?>(null) }
     var mapMessage by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(selected) {
+    LaunchedEffect(selected, reloads) {
         placeNow = null
         if (selected.isListed) return@LaunchedEffect
         runCatching { WeatherRepository.forecast(selected.lat, selected.lon) }.getOrNull()?.value?.let { fc ->
@@ -316,7 +319,16 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
     val coast = if (dark) Color(0xFF8FA67F) else Color(0xFF6E8577)
     val lake = if (dark) Color(0xFF2C5878) else Color(0xFF9CC3DA)
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The map takes its drags for itself; a pull down from the panel under it (or the gaps) refreshes.
+    ps.weather.ui.components.PullRefresh(citiesLoad, { citiesRetry(); gridRetry(); quakeRetry(); reloads++ }) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val fullHeight = maxHeight
+    // Scrollable by nothing (the page is exactly the screen's height), only so a pull reaches the refresh.
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(
+        Modifier.fillMaxWidth().height(fullHeight).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         if (sheetOpen) LayerSheet(layer, onDismiss = { sheetOpen = false }) { l ->
             sheetOpen = false
             layer = l; playing = false; frame = -1f
@@ -610,6 +622,9 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
             MapLayer.STORMS -> StormPanel(lightning, lightningLoad is Load.Error)
             MapLayer.QUAKES -> QuakePanel(quakeDays, quakes, selectedQuake) { quakeDays = it; selectedQuake = null }
         }
+    }
+    }
+    }
     }
 }
 

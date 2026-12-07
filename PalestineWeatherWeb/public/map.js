@@ -74,7 +74,7 @@ export function mountMap(el, ctx, cancelled) {
   };
 
   el.innerHTML = `<div class="page wide map-page">
-    <header class="header"><div class="titles"><h1>خريطة فلسطين</h1><div class="subtitle" id="sub"></div></div></header>
+    <header class="header"><div class="titles"><h1>خريطة فلسطين</h1><div class="subtitle" id="sub"></div></div><button hidden data-ptr data-action="reload" aria-label="تحديث"></button></header>
     <div class="map-layout">
       <div class="map-wrap" id="wrap">
         <canvas id="cv" role="img"></canvas>
@@ -799,6 +799,15 @@ export function mountMap(el, ctx, cancelled) {
           loadPlaceNow();
         }).catch((e) => { if (!cancelled()) { st.msg = e.message; refresh(); } });
         break;
+      // A pull down refreshes the data and keeps the view, the layer and the chosen place.
+      case 'reload':
+        fetchInto('now', '/api/now');
+        fetchInto('grid', '/api/grid');
+        loadQuakes();
+        if (isImg()) { delete st.img[st.layer]; loadImagery(st.layer); }
+        if (st.layer === 'storms') { lightningAt = 0; loadLightning(); }
+        if (st.place) loadPlaceNow();
+        return;
       case 'days': st.days = Number(t.dataset.d); st.quake = null; loadQuakes(); return;
       case 'play':
         if (st.playing) stop();
