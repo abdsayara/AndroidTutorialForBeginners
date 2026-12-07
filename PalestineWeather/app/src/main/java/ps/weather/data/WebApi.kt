@@ -294,7 +294,7 @@ object ImageryRepository {
 data class ImsRainDay(val date: java.time.LocalDate, val wet: Int, val of: Int, val mm: Double)
 
 /** A 6-hour window in the IMS models, local time [start, end): how many see rain (0.5 mm or more), of how many. */
-data class ImsWindow(val start: java.time.LocalDateTime, val end: java.time.LocalDateTime, val wet: Int, val of: Int, val mm: Double = 0.0)
+data class ImsWindow(val start: java.time.LocalDateTime, val end: java.time.LocalDateTime, val wet: Int, val of: Int)
 
 data class ImsRain(val days: List<ImsRainDay>, val windows: List<ImsWindow>)
 
@@ -308,7 +308,7 @@ object ImsRainRepository {
                     ImsRainDay(java.time.LocalDate.parse(x.getString("date")), x.getInt("wet"), x.getInt("of"), x.optDouble("mm", 0.0))
                 },
                 (d.optJSONArray("windows") ?: JSONArray()).list { x ->
-                    ImsWindow(java.time.LocalDateTime.parse(x.getString("start")), java.time.LocalDateTime.parse(x.getString("end")), x.getInt("wet"), x.getInt("of"), x.optDouble("mm", 0.0))
+                    ImsWindow(java.time.LocalDateTime.parse(x.getString("start")), java.time.LocalDateTime.parse(x.getString("end")), x.getInt("wet"), x.getInt("of"))
                 },
             )
         }
