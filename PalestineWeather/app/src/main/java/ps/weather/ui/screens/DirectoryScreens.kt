@@ -208,12 +208,6 @@ fun DirectoryScreen(onOpen: (Long) -> Unit, onBack: () -> Unit) {
                     }
                 }
             }
-            item {
-                Text(
-                    "البيانات من خريطة الشارع المفتوحة © OpenStreetMap (ODbL) وويكي بيانات، محفوظة في قاعدة طقس الوطن.",
-                    fontSize = 11.sp, color = Pw.Faint,
-                )
-            }
         }
     }
 }

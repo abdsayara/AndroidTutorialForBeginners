@@ -6,6 +6,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -229,7 +231,11 @@ private fun PlaceRow(place: City, selected: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (place.kind == PlaceKind.GPS) Icon(PwIcons.Locate, null, tint = Pw.Link, modifier = Modifier.size(18.dp))
+        // «موقعي الدقيق»: a gold disc so it stands out on the card.
+        if (place.kind == PlaceKind.GPS) Box(
+            Modifier.size(26.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFFFC94A)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(PwIcons.Locate, null, tint = Color(0xFF3A2600), modifier = Modifier.size(16.dp)) }
         Column(Modifier.weight(1f)) {
             Text(place.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(

@@ -791,7 +791,7 @@ async function cities(el, ctx, cancelled) {
 
   const placeRow = (p, i, current) => `<div class="city ${current ? 'current' : ''}">
       <button class="pick" data-action="pickPlace" data-i="${i}">
-        <span class="bold" style="font-size:16px">${p.kind === 'gps' ? icon('locate', 16, 'style="display:inline;vertical-align:-2px;color:var(--brand)"') + ' ' : ''}${esc(p.name)}</span>
+        <span class="bold" style="font-size:16px">${p.kind === 'gps' ? `<span class="gps-badge" aria-hidden="true">${icon('locate', 15)}</span> ` : ''}${esc(p.name)}</span>
         <span class="muted tiny">${esc([ctx.gpsLabel(p), p.area, F.elevation(p.elevation)].filter(Boolean).join(' · '))}</span>
       </button>
     </div>`;
@@ -955,7 +955,8 @@ function alertSettings() {
 
 async function farming(el, ctx, cancelled) {
   const city = ctx.city;
-  el.innerHTML = `<div class="page">${header('الزراعة والتنبيهات', city.name, { back: true })}<div id="farm-card"></div><div id="slot"></div><div id="settings">${alertSettings()}</div></div>`;
+  el.innerHTML = `<div class="page">${header('الزراعة', city.name, { back: true })}<div id="farm-card"></div><div id="slot"></div>
+    <a class="card notif-link" href="/notifications" data-link><span class="badge">${icon('bell')}</span><span class="grow"><span class="bold">الإشعارات</span><span class="muted tiny" style="display:block">المطر والصقيع والحر والملخص اليومي وأوقات الصلاة</span></span>${icon('forward', 20)}</a></div>`;
   farmCard(el.querySelector('#farm-card'), cancelled);
   const slot = el.querySelector('#slot');
   const run = () => load(slot, `/api/forecast?${ctx.placeQuery()}`, (fc) => {
@@ -985,9 +986,14 @@ async function farming(el, ctx, cancelled) {
     </div>`;
   }, cancelled);
   run();
+  return actions(el, { retry: run });
+}
+
+/** Every notification switch on one page of its own. */
+function notifications(el) {
+  el.innerHTML = `<div class="page">${header('الإشعارات', 'اختر ما يصلك من تنبيهات', { back: true })}<div id="settings">${alertSettings()}</div></div>`;
   const redrawSettings = () => { el.querySelector('#settings').innerHTML = alertSettings(); };
   return actions(el, {
-    retry: run,
     type: (t) => { settings.setAlertOn(t.dataset.k, !settings.alertOn(t.dataset.k)); redrawSettings(); },
     opt: (t) => { settings[t.dataset.k] = !settings[t.dataset.k]; redrawSettings(); },
     pray: (t) => { togglePrayer(t.dataset.name); redrawSettings(); },
@@ -1003,7 +1009,8 @@ async function farming(el, ctx, cancelled) {
 
 function more(el) {
   const items = [
-    ['/farming', 'leaf', 'الزراعة والتنبيهات'],
+    ['/notifications', 'bell', 'الإشعارات'],
+    ['/farming', 'leaf', 'الزراعة'],
     ['/hourly', 'clock', 'تفاصيل اليوم ساعة بساعة'],
     ['/prayer', 'moon', 'أوقات الصلاة والقبلة'],
     ['/alerts', 'bell', 'التنبيهات السابقة'],
@@ -1044,6 +1051,7 @@ const SOURCES = [
   ['العملات', 'ExchangeRate-API'],
   ['الزلازل', 'USGS'],
   ['الخرائط', 'OpenStreetMap'],
+  ['دليل فلسطين', '© OpenStreetMap (ODbL) · Wikidata'],
   ['القرى والبلدات', 'OCHA · PCBS · Wikidata'],
   ['محطات إضافية', 'Weathercloud · Weather Underground'],
   ['النشرة والتقارير والمحطات', 'طقس الوطن'],
@@ -1446,23 +1454,68 @@ const ROAD_REFRESH_MS = 2 * 60000;
 const minutesAgo = (iso) => (iso ? (Date.now() - Date.parse(iso)) / 60000 : Infinity);
 const multiline = (s) => esc(s).replace(/\n/g, '<br>');
 
-/** West Bank part of the outline with the checkpoints we can place as coloured dots. */
+/**
+ * West Bank part of the outline with the checkpoints we can place as coloured dots. City names
+ * go where they cover the fewest dots and other names (with a short line back to the city when
+ * moved), so every name and every checkpoint stays readable.
+ */
 function roadsMap(cps, cities, focus) {
   const K = Math.cos((31.5 * Math.PI) / 180);
-  const X = (lon) => ((lon - 34.1) * 92 * K).toFixed(1);
-  const Y = (lat) => ((33.4 - lat) * 92).toFixed(1);
+  const X = (lon) => (lon - 34.1) * 92 * K;
+  const Y = (lat) => (33.4 - lat) * 92;
+  const f = (n) => n.toFixed(1);
   const towns = cities.filter((c) => ['nablus', 'jenin', 'tulkarm', 'ramallah', 'jerusalem', 'bethlehem', 'hebron', 'jericho', 'qalqilya', 'salfit', 'tubas'].includes(c.id));
   const placed = cps.filter((c) => c.lat != null && c.lon != null).sort((a, b) => ROAD_ORDER[a.status] - ROAD_ORDER[b.status]);
+  const dots = placed.map((c) => [X(c.lon), Y(c.lat)]);
+  const boxes = []; // names already placed: [x0, y0, x1, y1]
+  const FS = 2.7;
+  const hit = ([x0, y0, x1, y1]) => {
+    let o = 0;
+    for (const [x, y] of dots) if (x > x0 - 1.8 && x < x1 + 1.8 && y > y0 - 1.8 && y < y1 + 1.8) o += 1;
+    for (const b of boxes) {
+      const w = Math.min(x1, b[2]) - Math.max(x0, b[0]);
+      const h = Math.min(y1, b[3]) - Math.max(y0, b[1]);
+      if (w > 0 && h > 0) o += 4;
+    }
+    return o;
+  };
+  const labels = towns.map((c) => {
+    const cx = X(c.lon); const cy = Y(c.lat);
+    const w = c.name.length * FS * 0.56 + 1.6; const h = FS + 1.2;
+    let best = null;
+    // Beside the city first, then a little further out in each direction.
+    for (const d of [2, 4.5, 7.5]) {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1]]) {
+        const lx = dx > 0 ? cx + d : dx < 0 ? cx - d - w : cx - w / 2;
+        const ly = dy > 0 ? cy + d : dy < 0 ? cy - d - h : cy - h / 2;
+        const box = [lx, ly, lx + w, ly + h];
+        const score = hit(box) + d * 0.05;
+        if (!best || score < best.score) best = { box, score, d };
+      }
+      if (best.score < 1) break;
+    }
+    boxes.push(best.box);
+    return { c, cx, cy, box: best.box, far: best.d > 2 };
+  });
+  const label = ({ c, cx, cy, box: [x0, y0, x1, y1], far }) => {
+    const mx = Math.max(x0, Math.min(cx, x1)); const my = Math.max(y0, Math.min(cy, y1));
+    return `<g class="town">
+      ${far ? `<line x1="${f(cx)}" y1="${f(cy)}" x2="${f(mx)}" y2="${f(my)}"/>` : ''}
+      <rect x="${f(x0)}" y="${f(y0)}" width="${f(x1 - x0)}" height="${f(y1 - y0)}" rx="1.2"/>
+      <text x="${f((x0 + x1) / 2)}" y="${f((y0 + y1) / 2 + FS * 0.36)}">${esc(c.name)}</text></g>`;
+  };
   return `<svg class="roads-map" viewBox="54 76 66 108" role="img" aria-label="خريطة الحواجز في الضفة الغربية">
     <path d="${OUTER}" class="land"/>
     ${LAKES.map((d) => `<path d="${d}" class="lake"/>`).join('')}
     ${REGION_LINES.map((d) => `<path d="${d}" class="border"/>`).join('')}
-    ${towns.map((c) => `<g class="town"><circle cx="${X(c.lon)}" cy="${Y(c.lat)}" r="0.7"/><text x="${X(c.lon)}" y="${(+Y(c.lat) - 1.6).toFixed(1)}">${esc(c.name)}</text></g>`).join('')}
+    ${labels.map(({ cx, cy }) => `<rect class="town-mark" x="${f(cx - 0.8)}" y="${f(cy - 0.8)}" width="1.6" height="1.6" rx="0.3"/>`).join('')}
     ${placed.map((c) => `
       <g class="cp-dot ${c.status}${minutesAgo(c.at) > ROAD_FRESH_MIN ? ' old' : ''}${c.id === focus ? ' focus' : ''}" data-action="focus" data-id="${esc(c.id)}" tabindex="0" role="button"
         aria-label="${esc(c.name)}: ${ROAD_STATUS[c.status]}">
-        <circle cx="${X(c.lon)}" cy="${Y(c.lat)}" r="${c.status === 'unknown' ? 1 : 1.6}"/>
+        <circle cx="${f(X(c.lon))}" cy="${f(Y(c.lat))}" r="${c.status === 'unknown' ? 0.9 : 1.35}"/>
+        ${c.status === 'closed' ? `<path d="M${f(X(c.lon) - 0.6)} ${f(Y(c.lat))}h1.2"/>` : ''}
       </g>`).join('')}
+    ${labels.map(label).join('')}
   </svg>`;
 }
 
@@ -1522,7 +1575,7 @@ async function roads(el, ctx, cancelled) {
       </div>
       ${roadsMap(all.filter((c) => !city || c.city === city), ctx.cities, focus)}
       <div class="roads-legend tiny muted">
-        <span><i class="open"></i>سالك</span><span><i class="busy"></i>أزمة</span><span><i class="crisis"></i>أزمة خانقة</span><span><i class="closed"></i>مغلق</span>
+        <span><i class="open"></i>سالك ${count('open')}</span><span><i class="busy"></i>أزمة ${count('busy')}</span><span><i class="crisis"></i>أزمة خانقة ${count('crisis')}</span><span><i class="closed"></i>مغلق ${count('closed')}</span>
       </div>
       <div class="source">${all.length} حاجزاً · آخر تحديث ${newest ? esc(F.ago(Date.parse(newest))) : '—'} · على الخريطة الحواجز المعروف موقعها فقط</div>`;
 
@@ -1820,6 +1873,7 @@ export const views = {
   '/hourly': hourly,
   '/cities': cities,
   '/farming': farming,
+  '/notifications': notifications,
   '/more': more,
   '/prayer': prayer,
   '/alerts': alerts,

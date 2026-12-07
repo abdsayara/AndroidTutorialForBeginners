@@ -190,6 +190,7 @@ private fun App(initialSub: Sub?) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val back = { sub = null }
             when (sub) {
+                Sub.NOTIFICATIONS -> ps.weather.ui.screens.NotificationsScreen(prefs, back)
                 Sub.FARMING -> FarmingScreen(city, prefs, onOpenFarm = { sub = if (prefs.farm != null) Sub.FARM else Sub.FARM_SETUP }, onBack = back)
                 Sub.FARM -> FarmScreen(prefs, onEdit = { sub = Sub.FARM_SETUP }, onBack = { sub = Sub.FARMING })
                 Sub.FARM_SETUP -> FarmSetupScreen(prefs, city, onSaved = { sub = Sub.FARM; AlertWorker.runNow(context) }, onBack = { sub = Sub.FARMING })

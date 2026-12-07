@@ -21,7 +21,8 @@ const TABS = [
   { path: '/more', label: 'المزيد', icon: 'more' },
 ];
 const MORE = [
-  { path: '/farming', label: 'الزراعة والتنبيهات', icon: 'leaf' },
+  { path: '/notifications', label: 'الإشعارات', icon: 'bell' },
+  { path: '/farming', label: 'الزراعة', icon: 'leaf' },
   { path: '/hourly', label: 'تفاصيل اليوم', icon: 'clock' },
   { path: '/prayer', label: 'أوقات الصلاة', icon: 'moon' },
   { path: '/alerts', label: 'التنبيهات السابقة', icon: 'bell' },

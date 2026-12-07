@@ -77,14 +77,15 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class Sub { FARMING, FARM, FARM_SETUP, HOURLY, PRAYER, ALERTS, REPORTS, REPORT, STATIONS, CURRENCY, SATELLITE, WEATHER_MAPS, ABOUT, DIRECTORY, PLACE }
+enum class Sub { NOTIFICATIONS, FARMING, FARM, FARM_SETUP, HOURLY, PRAYER, ALERTS, REPORTS, REPORT, STATIONS, CURRENCY, SATELLITE, WEATHER_MAPS, ABOUT, DIRECTORY, PLACE }
 
 // ---------------------------------------------------------------- "More" hub
 
 @Composable
 fun MoreScreen(prefs: Prefs, onOpen: (Sub) -> Unit) {
     val entries = listOf(
-        Triple(Sub.FARMING, PwIcons.Leaf, "الزراعة والتنبيهات"),
+        Triple(Sub.NOTIFICATIONS, PwIcons.Bell, "الإشعارات"),
+        Triple(Sub.FARMING, PwIcons.Leaf, "الزراعة"),
         Triple(Sub.HOURLY, PwIcons.Clock, "تفاصيل اليوم ساعة بساعة"),
         Triple(Sub.PRAYER, PwIcons.Moon, "أوقات الصلاة والقبلة"),
         Triple(Sub.ALERTS, PwIcons.Bell, "التنبيهات السابقة"),

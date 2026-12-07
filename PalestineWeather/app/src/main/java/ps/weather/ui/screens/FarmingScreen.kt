@@ -67,7 +67,7 @@ fun FarmingScreen(city: City, prefs: Prefs, onOpenFarm: () -> Unit, onBack: () -
 
     PullRefresh(load, refresh) {
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item { ScreenHeader("الزراعة والتنبيهات", city.name, onBack) }
+            item { ScreenHeader("الزراعة", city.name, onBack) }
             item { FarmCard(prefs, onOpenFarm) }
             item { ps.weather.ui.components.AdSlot("farm", place = city) }
             item {
@@ -128,11 +128,19 @@ fun FarmingScreen(city: City, prefs: Prefs, onOpenFarm: () -> Unit, onBack: () -
                     }
                 }
             }
-            item { AlertToggles(prefs) }
         }
     }
 }
 
+@Composable
+fun NotificationsScreen(prefs: Prefs, onBack: () -> Unit) {
+    LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { ScreenHeader("الإشعارات", "اختر ما يصلك من تنبيهات", onBack) }
+        item { AlertToggles(prefs) }
+    }
+}
+
+/** Every notification switch, on «الإشعارات». */
 @Composable
 private fun AlertToggles(prefs: Prefs) {
     val context = androidx.compose.ui.platform.LocalContext.current

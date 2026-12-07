@@ -49,6 +49,7 @@ private val SOURCES = listOf(
     "العملات" to "ExchangeRate-API",
     "الزلازل" to "USGS",
     "الخرائط" to "OpenStreetMap",
+    "دليل فلسطين" to "© OpenStreetMap (ODbL) · Wikidata",
     "القرى والبلدات" to "OCHA · PCBS · Wikidata",
     "محطات إضافية" to "Weathercloud · Weather Underground",
     "النشرة والتقارير والمحطات" to "طقس الوطن",

@@ -39,6 +39,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -243,6 +245,8 @@ private fun DirChip(label: String, s: RoadStatus) {
     )
 }
 
+private val ROAD_TOWNS = setOf("nablus", "jenin", "tulkarm", "ramallah", "jerusalem", "bethlehem", "hebron", "jericho", "qalqilya", "salfit", "tubas")
+
 /** The West Bank part of the outline, with the checkpoints we can place as coloured dots. */
 @Composable
 private fun RoadsMap(cps: List<Checkpoint>) {
@@ -254,17 +258,56 @@ private fun RoadsMap(cps: List<Checkpoint>) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(10.dp),
         contentAlignment = Alignment.Center,
     ) {
+        val tm = androidx.compose.ui.text.rememberTextMeasurer()
         Canvas(Modifier.fillMaxWidth(0.82f).aspectRatio(w / h)) {
             val k = size.width / w
             fun t(p: Offset) = Offset((p.x - x0) * k, (p.y - y0) * k)
             drawPath(MapProjection.toPath(outer, true, ::t), Color(0xFFF8F6EE).copy(alpha = 0.93f))
             drawPath(MapProjection.toPath(outer, true, ::t), Color(0xFF6E8577), style = Stroke(1.2f))
             regions.forEach { drawPath(MapProjection.toPath(it, false, ::t), Color(0xFF6B786F).copy(alpha = 0.7f), style = Stroke(1f)) }
-            cps.filter { it.lat != null && it.lon != null }.sortedBy { it.status.rank }.forEach { c ->
-                val p = t(MapProjection.point(c.lat!!, c.lon!!))
+            val placed = cps.filter { it.lat != null && it.lon != null }.sortedBy { it.status.rank }
+            val dots = placed.map { t(MapProjection.point(it.lat!!, it.lon!!)) }
+            // City names go where they cover the fewest checkpoints and other names, with a short
+            // line back to the city when moved, so every name and every dot stays readable.
+            val boxes = mutableListOf<androidx.compose.ui.geometry.Rect>()
+            val pad = 4.dp.toPx()
+            fun hit(r: androidx.compose.ui.geometry.Rect): Float {
+                var o = 0f
+                for (d in dots) if (d.x > r.left - 8 && d.x < r.right + 8 && d.y > r.top - 8 && d.y < r.bottom + 8) o += 1f
+                for (b in boxes) if (b.overlaps(r)) o += 4f
+                return o
+            }
+            class Lab(val c: Offset, val box: androidx.compose.ui.geometry.Rect, val far: Boolean, val text: androidx.compose.ui.text.TextLayoutResult)
+            val labels = ps.weather.data.CITIES.filter { it.id in ROAD_TOWNS }.map { city ->
+                val c = t(MapProjection.point(city.lat, city.lon))
+                val text = tm.measure(city.name, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF12241B)))
+                val bw = text.size.width + 2 * pad; val bh = text.size.height + 2f
+                var best: Pair<androidx.compose.ui.geometry.Rect, Float>? = null
+                var dist = 0f
+                for (d in listOf(8f, 18f, 30f)) {
+                    for ((dx, dy) in listOf(1 to 0, -1 to 0, 0 to -1, 0 to 1, 1 to -1, -1 to -1, 1 to 1, -1 to 1)) {
+                        val lx = when { dx > 0 -> c.x + d; dx < 0 -> c.x - d - bw; else -> c.x - bw / 2 }
+                        val ly = when { dy > 0 -> c.y + d; dy < 0 -> c.y - d - bh; else -> c.y - bh / 2 }
+                        val r = androidx.compose.ui.geometry.Rect(lx, ly, lx + bw, ly + bh)
+                        val score = hit(r) + d * 0.01f
+                        if (best == null || score < best.second) { best = r to score; dist = d }
+                    }
+                    if (best!!.second < 1f) break
+                }
+                boxes += best!!.first
+                Lab(c, best.first, dist > 8f, text)
+            }
+            labels.forEach { l -> drawRect(Color(0xFF12241B), Offset(l.c.x - 3.5f, l.c.y - 3.5f), androidx.compose.ui.geometry.Size(7f, 7f)) }
+            placed.forEachIndexed { i, c ->
+                val p = dots[i]
                 val r = if (c.status == RoadStatus.UNKNOWN) 3.5f else 6f
                 drawCircle(Color.White, r + 1.5f, p, alpha = if (isOld(c)) 0.5f else 1f)
                 drawCircle(roadColor(c.status), r, p, alpha = if (isOld(c)) 0.5f else 1f)
+            }
+            labels.forEach { l ->
+                if (l.far) drawLine(Color(0x8C12241B), l.c, Offset(l.c.x.coerceIn(l.box.left, l.box.right), l.c.y.coerceIn(l.box.top, l.box.bottom)), 1.2f)
+                drawRoundRect(Color(0xF0FFFFFF), l.box.topLeft, l.box.size, androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
+                drawText(l.text, topLeft = Offset(l.box.left + pad, l.box.top + 1f))
             }
         }
     }

@@ -504,10 +504,8 @@ export function mountMap(el, ctx, cancelled) {
     if ((st.layer === 'temp' || st.layer === 'wind') && st.place) {
       const pl = st.place;
       const n = st.placeNow;
-      p.innerHTML = `${msg}<section class="card"><div class="row">
-        <div class="grow"><div class="display" style="font-size:18px">${esc(pl.name)}</div>
-          <div class="muted small">${esc([ctx.gpsLabel(pl), pl.area].filter(Boolean).join(' · '))}</div>
-          <div class="muted small">${n ? `${F.weatherText(n.code)} · مطر ${n.precipProb}% · رياح ${F.round(n.wind)} كم/س` : n === null ? 'جارٍ تحميل الطقس…' : ''}</div></div>
+      p.innerHTML = `${msg}<section class="card map-pick"><div class="row">
+        <div class="grow"><div class="display" style="font-size:18px">${esc(pl.name)}</div></div>
         <div class="display" style="font-size:30px">${n ? F.deg(n.temp) : '—'}</div>
         <button class="icon-btn primary" data-action="open" aria-label="تفاصيل ${esc(pl.name)}">${icon('forward')}</button>
       </div></section>`;
@@ -516,9 +514,8 @@ export function mountMap(el, ctx, cancelled) {
     if (st.layer === 'temp' || st.layer === 'wind') {
       const c = ctx.cities.find((x) => x.id === st.sel) ?? ctx.cities[0];
       const n = st.now?.[c.id];
-      p.innerHTML = `<section class="card"><div class="row">
-        <div class="grow"><div class="display" style="font-size:18px">${esc(c.name)}</div>
-          <div class="muted small">${n ? `${F.weatherText(n.code)} · مطر ${n.precipProb}% · رياح ${F.round(n.wind)} كم/س` : esc(ctx.regions[c.region] ?? '')}</div></div>
+      p.innerHTML = `<section class="card map-pick"><div class="row">
+        <div class="grow"><div class="display" style="font-size:18px">${esc(c.name)}</div></div>
         <div class="display" style="font-size:30px">${n ? F.deg(n.temp) : '—'}</div>
         <button class="icon-btn primary" data-action="open" aria-label="تفاصيل ${esc(c.name)}">${icon('forward')}</button>
       </div>${st.loading.nowError ? '<div class="banner">تعذّر تحميل قيم المدن</div>' : ''}</section>${msg}`;

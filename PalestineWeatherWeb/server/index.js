@@ -156,16 +156,18 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     return body;
   };
   // «دليل فلسطين»: read from our database hourly; without it, the last copy, then the one shipped with the site.
+  // Reading the whole database takes seconds on a cold start, so a visitor never waits for it: after
+  // a moment the copy shipped with the site answers, and the database read finishes in the background.
   let prepared = null;
+  let reading = null;
   const directory = async () => {
-    let r;
-    try {
-      r = await cache.get('directory', 3600, () => DIR.fetchAll(cache.fetch));
-    } catch {
-      r = { data: await DIR.readSnapshot(), fetchedAt: 0, stale: false };
-    }
-    if (prepared?.at !== r.fetchedAt) prepared = { at: r.fetchedAt, places: DIR.prepare(r.data) };
-    return { places: prepared.places, r: { fetchedAt: r.fetchedAt || Date.now(), stale: r.stale } };
+    reading ??= cache.get('directory', 3600, () => DIR.fetchAll(cache.fetch))
+      .then((r) => { if (prepared?.at !== r.fetchedAt) prepared = { at: r.fetchedAt, places: DIR.prepare(r.data), stale: r.stale }; })
+      .catch(() => {})
+      .finally(() => { reading = null; });
+    if (!prepared) await Promise.race([reading, new Promise((ok) => setTimeout(ok, 1200))]);
+    if (!prepared) prepared = { at: 0, places: DIR.prepare(await DIR.readSnapshot()), stale: false };
+    return { places: prepared.places, r: { fetchedAt: prepared.at || Date.now(), stale: prepared.stale } };
   };
   // One radar picture from IMS (a name from its list). A frame never changes: the newest few dozen stay in memory.
   const radarFrame = async (file) => {

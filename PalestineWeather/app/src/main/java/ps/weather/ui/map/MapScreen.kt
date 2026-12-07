@@ -795,28 +795,13 @@ private fun ScaleBar(pxPerUnit: Float, modifier: Modifier) {
 @Composable
 private fun CityPanel(city: City, now: CityNow?, onOpen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(city.name, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            if (!city.isListed) {
-                Text(
-                    listOfNotNull(
-                        gpsLabel(city),
-                        city.area,
-                    ).joinToString(" · "),
-                    fontSize = 13.sp, color = Pw.Muted,
-                )
-            }
-            Text(
-                if (now == null) (if (city.isListed) city.region.label else "جارٍ تحميل الطقس…")
-                else "${weatherText(now.code)} · مطر ${now.precipProb}% · رياح ${now.wind.roundToInt()} كم/س",
-                fontSize = 13.sp, color = Pw.Muted,
-            )
-        }
-        Text(now?.let { deg(it.temp) } ?: "—", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+        // Just the name: the map keeps the room (the details are one tap away).
+        Text(city.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text(now?.let { deg(it.temp) } ?: "—", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
         RoundIconButton(PwIcons.Forward, "تفاصيل ${city.name}", onOpen, background = Pw.Action, tint = Pw.OnAction)
     }
 }
@@ -827,7 +812,9 @@ private val HEBRON_CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm
 @Composable
 private fun LayerButton(l: MapLayer, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.height(38.dp).clip(RoundedCornerShape(14.dp)).background(Color.White)
+        // A soft gold with a ring, so the choice of map is noticed.
+        modifier.height(38.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFFFFF1C2))
+            .border(2.dp, Color(0xFFFFC94A), RoundedCornerShape(14.dp))
             .clickable(role = Role.Button, onClickLabel = "اختيار الخريطة", onClick = onClick)
             .semantics { contentDescription = "الخريطة: ${l.label}. اضغط للاختيار" }
             .padding(horizontal = 16.dp),

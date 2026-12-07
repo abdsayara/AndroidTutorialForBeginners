@@ -56,7 +56,6 @@ async function list(el, ctx, cancelled) {
     </div>
     <div id="results"></div>
     <a class="dir-add" href="https://wa.me/${TEAM_WHATSAPP}?text=${encodeURIComponent('أريد إضافة نشاطي التجاري إلى دليل فلسطين في تطبيق طقس الوطن')}" target="_blank" rel="noopener">${icon('plus', 18)} أضف نشاطك مجاناً — نراجعه ثم ننشره</a>
-    <div class="source">البيانات من خريطة الشارع المفتوحة <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> (ODbL) وويكي بيانات، محفوظة في قاعدة طقس الوطن.</div>
   </div>`;
   const results = el.querySelector('#results');
   let offset = 0;
@@ -103,12 +102,17 @@ async function list(el, ctx, cancelled) {
     }
   };
 
+  // The places and the chips load side by side; the chips from the last visit show at once.
   if (!meta) {
-    try { meta = (await api('/api/directory-meta')).data; } catch { /* the chips wait for the next visit */ }
-    if (cancelled()) return undefined;
+    try { meta = JSON.parse(localStorage.getItem('dirMeta') ?? 'null'); } catch { /* none kept */ }
   }
   chips();
   run();
+  api('/api/directory-meta').then((r) => {
+    meta = r.data;
+    try { localStorage.setItem('dirMeta', JSON.stringify(meta)); } catch { /* private mode */ }
+    if (!cancelled()) chips();
+  }).catch(() => { /* the chips wait for the next visit */ });
 
   let timer = null;
   const input = el.querySelector('#dq');
