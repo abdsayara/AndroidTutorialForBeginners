@@ -26,6 +26,8 @@ data class HourPoint(
     val code: Int,
     val wind: Double,
     val isDay: Boolean,
+    /** Relative humidity (%), when given. */
+    val humidity: Double? = null,
 )
 
 data class DayPoint(
@@ -60,6 +62,8 @@ data class Forecast(
     val currentTime: LocalDateTime? = null,
     /** Rain over the next day by the majority of three models; null when the other models could not be reached. */
     val rainOutlook: RainOutlook? = null,
+    /** The IMS models' 6-hour rain windows here (for «أنشطتي»). */
+    val imsWindows: List<ImsWindow> = emptyList(),
 ) {
     /** Index of the current hour in [hours]. */
     val nowIndex: Int
@@ -94,21 +98,21 @@ object WeatherRepository {
     suspend fun forecast(lat: Double, lon: Double): Fetched<Forecast> {
         val url = "$FORECAST?latitude=$lat&longitude=$lon" +
             "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,uv_index" +
-            "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,is_day" +
+            "&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,is_day" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset" +
             // Rain every 15 minutes for the next 3 hours (the nowcast), and yesterday for comparison.
             "&minutely_15=precipitation&forecast_minutely_15=12&past_minutely_15=0&past_days=1" +
             "&timezone=auto&forecast_days=14"
-        val fc = Http.get(url, "forecast4_${lat}_$lon").map { parseForecast(JSONObject(it)) }
+        val fc = Http.get(url, "forecast5_${lat}_$lon").map { parseForecast(JSONObject(it)) }
         // The other models' rain rides along; without them the forecast still stands on its own.
         val models = runCatching { parseRainModels(Http.get(rainModelsUrl(lat, lon), "rainmodels_${lat}_$lon").value) }.getOrNull()
         // Rain "now" is the radar's: this hour is corrected by it.
         val radar = RainWatchRepository.watch(lat, lon)
         // The coming days are weighed with the IMS models' rain maps too, not Open-Meteo's alone.
-        val ims = runCatching { ImsRainRepository.days(lat, lon) }.getOrDefault(emptyList())
+        val ims = runCatching { ImsRainRepository.fetch(lat, lon) }.getOrNull()
         return fc.map { f ->
             val majority = if (models == null) f else applyRainMajority(f, rainOutlook(f.hours, models, f.currentTime ?: LocalDateTime.now()))
-            blendImsRain(radarCorrect(majority, radar), ims)
+            blendImsRain(radarCorrect(majority, radar), ims?.days.orEmpty()).copy(imsWindows = ims?.windows.orEmpty())
         }
     }
 
@@ -239,6 +243,7 @@ object WeatherRepository {
         val hCode = h.getJSONArray("weather_code").doubles()
         val hWind = h.getJSONArray("wind_speed_10m").doubles()
         val hDay = h.getJSONArray("is_day").doubles()
+        val hHum = h.optJSONArray("relative_humidity_2m")?.doubles()
         val hours = hTimes.indices.map { i ->
             HourPoint(
                 time = LocalDateTime.parse(hTimes[i]),
@@ -248,6 +253,7 @@ object WeatherRepository {
                 code = hCode[i].orZero().toInt(),
                 wind = hWind[i].orZero(),
                 isDay = hDay[i].orZero() > 0.5,
+                humidity = hHum?.getOrNull(i)?.takeIf { !it.isNaN() },
             )
         }
 

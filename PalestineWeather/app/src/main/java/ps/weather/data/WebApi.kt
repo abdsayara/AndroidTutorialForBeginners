@@ -293,13 +293,24 @@ object ImageryRepository {
 /** A day's rain in the IMS models (ICON-IL, COSMO-IL, ECMWF): how many of them see rain, of how many, and their median (mm). */
 data class ImsRainDay(val date: java.time.LocalDate, val wet: Int, val of: Int, val mm: Double)
 
+/** A 6-hour window in the IMS models, local time [start, end): how many see rain (0.5 mm or more), of how many. */
+data class ImsWindow(val start: java.time.LocalDateTime, val end: java.time.LocalDateTime, val wet: Int, val of: Int)
+
+data class ImsRain(val days: List<ImsRainDay>, val windows: List<ImsWindow>)
+
 object ImsRainRepository {
     /** The IMS models' rain for a place, read by our server off their 6-hour rain maps. */
-    suspend fun days(lat: Double, lon: Double): List<ImsRainDay> =
+    suspend fun fetch(lat: Double, lon: Double): ImsRain =
         Http.get("$API/ims-rain?lat=$lat&lon=$lon", "imsrain_${"%.2f".format(java.util.Locale.ROOT, lat)}_${"%.2f".format(java.util.Locale.ROOT, lon)}").value.let { body ->
-            JSONObject(body).getJSONObject("data").getJSONArray("days").list { d ->
-                ImsRainDay(java.time.LocalDate.parse(d.getString("date")), d.getInt("wet"), d.getInt("of"), d.optDouble("mm", 0.0))
-            }
+            val d = JSONObject(body).getJSONObject("data")
+            ImsRain(
+                d.getJSONArray("days").list { x ->
+                    ImsRainDay(java.time.LocalDate.parse(x.getString("date")), x.getInt("wet"), x.getInt("of"), x.optDouble("mm", 0.0))
+                },
+                (d.optJSONArray("windows") ?: JSONArray()).list { x ->
+                    ImsWindow(java.time.LocalDateTime.parse(x.getString("start")), java.time.LocalDateTime.parse(x.getString("end")), x.getInt("wet"), x.getInt("of"))
+                },
+            )
         }
 }
 

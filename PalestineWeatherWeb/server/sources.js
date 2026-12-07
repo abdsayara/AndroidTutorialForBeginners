@@ -10,7 +10,7 @@ const AIR = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 export function forecastUrl(lat, lon) {
   return `${FORECAST}?latitude=${lat}&longitude=${lon}` +
     '&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m,wind_direction_10m,uv_index' +
-    '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,is_day' +
+    '&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,is_day' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max,sunrise,sunset' +
     // Rain every 15 minutes for the next 3 hours (the nowcast), and yesterday for comparison.
     '&minutely_15=precipitation&forecast_minutely_15=12&past_minutely_15=0&past_days=1' +
@@ -89,6 +89,7 @@ function parseForecastLists(o, c, h, d) {
       precip: num(h.precipitation?.[i]) ?? 0,
       code: num(h.weather_code?.[i]) ?? 0,
       wind: num(h.wind_speed_10m?.[i]),
+      humidity: num(h.relative_humidity_2m?.[i]),
       isDay: h.is_day?.[i] !== 0,
     })),
     days: (d.time ?? []).map((t, i) => ({

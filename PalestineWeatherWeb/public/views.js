@@ -7,6 +7,7 @@ import { OUTER, REGION_LINES, LAKES } from './shape.js';
 import { minutesText, rainNowcast, summarize, outlookText, arrivalWords, localClock, isUnsettled, rainWatchText, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard, sunDay, moonPhase, wearKind, wearItems } from './insights.js';
 import { wearAvatar } from './avatar.js';
 import { mountQibla } from './qibla.js';
+import { ACTIVITIES, LEVELS as ACT_LEVELS, activityDay, activityLine } from './activities.js';
 
 // ---------------------------------------------------------------- helpers
 
@@ -290,12 +291,35 @@ const HOME_SECTIONS = [
   ['roads', 'أحوال الطرق'],
   ['sky', 'الصلاة والشروق والغروب'],
   ['details', 'الرطوبة والأشعة والهواء والقمر'],
+  ['activities', 'أنشطتي'],
   ['week', 'توقعات 14 يوماً'],
   // Named anew when they moved below the 14 days, so an order saved before takes the new place.
   ['tiles', 'خرائط الطقس وصور الأقمار'],
   ['reports', 'أخبار الطقس'],
 ];
 const HOME_NAMES = Object.fromEntries(HOME_SECTIONS);
+
+// «أنشطتي»: the chosen activity's five parts of the day, today or tomorrow.
+const LEVEL_MARK = ['✕', '!', '✓', '✓'];
+function activitiesCard(fc, nowIso, tomorrow = false) {
+  const kind = ACTIVITIES.some(([k]) => k === settings.activity) ? settings.activity : ACTIVITIES[0][0];
+  const date = (tomorrow ? fc.days[1] : fc.days[0])?.date;
+  if (!date) return '';
+  const periods = activityDay(fc, kind, date, tomorrow ? null : nowIso);
+  const line = activityLine(periods);
+  return `<div class="row"><h2 class="grow">أنشطتي</h2>
+      <div class="seg" role="group" aria-label="اليوم">
+        <button data-action="act-day" data-t="0" aria-pressed="${!tomorrow}">اليوم</button>
+        <button data-action="act-day" data-t="1" aria-pressed="${tomorrow}">غداً</button>
+      </div></div>
+    <div class="act-chips" role="tablist" aria-label="النشاط">${ACTIVITIES.map(([k, name]) => `<button role="tab" class="act-chip" data-action="act" data-k="${k}" aria-selected="${k === kind}">${name}</button>`).join('')}</div>
+    <div class="act-periods">${periods.map((p) => `<div class="act-p${p.past ? ' past' : ''}" title="${esc(p.why)}">
+      <span class="muted tiny">${p.label}</span>
+      <span class="act-mark lv${p.level ?? 'x'}" aria-hidden="true">${p.past || p.level == null ? '–' : LEVEL_MARK[p.level]}</span>
+      <span class="tiny">${p.past ? 'مضى' : p.level == null ? '—' : ACT_LEVELS[p.level]}</span>
+    </div>`).join('')}</div>
+    ${line ? `<p class="small act-line">${esc(line)}</p>` : ''}`;
+}
 
 /** The saved order, with any section added since appended at its default place. */
 function homeOrder() {
@@ -394,6 +418,7 @@ function homeBody(fc, air, prayer) {
       ${moonTile()}
       ${metric('wind', 'جودة الهواء', aqi != null ? String(aqi) : '—', aqi != null ? F.aqiText(aqi) : '', aqi != null ? aqi / 100 : null, true)}
     </section>`,
+    activities: `<section class="card activities" id="activities" aria-label="أنشطتي">${activitiesCard(fc, nowIso)}</section>`,
     week: `<section aria-labelledby="h-week">
       <div class="row"><h2 id="h-week" class="grow">توقعات ${fc.days.length} يوماً</h2>
         <div class="wk-toggle" role="group" aria-label="طريقة العرض">
@@ -497,6 +522,7 @@ async function home(el, ctx, cancelled) {
   const slot = el.querySelector('#slot');
   let last = null;
   let editing = false;
+  let actTomorrow = false;
   // Rain on its way to this place (asked only while the weather is unsettled), shown in the hero's sentence.
   let watch = null;
   const showWatch = () => {
@@ -595,6 +621,16 @@ async function home(el, ctx, cancelled) {
       t.classList.add('hello');
     },
     theme: (t) => { toggleTheme(); t.outerHTML = themeButton(); },
+    act: (t) => {
+      settings.activity = t.dataset.k;
+      const box = slot.querySelector('#activities');
+      if (box && last) box.innerHTML = activitiesCard(last[0].data, last[0].data.current.time, actTomorrow);
+    },
+    'act-day': (t) => {
+      actTomorrow = t.dataset.t === '1';
+      const box = slot.querySelector('#activities');
+      if (box && last) box.innerHTML = activitiesCard(last[0].data, last[0].data.current.time, actTomorrow);
+    },
     'week-cols': () => { settings.weekColumns = true; if (last) draw(); },
     'week-list': () => { settings.weekColumns = false; if (last) draw(); },
     'wear-day': (t) => swapWear(t, false),
@@ -988,6 +1024,7 @@ const SOURCES = [
   ['التوقعات وجودة الهواء', 'Open-Meteo (CC BY 4.0)'],
   ['جداول النماذج', 'ECMWF (CC BY 4.0) · GFS من NOAA، عبر Open-Meteo'],
   ['أمطار الأيام القادمة', 'تُوزن أيضاً بخرائط المطر كل ٦ ساعات لنماذج ICON و COSMO و ECMWF من IMS'],
+  ['أنشطتي', 'تقييمنا من التوقعات المحلية: Open-Meteo مع خرائط مطر IMS والرادار'],
 ];
 
 /** About the app, and the company that builds it. */

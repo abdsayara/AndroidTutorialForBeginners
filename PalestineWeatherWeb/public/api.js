@@ -71,6 +71,9 @@ export const settings = {
   get sky() { return read('sky', 'day'); },
   set sky(v) { write('sky', v); },
   /** The coming days as columns with a curve (true) or as a list. */
+  /** «أنشطتي»: the activity last chosen on the home page. */
+  get activity() { return read('activity', 'car'); },
+  set activity(v) { write('activity', v); },
   get weekColumns() { return read('weekColumns', false); },
   set weekColumns(v) { write('weekColumns', v); },
   /** «مزرعتي»: {name, lat, lon, topo, crops: [{crop, system}]}, kept on this browser only; null until set up. */

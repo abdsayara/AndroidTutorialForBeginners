@@ -338,6 +338,7 @@ private fun HomeContent(
             "roads" -> RoadsSummaryCard(onOpenRoads)
             "sky" -> if (today != null) PrayerSunRow(today, prayer, onPrayer)
             "details" -> { DetailsSection(fc, aqi); if (adsOn) AdSlot("home-2", home = true) }
+            "activities" -> ActivitiesCard(fc, prefs, nowTime)
             "week" -> WeekSection(fc, prefs)
         }
     }
@@ -352,6 +353,7 @@ val HOME_SECTIONS = listOf(
     "roads" to "أحوال الطرق",
     "sky" to "الصلاة والشروق والغروب",
     "details" to "الرطوبة والأشعة والهواء والقمر",
+    "activities" to "أنشطتي",
     "week" to "توقعات 14 يوماً",
     // Named anew when they moved below the 14 days, so an order saved before takes the new place.
     "tiles" to "خرائط الطقس وصور الأقمار",

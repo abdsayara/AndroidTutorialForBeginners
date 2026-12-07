@@ -1500,3 +1500,21 @@ html:root .map-time .timeline input[type="range"]::-webkit-slider-thumb { width:
   .map-layout .map-time { grid-column: 1; }
   .map-layout #panel { grid-column: 2; grid-row: 1 / span 2; }
 }
+
+/* «أنشطتي» */
+.activities .seg { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--line); }
+.activities .seg button { border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 9px; cursor: pointer; }
+.activities .seg button[aria-pressed="true"] { background: var(--card); font-weight: 600; }
+.act-chips { display: flex; gap: 6px; overflow-x: auto; margin: 10px -4px 4px; padding: 2px 4px 6px; scrollbar-width: none; }
+.act-chips::-webkit-scrollbar { display: none; }
+.act-chip { flex: none; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.act-chip[aria-selected="true"] { background: #3FCF8A; color: #0B3B24; border-color: transparent; font-weight: 600; }
+.act-periods { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; text-align: center; margin-top: 6px; }
+.act-p { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.act-p.past { opacity: .45; }
+.act-mark { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; font-weight: 700; background: var(--line); }
+.act-mark.lv3 { background: #3FCF8A; color: #0B3B24; }
+.act-mark.lv2 { background: rgba(63, 207, 138, .28); color: #3FCF8A; }
+.act-mark.lv1 { background: rgba(255, 196, 77, .26); color: #E0A100; }
+.act-mark.lv0 { background: rgba(255, 110, 96, .26); color: #FF6E60; }
+.act-line { margin: 10px 0 0; }

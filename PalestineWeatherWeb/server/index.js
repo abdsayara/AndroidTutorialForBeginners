@@ -247,7 +247,10 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return Buffer.from(await res.arrayBuffer());
   })).then((r) => r.data).catch(() => null);
-  const imsDays = async (p) => IR.daysAt(await imsRain(), p.lat, p.lon);
+  const imsAt = async (p) => {
+    const g = await imsRain();
+    return { days: IR.daysAt(g, p.lat, p.lon), windows: IR.windowsAt(g, p.lat, p.lon) };
+  };
 
   // The ground's height at a free point itself (the forecast is shared by the points about a
   // kilometre around, and in the hills their heights differ by up to 150 m). Kept for a year;
@@ -265,7 +268,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   // Counting ad views and clicks: a few each second at most, so a flood cannot fill the report.
   const countBudget = new Budget(30, 5);
   const num0 = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-  const forecastFor = (c) => cache.get(`forecast6_${c.id}`, 900, costly(async () => {
+  const forecastFor = (c) => cache.get(`forecast7_${c.id}`, 900, costly(async () => {
     // The other models' rain rides along; without them the forecast still stands on its own.
     const [o, models] = await Promise.all([
       cache.json(S.forecastUrl(c.lat, c.lon)),
@@ -283,17 +286,18 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       const p = requirePlace(q);
       const c = weatherPlace(p);
       // Rain "now" is the radar's: read it beside the cached forecast and correct this hour by it.
-      const [r, radar, height, ims] = await Promise.all([forecastFor(c), radarOrNull(nowcastAt(p)), elevationAt(p), imsDays(p)]);
+      const [r, radar, height, ims] = await Promise.all([forecastFor(c), radarOrNull(nowcastAt(p)), elevationAt(p), imsAt(p)]);
       const data = RN.radarCorrect(S.atElevation(r.data, height), radar);
-      // The coming days' rain is weighed with the IMS models' rain maps too, not Open-Meteo's alone.
-      return { ...r, data: { ...data, days: IR.blendDays(data.days, ims) }, cdnSeconds: 120 };
+      // The coming days' rain is weighed with the IMS models' rain maps too, not Open-Meteo's alone;
+      // their 6-hour windows ride along for the activities card.
+      return { ...r, data: { ...data, days: IR.blendDays(data.days, ims.days), imsWindows: ims.windows ?? [] }, cdnSeconds: 120 };
     },
 
     // The IMS models' rain for a place, day by day (the app weighs its own forecast with it).
     '/api/ims-rain': async (q) => {
       const p = requirePlace(q);
       const g = await imsRain();
-      return { data: { days: IR.daysAt(g, p.lat, p.lon) ?? [], models: (g?.models ?? []).map((m) => ({ model: m.model, run: m.run })) }, fetchedAt: Date.now(), stale: false, cdnSeconds: 900 };
+      return { data: { days: IR.daysAt(g, p.lat, p.lon) ?? [], windows: IR.windowsAt(g, p.lat, p.lon) ?? [], models: (g?.models ?? []).map((m) => ({ model: m.model, run: m.run })) }, fetchedAt: Date.now(), stale: false, cdnSeconds: 900 };
     },
 
 

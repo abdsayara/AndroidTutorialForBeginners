@@ -156,6 +156,36 @@ export function daysAt(g, lat, lon) {
   });
 }
 
+/** A 6-hour window with at least this much rain (mm) in a model counts as rainy in it. */
+export const WET_WINDOW_MM = 0.5;
+const localHour = (ms) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Hebron', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:00`;
+};
+
+/**
+ * A place's 6-hour windows from the grid, in Palestine time (start inclusive, end exclusive):
+ * how many models see rain in each, of how many, and their median (mm). Null outside the grid.
+ */
+export function windowsAt(g, lat, lon) {
+  if (!g?.models?.length) return null;
+  const [w, s, e, n, step] = g.grid;
+  if (lat < s || lat > n || lon < w || lon > e) return null;
+  const cols = Math.round((e - w) / step) + 1;
+  const cell = Math.round((n - lat) / step) * cols + Math.round((lon - w) / step);
+  const byEnd = new Map();
+  for (const m of g.models) for (const f of m.frames) {
+    const x = byEnd.get(f.time) ?? [];
+    x.push(f.mm[cell] ?? 0);
+    byEnd.set(f.time, x);
+  }
+  return [...byEnd].sort(([a], [b]) => a.localeCompare(b)).map(([end, mm]) => {
+    const ms = Date.parse(end);
+    return { start: localHour(ms - 6 * 3600_000), end: localHour(ms), wet: mm.filter((x) => x >= WET_WINDOW_MM).length, of: mm.length, mm: Math.round(median(mm) * 10) / 10 };
+  });
+}
+
 const wetCode = (code) => code >= 51;
 
 /**

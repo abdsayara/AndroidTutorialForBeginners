@@ -236,6 +236,11 @@ class Prefs(context: Context) {
         get() = sp.getLong("alerts_checked", 0L)
         set(v) = sp.edit().putLong("alerts_checked", v).apply()
 
+    /** «أنشطتي»: the activity last chosen on the home page. */
+    var activity: String
+        get() = sp.getString("activity", "car")!!
+        set(v) = sp.edit().putString("activity", v).apply()
+
     /** The coming days as a list (false) or as columns with a curve (true). */
     var weekColumns: Boolean
         get() = sp.getBoolean("week_columns", false)
