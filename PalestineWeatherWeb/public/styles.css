@@ -1526,8 +1526,8 @@ html:root .map-time .timeline input[type="range"]::-webkit-slider-thumb { width:
 .act-mark.lvmax { background: #FF6E60; color: #3B0B06; }
 
 /* Prayer choices under the prayer switch: small chips, one line. */
-.prayer-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px; }
-html:root .prayer-chips .pill { min-height: 30px; height: 30px; padding: 0 12px; font-size: 13px; border-radius: 15px; }
+.prayer-chips { display: flex; flex-wrap: nowrap; gap: 4px; padding: 0 16px 10px; }
+html:root .prayer-chips .pill { flex: 1 1 0; min-width: 0; min-height: 26px; height: 26px; padding: 0 4px; font-size: 12px; border-radius: 13px; justify-content: center; white-space: nowrap; }
 .notif-link { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; }
 .notif-link .badge { width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 201, 74, 0.25); color: inherit; display: flex; align-items: center; justify-content: center; flex: none; }
 
@@ -1538,6 +1538,3 @@ html:root .prayer-chips .pill { min-height: 30px; height: 30px; padding: 0 12px;
 /* The layer button: a soft gold so it is noticed. */
 html:root .layer-btn { background: #FFF1C2; color: #3A2600; box-shadow: 0 0 0 2px #FFC94A, 0 2px 10px rgba(0,0,0,.28); }
 html:root .layer-btn .lb-chev { background: rgba(58, 38, 0, 0.12); }
-html:root .card.tone-row { display: flex; flex-direction: row; align-items: center; gap: 12px; text-align: start; }
-.tone-row .badge { width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 201, 74, 0.25); display: flex; align-items: center; justify-content: center; flex: none; }
-html:root .tone-row .pill { min-height: 36px; height: 36px; padding: 0 14px; }

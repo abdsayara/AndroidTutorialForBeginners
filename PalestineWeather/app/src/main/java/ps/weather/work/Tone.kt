@@ -39,12 +39,4 @@ object Tone {
         nm.createNotificationChannel(ch)
     }
 
-    /** Plays the tone once (the «استمع للنغمة» button). */
-    fun play(ctx: Context) {
-        runCatching {
-            val p = android.media.MediaPlayer.create(ctx, R.raw.watan_tone) ?: return
-            p.setOnCompletionListener { it.release() }
-            p.start()
-        }
-    }
 }

@@ -136,20 +136,6 @@ fun FarmingScreen(city: City, prefs: Prefs, onOpenFarm: () -> Unit, onBack: () -
 fun NotificationsScreen(prefs: Prefs, onBack: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { ScreenHeader("الإشعارات", "اختر ما يصلك من تنبيهات", onBack) }
-        item {
-            val context = androidx.compose.ui.platform.LocalContext.current
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("نغمة طقس الوطن", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("تُسمع مع كل إشعار من التطبيق", fontSize = 12.sp, color = Pw.Muted)
-                }
-                ps.weather.ui.components.PillButton("▶ استمع", selected = true) { ps.weather.work.Tone.play(context) }
-            }
-        }
         item { AlertToggles(prefs) }
     }
 }
@@ -229,18 +215,19 @@ fun PrayerToggle(prefs: Prefs) {
             }
         }
     }
-    if (prayer) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (prayer) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         ps.weather.work.PrayerAlarms.PRAYERS.forEach { name ->
             val on = name in chosen
             Text(
-                name, fontSize = 12.sp, color = if (on) Color.White else Pw.Ink,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) Pw.Blue else Pw.Muted.copy(alpha = 0.15f))
+                name, fontSize = 11.sp, color = if (on) Color.White else Pw.Ink, maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).background(if (on) Pw.Blue else Pw.Muted.copy(alpha = 0.15f))
                     .clickable(role = androidx.compose.ui.semantics.Role.Checkbox) {
                         chosen = if (on) chosen - name else chosen + name
                         prefs.prayerChosen = chosen
                         ps.weather.work.PrayerAlarms.schedule(context)
                     }
-                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                    .padding(horizontal = 2.dp, vertical = 4.dp),
             )
         }
     }
