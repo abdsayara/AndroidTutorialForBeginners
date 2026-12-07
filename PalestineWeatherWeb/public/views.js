@@ -299,6 +299,18 @@ const HOME_SECTIONS = [
 ];
 const HOME_NAMES = Object.fromEntries(HOME_SECTIONS);
 
+/** Scrolls the «أنشطتي» chips so the chosen one is in sight (from where they were, if given). */
+function showChosenChip(box, prev) {
+  const row = box?.querySelector('.act-chips');
+  if (!row) return;
+  if (prev != null) row.scrollLeft = prev;
+  const chip = row.querySelector('[aria-selected="true"]');
+  if (!chip) return;
+  const r = row.getBoundingClientRect(), c = chip.getBoundingClientRect();
+  if (c.left < r.left) row.scrollLeft -= r.left - c.left + 8;
+  else if (c.right > r.right) row.scrollLeft += c.right - r.right + 8;
+}
+
 // «أنشطتي» and «صحتي»: the chosen activity or health index over the day's five parts, today or tomorrow.
 const LEVEL_MARK = ['✕', '!', '✓', '✓'];
 const RISK_MARK = ['✓', '!', '!', '✕'];
@@ -536,7 +548,11 @@ async function home(el, ctx, cancelled) {
   let actTomorrow = false;
   const redrawLife = () => {
     const box = slot.querySelector('#activities');
-    if (box && last) box.innerHTML = activitiesCard(last[0].data, last[1]?.data, last[0].data.current.time, actTomorrow);
+    if (!box || !last) return;
+    // The chips keep where they were scrolled to, and the chosen one stays in sight.
+    const prev = box.querySelector('.act-chips')?.scrollLeft ?? 0;
+    box.innerHTML = activitiesCard(last[0].data, last[1]?.data, last[0].data.current.time, actTomorrow);
+    showChosenChip(box, prev);
   };
   // Rain on its way to this place (asked only while the weather is unsettled), shown in the hero's sentence.
   let watch = null;
@@ -571,6 +587,7 @@ async function home(el, ctx, cancelled) {
     document.getElementById('theme-color')?.setAttribute('content', SKY_HEX[sky] ?? '#1F74B0');
     slot.innerHTML = staleBanner(fc) + `<div class="page" style="max-width:none">${homeBody(fc.data, air?.data, prayer?.data)}</div>`;
     showWatch();
+    showChosenChip(slot.querySelector('#activities'));
     loadBulletin(slot.querySelector('#bulletin'), cancelled);
     loadRoadsHome(slot.querySelector('#roads-home'), cancelled);
     markBell(el.querySelector('#bell'), cancelled);

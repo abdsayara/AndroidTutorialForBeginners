@@ -385,8 +385,15 @@ fun ActivitiesCard(fc: Forecast, air: AirInfo?, prefs: Prefs, now: LocalDateTime
             Box(Modifier.weight(1f))
             Seg(listOf(false to "اليوم", true to "غداً"), tomorrow) { tomorrow = it }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            (if (health) HEALTH else ACTIVITIES).forEach { (k, name) ->
+        // The chosen chip is brought into sight when the card opens and when the tab changes.
+        val list = if (health) HEALTH else ACTIVITIES
+        val chips = androidx.compose.foundation.lazy.rememberLazyListState()
+        androidx.compose.runtime.LaunchedEffect(health) {
+            val i = list.indexOfFirst { it.first == kind }
+            if (i > 0) chips.scrollToItem(i)
+        }
+        androidx.compose.foundation.lazy.LazyRow(state = chips, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(list.size) { idx -> val (k, name) = list[idx]
                 val on = k == kind
                 Text(
                     name, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
