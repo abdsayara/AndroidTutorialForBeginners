@@ -169,6 +169,13 @@ private const val MAX_ZOOM = 40f
 /** Villages and towns appear from this zoom level. */
 private const val PLACES_ZOOM = 2.2f
 
+private val ALWAYS_SHOWN = setOf("jenin", "tubas", "tulkarm", "qalqilya", "salfit", "ramallah", "bethlehem")
+/** Where a city's pin may move (dp) when it has no room on the city, nearest first. */
+private val SHIFTS = listOf(
+    0 to 0, 0 to -26, 0 to 26, -40 to 0, 40 to 0, -40 to -22, 40 to -22, -40 to 22, 40 to 22, 0 to -48, 0 to 48,
+    -70 to 0, 70 to 0, -60 to -40, 60 to -40, -60 to 40, 60 to 40, -90 to -20, 90 to -20, -90 to 20, 90 to 20, 0 to -70, 0 to 70, -100 to 0, 100 to 0,
+)
+
 @Composable
 fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLayer = MapLayer.TEMP) {
     var layer by rememberSaveable { mutableStateOf(startLayer) }
@@ -284,7 +291,10 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
     val scale = if (box.height > 0) box.height / FIT_HEIGHT * zoom else 1f
     fun toScreen(u: Offset) = Offset((u.x - cx) * scale + box.width / 2f, (u.y - cy) * scale + box.height / 2f)
 
-    val visibleCities = CITIES.filter { it.major || zoom >= 1.8f || it.id == selected.id }
+    // The main cities and the West Bank's governorate centres always; the rest once zoomed in a little.
+    val visibleCities = CITIES.filter { it.major || it.id in ALWAYS_SHOWN || zoom >= 1.8f || it.id == selected.id }
+    // Where each city's pin was drawn last (it may sit beside the city), so a tap on it finds it.
+    val pinSpots = remember { HashMap<String, Offset>() }
     val currentLayer by rememberUpdatedState(layer)
     val currentQuakes by rememberUpdatedState(quakes)
     val currentCities by rememberUpdatedState(visibleCities)
@@ -366,7 +376,9 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                                     ?.let { selectedQuake = it }
                             } else {
                                 // Nearest listed city, or village once villages are shown.
-                                val cands = currentCities.map { it to (scr(MapProjection.point(it.lat, it.lon)) - p).getDistance() } +
+                                val cands = currentCities.map {
+                                    it to minOf((scr(MapProjection.point(it.lat, it.lon)) - p).getDistance(), pinSpots[it.id]?.let { k -> (k - p).getDistance() } ?: Float.MAX_VALUE)
+                                } +
                                     (if (zoom >= PLACES_ZOOM) currentVillages.map { v ->
                                         placeAt(v.name, v.lat, v.lon, PlaceKind.VILLAGE) to (scr(MapProjection.point(v.lat, v.lon)) - p).getDistance()
                                     } else emptyList())
@@ -472,9 +484,59 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                 // Villages and towns, with labels that never overlap each other or city pins.
                 val taken = ArrayList<Rect>()
                 fun free(r: Rect): Boolean = if (taken.any { it.overlaps(r) }) false else { taken += r; true }
-                visibleCities.forEach { c ->
-                    val pt = toScreen(MapProjection.point(c.lat, c.lon))
-                    taken += Rect(pt.x - 24.dp.toPx(), pt.y - 12.dp.toPx(), pt.x + 24.dp.toPx(), pt.y + 32.dp.toPx())
+                // Where each city's pin and name go: on the city if there is room, else the nearest free
+                // spot around it (with a thin line back to the city), so close cities do not hide one another.
+                val valueStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                val nameStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MAP_INK)
+                val showValues = layer == MapLayer.TEMP || layer == MapLayer.WIND
+                fun overlap(r: Rect) = taken.sumOf { t -> val i = t.intersect(r); if (i.width > 0 && i.height > 0) (i.width * i.height).toDouble() else 0.0 }
+                val dp1 = 1.dp.toPx()
+                val order = visibleCities.sortedWith(compareByDescending<ps.weather.data.City> { it.id == selected.id }.thenByDescending { it.major })
+                class Spot(val c: Offset, val pin: Offset, val pinW: Float, val text: String, val name: Offset, val nameLayout: androidx.compose.ui.text.TextLayoutResult)
+                val spots = HashMap<String, Spot>()
+                pinSpots.clear()
+                order.forEach { city ->
+                    val c = toScreen(MapProjection.point(city.lat, city.lon))
+                    val name = tm.measure(city.name, nameStyle)
+                    val nw = name.size.width + 6 * dp1
+                    val nh = name.size.height.toFloat()
+                    var best: Spot? = null
+                    var least = Double.MAX_VALUE
+                    if (showValues) {
+                        val now = cityNow[city.id]
+                        val text = when { now == null -> "…"; layer == MapLayer.WIND -> now.wind.roundToInt().toString(); else -> deg(now.temp) }
+                        val pw = maxOf(tm.measure(text, valueStyle).size.width + 12 * dp1, 32 * dp1)
+                        val ph = 22 * dp1
+                        for ((dx, dy) in SHIFTS) {
+                            val p = Offset(c.x + dx * dp1, c.y + dy * dp1)
+                            val pinR = Rect(p.x - pw / 2, p.y - ph / 2, p.x + pw / 2, p.y + ph / 2)
+                            for (n in listOf(
+                                Offset(p.x - nw / 2, p.y + ph / 2 + dp1), Offset(p.x + pw / 2 + 2 * dp1, p.y - nh / 2),
+                                Offset(p.x - pw / 2 - 2 * dp1 - nw, p.y - nh / 2), Offset(p.x - nw / 2, p.y - ph / 2 - nh - dp1),
+                            )) {
+                                val o = overlap(pinR) + overlap(Rect(n, Size(nw, nh))) + (kotlin.math.abs(dx) + kotlin.math.abs(dy)) * 0.01
+                                if (o < least) { least = o; best = Spot(c, p, pw, text, n, name) }
+                            }
+                            if (least < 1) break
+                        }
+                        val b = best!!
+                        taken += Rect(b.pin.x - pw / 2, b.pin.y - ph / 2, b.pin.x + pw / 2, b.pin.y + ph / 2)
+                    } else {
+                        for (n in listOf(
+                            Offset(c.x + 6 * dp1, c.y - nh / 2), Offset(c.x - 6 * dp1 - nw, c.y - nh / 2), Offset(c.x - nw / 2, c.y - nh - 5 * dp1),
+                            Offset(c.x - nw / 2, c.y + 5 * dp1), Offset(c.x + 6 * dp1, c.y - nh), Offset(c.x + 6 * dp1, c.y),
+                            Offset(c.x - 6 * dp1 - nw, c.y - nh), Offset(c.x - 6 * dp1 - nw, c.y),
+                        )) {
+                            val o = overlap(Rect(n, Size(nw, nh)))
+                            if (o < least) { least = o; best = Spot(c, c, 0f, "", n, name) }
+                            if (o < 1) break
+                        }
+                    }
+                    val b = best!!
+                    taken += Rect(b.name, Size(nw, nh))
+                    taken += Rect(c.x - 5 * dp1, c.y - 5 * dp1, c.x + 5 * dp1, c.y + 5 * dp1)
+                    spots[city.id] = b
+                    pinSpots[city.id] = b.pin
                 }
                 // Names sit on small white boxes, over the pictures too (the owner's choice).
                 val overPictures = false
@@ -509,42 +571,38 @@ fun MapScreen(initialCity: City, onOpenCity: (City) -> Unit, startLayer: MapLaye
                     }
                 }
 
-                // City markers
-                val valueStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                val nameStyle = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MAP_INK)
-                val showValues = layer == MapLayer.TEMP || layer == MapLayer.WIND
-                visibleCities.forEach { city ->
-                    if (!showValues && !city.major) return@forEach
-                    val c = toScreen(MapProjection.point(city.lat, city.lon))
-                    if (c.x < -40 || c.y < -40 || c.x > size.width + 40 || c.y > size.height + 40) return@forEach
-                    val name = tm.measure(city.name, nameStyle)
+                // City markers, where the layout above put them: the lines to pins moved off their city
+                // first (a thin line and a dot show where it is), then the pins, then every name on top.
+                fun inView(c: Offset) = !(c.x < -60 || c.y < -60 || c.x > size.width + 60 || c.y > size.height + 60)
+                if (showValues) order.forEach { city ->
+                    val k = spots.getValue(city.id)
+                    if (!inView(k.c) || k.pin == k.c) return@forEach
+                    drawLine(Color(0x8C12241B), k.c, k.pin, 1.2f * dp1)
+                    drawCircle(MAP_INK, 2.5f * dp1, k.c)
+                }
+                order.forEach { city ->
+                    val k = spots.getValue(city.id)
+                    if (!inView(k.c)) return@forEach
                     if (showValues) {
-                        val now = cityNow[city.id]
-                        val text = when {
-                            now == null -> "…"
-                            layer == MapLayer.WIND -> now.wind.roundToInt().toString()
-                            else -> deg(now.temp)
-                        }
-                        val (bg, fg) = pinColors(layer, now)
-                        val label = tm.measure(text, valueStyle.copy(color = fg))
-                        val w = maxOf(label.size.width + 12.dp.toPx(), 34.dp.toPx())
-                        val h = 24.dp.toPx()
-                        val tl = Offset(c.x - w / 2, c.y - h / 2)
-                        drawRoundRect(bg, tl, Size(w, h), CornerRadius(h / 2))
+                        val (bg, fg) = pinColors(layer, cityNow[city.id])
+                        val label = tm.measure(k.text, valueStyle.copy(color = fg))
+                        val h = 22 * dp1
+                        val tl = Offset(k.pin.x - k.pinW / 2, k.pin.y - h / 2)
+                        drawRoundRect(bg, tl, Size(k.pinW, h), CornerRadius(h / 2))
                         drawRoundRect(
-                            if (city.id == selected.id) Pw.Brand else Color(0x2612241B), tl, Size(w, h), CornerRadius(h / 2),
+                            if (city.id == selected.id) Pw.Brand else Color(0x2612241B), tl, Size(k.pinW, h), CornerRadius(h / 2),
                             style = Stroke(2.dp.toPx()),
                         )
-                        drawText(label, topLeft = Offset(c.x - label.size.width / 2f, c.y - label.size.height / 2f))
-                        val nameTl = Offset(c.x - name.size.width / 2f, c.y + h / 2 + 1.dp.toPx())
-                        drawRoundRect(Color(0xD9FFFFFF), nameTl - Offset(3.dp.toPx(), 0f), Size(name.size.width + 6.dp.toPx(), name.size.height.toFloat()), CornerRadius(4.dp.toPx()))
-                        drawText(name, topLeft = nameTl)
+                        drawText(label, topLeft = Offset(k.pin.x - label.size.width / 2f, k.pin.y - label.size.height / 2f))
                     } else {
-                        drawCircle(Color.White, 4.dp.toPx(), c)
-                        drawCircle(MAP_INK, 2.5.dp.toPx(), c)
-                        val nameTl = Offset(c.x + 6.dp.toPx(), c.y - name.size.height / 2f)
-                        nameLabel(name, city.name, nameStyle, nameTl, Color(0xD9FFFFFF))
+                        drawCircle(Color.White, 4.dp.toPx(), k.c)
+                        drawCircle(MAP_INK, 2.5.dp.toPx(), k.c)
                     }
+                }
+                order.forEach { city ->
+                    val k = spots.getValue(city.id)
+                    if (!inView(k.c)) return@forEach
+                    nameLabel(k.nameLayout, city.name, nameStyle, k.name + Offset(3 * dp1, 0f), Color(0xD9FFFFFF))
                 }
 
                 // GPS fix (blue dot, accuracy ring) and the selected village / point.

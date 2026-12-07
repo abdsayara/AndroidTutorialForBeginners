@@ -111,7 +111,9 @@ export function mountMap(el, ctx, cancelled) {
 
   const scale = () => (H / FIT_HEIGHT) * st.zoom;
   const toScreen = ([x, y]) => [(x - st.cx) * scale() + W / 2, (y - st.cy) * scale() + H / 2];
-  const visibleCities = () => ctx.cities.filter((c) => c.major || st.zoom >= 1.8 || c.id === st.sel);
+  // The main cities and the West Bank's governorate centres always; the rest once zoomed in a little.
+  const ALWAYS = new Set(['jenin', 'tubas', 'tulkarm', 'qalqilya', 'salfit', 'ramallah', 'bethlehem']);
+  const visibleCities = () => ctx.cities.filter((c) => c.major || ALWAYS.has(c.id) || st.zoom >= 1.8 || c.id === st.sel);
   // Places that are not already one of the listed cities (same name or within ~2 km).
   let placesCache = null;
   const visiblePlaces = () => {
@@ -338,9 +340,48 @@ export function mountMap(el, ctx, cancelled) {
       taken.push([x, y, w, h]);
       return true;
     };
-    for (const c of visibleCities()) {
+    // Where each city's pin and name go: on the city if there is room, else the nearest free spot
+    // around it (with a thin line back to the city), so close cities do not hide one another.
+    const values = st.layer === 'temp' || st.layer === 'wind';
+    const overlap = (b) => taken.reduce((a, r) => a + Math.max(0, Math.min(b[0] + b[2], r[0] + r[2]) - Math.max(b[0], r[0])) * Math.max(0, Math.min(b[1] + b[3], r[1] + r[3]) - Math.max(b[1], r[1])), 0);
+    const order = [...visibleCities()].sort((a, b) => (b.id === st.sel) - (a.id === st.sel) || b.major - a.major);
+    const cityPlaces = new Map();
+    pinSpots = cityPlaces;
+    const SHIFTS = [[0, 0], [0, -26], [0, 26], [-40, 0], [40, 0], [-40, -22], [40, -22], [-40, 22], [40, 22], [0, -48], [0, 48], [-70, 0], [70, 0], [-60, -40], [60, -40], [-60, 40], [60, 40], [-90, -20], [90, -20], [-90, 20], [90, 20], [0, -70], [0, 70], [-100, 0], [100, 0]];
+    for (const c of order) {
       const [x, y] = toScreen(proj(c.lat, c.lon));
-      taken.push([x - 24, y - 12, 48, 44]); // keep clear of city pins and their names
+      g.font = '500 11px "MiSans Arabic", sans-serif';
+      const nw = g.measureText(c.name).width + 8;
+      let pick = null;
+      if (values) {
+        const n = st.now?.[c.id];
+        const text = !n ? '…' : st.layer === 'wind' ? String(Math.round(n.wind ?? 0)) : (n.temp == null ? '—' : `${Math.round(n.temp)}°`);
+        g.font = '600 12px "MiSans Arabic", sans-serif';
+        const pw = Math.max(g.measureText(text).width + 12, 32);
+        // The first spot with no overlap; failing that, the one that overlaps least.
+        let least = Infinity;
+        for (const [dx, dy] of SHIFTS) {
+          const px = x + dx, py = y + dy;
+          // The name under the pin, or beside it.
+          for (const [lx, ly] of [[px - nw / 2, py + 12], [px + pw / 2 + 2, py - 8], [px - pw / 2 - 2 - nw, py - 8], [px - nw / 2, py - 28]]) {
+            const pin = [px - pw / 2, py - 10, pw, 20], name = [lx, ly, nw, 16];
+            const o = overlap(pin) + overlap(name) + (Math.abs(dx) + Math.abs(dy)) * 0.01;
+            if (o < least) { least = o; pick = { x, y, px, py, pw, text, lx, ly, pin, name }; }
+          }
+          if (least < 1) break;
+        }
+      } else {
+        let least = Infinity;
+        for (const [lx, ly] of [[x - 7 - nw, y - 8], [x + 7, y - 8], [x - nw / 2, y - 24], [x - nw / 2, y + 7], [x - 7 - nw, y - 20], [x - 7 - nw, y + 4], [x + 7, y - 20], [x + 7, y + 4]]) {
+          const name = [lx, ly, nw, 16];
+          const o = overlap(name);
+          if (o < least) { least = o; pick = { x, y, lx, ly, name }; }
+          if (o < 1) break;
+        }
+      }
+      if (pick.pin) taken.push(pick.pin);
+      taken.push(pick.name, [x - 5, y - 5, 10, 10]);
+      cityPlaces.set(c.id, pick);
     }
     if (st.places && st.zoom >= PLACES_ZOOM) {
       const dark = st.layer === 'storms' || st.layer === 'clouds';
@@ -358,29 +399,36 @@ export function mountMap(el, ctx, cancelled) {
       }
     }
 
-    // City markers
-    const values = st.layer === 'temp' || st.layer === 'wind';
-    for (const c of visibleCities()) {
-      if (!values && !c.major) continue;
-      const [x, y] = toScreen(proj(c.lat, c.lon));
-      if (x < -40 || y < -40 || x > W + 40 || y > H + 40) continue;
+    // City markers, where the layout above put them: first the lines to pins moved off their
+    // city (a thin line and a dot show where it is), so no line crosses a pin.
+    if (values) for (const c of order) {
+      const k = cityPlaces.get(c.id);
+      if (k.px === k.x && k.py === k.y) continue;
+      g.strokeStyle = 'rgba(18,36,27,0.55)'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(k.x, k.y); g.lineTo(k.px, k.py); g.stroke();
+      g.fillStyle = '#12241B'; g.beginPath(); g.arc(k.x, k.y, 2.5, 0, Math.PI * 2); g.fill();
+    }
+    for (const c of order) {
+      const k = cityPlaces.get(c.id);
+      const { x, y } = k;
+      if (x < -60 || y < -60 || x > W + 60 || y > H + 60) continue;
       if (values) {
         const n = st.now?.[c.id];
-        const text = !n ? '…' : st.layer === 'wind' ? String(Math.round(n.wind ?? 0)) : (n.temp == null ? '—' : `${Math.round(n.temp)}°`); // canvas: no bidi isolates
         const [bg, fg] = pinColors(st.layer, n);
         g.font = '600 12px "MiSans Arabic", sans-serif';
-        const w = Math.max(g.measureText(text).width + 14, 34);
-        g.fillStyle = bg; g.beginPath(); g.roundRect(x - w / 2, y - 12, w, 24, 12); g.fill();
+        g.fillStyle = bg; g.beginPath(); g.roundRect(k.px - k.pw / 2, k.py - 10, k.pw, 20, 10); g.fill();
         g.lineWidth = 2; g.strokeStyle = c.id === st.sel ? '#1F74B0' : 'rgba(18,36,27,0.15)'; g.stroke();
-        g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, x, y + 1);
-        label(c.name, x, y + 22);
+        g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(k.text, k.px, k.py + 1); // canvas: no bidi isolates
       } else {
         g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#12241B'; g.beginPath(); g.arc(x, y, 2.5, 0, Math.PI * 2); g.fill();
-        g.font = '500 11px "MiSans Arabic", sans-serif';
-        const w = g.measureText(c.name).width + 8;
-        label(c.name, x - 7 - w, y, { align: 'start' });
       }
+    }
+    // The names over every pin, so a pin never hides a name.
+    for (const c of order) {
+      const k = cityPlaces.get(c.id);
+      if (k.x < -60 || k.y < -60 || k.x > W + 60 || k.y > H + 60) continue;
+      label(c.name, k.lx, k.ly + 8, { align: 'start' });
     }
 
     // GPS fix (blue dot with accuracy ring) and the selected village / point.
@@ -743,13 +791,18 @@ export function mountMap(el, ctx, cancelled) {
     draw();
   }, { passive: false });
 
+  // Where each city's pin was drawn last (it may sit beside the city), so a tap on it finds it.
+  let pinSpots = new Map();
   function tap([px, py]) {
     const dist = ([x, y]) => Math.hypot(x - px, y - py);
     if (st.layer === 'quakes') {
       const best = (st.quakes ?? []).map((q) => [q, dist(toScreen(proj(q.lat, q.lon)))]).sort((a, b) => a[1] - b[1])[0];
       if (best && best[1] < 40) { st.quake = best[0].id; refresh(); }
     } else {
-      const cands = visibleCities().map((c) => [{ city: c }, dist(toScreen(proj(c.lat, c.lon)))]);
+      const cands = visibleCities().map((c) => {
+        const k = pinSpots.get(c.id);
+        return [{ city: c }, Math.min(dist(toScreen(proj(c.lat, c.lon))), k?.px != null ? dist([k.px, k.py]) : Infinity)];
+      });
       if (st.zoom >= PLACES_ZOOM) {
         for (const [name, lat, lon] of visiblePlaces()) cands.push([{ name, lat, lon }, dist(toScreen(proj(lat, lon)))]);
       }
