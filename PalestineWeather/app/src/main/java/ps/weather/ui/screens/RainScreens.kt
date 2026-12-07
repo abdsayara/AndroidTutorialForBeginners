@@ -336,23 +336,23 @@ fun RainAmountsCard(onOpen: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(PwIcons.Drop, null, tint = Pw.Link, modifier = Modifier.size(20.dp))
-            Text("كميات الأمطار · منخفض ${ev.label}", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text("كميات الأمطار · منخفض ${ev.label}", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${top.mm.roundToInt()}", fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp)
-            Text("ملم أعلى كمية — ", fontSize = 15.sp, modifier = Modifier.padding(bottom = 4.dp))
-            RawText(top.name, fontSize = 15.sp, color = Pw.Ink, modifier = Modifier.padding(bottom = 4.dp))
+            Text("${top.mm.roundToInt()}", fontSize = 28.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp)
+            Text("ملم أعلى كمية — ", fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
+            RawText(top.name, fontSize = 14.sp, color = Pw.Ink, modifier = Modifier.padding(bottom = 4.dp))
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ev.stations.drop(1).take(2).forEach { s ->
                 Row(Modifier.clip(RoundedCornerShape(50)).background(Pw.Card).padding(horizontal = 10.dp, vertical = 5.dp)) {
-                    RawText("${s.name} ${s.mm.roundToInt()}", fontSize = 13.sp, color = Pw.Ink)
+                    RawText("${s.name} ${s.mm.roundToInt()}", fontSize = 12.sp, color = Pw.Ink)
                 }
             }
             Box(Modifier.clip(RoundedCornerShape(50)).background(Pw.Card).padding(horizontal = 10.dp, vertical = 5.dp)) {
-                Text("المعدل ${average(ev.stations)} ملم · ${ev.stations.size} محطة", fontSize = 13.sp)
+                Text("المعدل ${average(ev.stations)} ملم · ${ev.stations.size} محطة", fontSize = 12.sp)
             }
         }
-        Text("كل الكميات والخريطة", color = Pw.Link, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text("كل الكميات والخريطة", color = Pw.Link, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }

@@ -297,21 +297,21 @@ private fun HomeContent(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(deg(c.temp), fontSize = 72.sp, fontWeight = FontWeight.Normal, color = Color.White, lineHeight = 76.sp)
-                Text(weatherText(c.code), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                Text(deg(c.temp), fontSize = 60.sp, fontWeight = FontWeight.Normal, color = Color.White, lineHeight = 64.sp)
+                Text(weatherText(c.code), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                 if (today != null) Text(
                     "العظمى ${deg(today.max)} · الصغرى ${deg(today.min)} · الإحساس ${deg(c.apparent)}",
-                    fontSize = 14.sp, color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 13.sp, color = Color.White.copy(alpha = 0.9f),
                 )
             }
-            WeatherIcon(c.code, isDay = c.isDay, size = 96.dp, cloudColor = Color.White, sunColor = Pw.Sun)
+            WeatherIcon(c.code, isDay = c.isDay, size = 84.dp, cloudColor = Color.White, sunColor = Pw.Sun)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HeroChip(PwIcons.Drop, "مطر ${fc.hours.getOrNull(now)?.precipProb ?: 0}%", Modifier.weight(1f))
             HeroChip(PwIcons.Wind, "${ps.weather.data.Units.windText(c.windSpeed)} ${windDirectionName(c.windDirection)}", Modifier.weight(1f))
         }
         HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
-        Text(summarize(fc, watch = rainWatchText(watch)), fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color.White, lineHeight = 24.sp)
+        Text(summarize(fc, watch = rainWatchText(watch)), fontSize = 14.sp, color = Color.White, lineHeight = 22.sp)
     }
 
     dustAlert(air)?.let { DustCard(it) }
@@ -380,7 +380,7 @@ private fun HoursSection(fc: Forecast, onHourly: () -> Unit) {
     val now = fc.nowIndex
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("الساعات القادمة", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("الساعات القادمة", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text(
                 "التفاصيل", color = Pw.Link, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onHourly).padding(8.dp),
@@ -415,7 +415,7 @@ private fun HoursSection(fc: Forecast, onHourly: () -> Unit) {
                     val fg = if (isNow) Color.White else Pw.Ink
                     Text(if (isNow) "الآن" else hourLabel(h.time), fontSize = 12.sp, color = fg)
                     WeatherIcon(h.code, isDay = h.isDay, size = 22.dp, cloudColor = if (isNow) Color.White else Pw.Muted)
-                    Text(deg(h.temp), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = fg)
+                    Text(deg(h.temp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = fg)
                     if (h.precipProb >= 20) Text("${h.precipProb}%", fontSize = 11.sp, color = if (isNow) Color.White else Pw.Blue)
                 }
             }
@@ -472,7 +472,7 @@ private fun DetailsSection(fc: Forecast, aqi: Int?) {
 private fun WeekSection(fc: Forecast, prefs: Prefs) {
     var columns by remember { mutableStateOf(prefs.weekColumns) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("توقعات ${fc.days.size} يوماً", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text("توقعات ${fc.days.size} يوماً", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         // List or columns, like the reference design's two little buttons.
         listOf(false to "قائمة", true to "أعمدة").forEach { (mode, label) ->
             Box(
@@ -605,7 +605,7 @@ private fun MoonTile(modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             MoonDisc(moon, Modifier.size(44.dp))
             Column {
-                Text(moon.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp)
+                Text(moon.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp)
                 Text("مضاء ${(moon.lit * 100).roundToInt()}%", fontSize = 12.sp, color = Pw.Muted)
             }
         }
@@ -654,7 +654,7 @@ private fun DustCard(d: DustAlert) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(PwIcons.Wind, null, tint = tint, modifier = Modifier.size(20.dp))
-            Text(d.title, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(d.title, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
         Text(d.text, fontSize = 14.sp, lineHeight = 24.sp)
     }
@@ -731,7 +731,7 @@ private fun NowcastCard(nc: Nowcast) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(PwIcons.Drop, null, tint = Pw.Link, modifier = Modifier.size(20.dp))
-            Text(nc.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(nc.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
         Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
             nc.steps.forEach { s ->
@@ -760,9 +760,9 @@ internal fun OutlookCard(ot: ps.weather.data.OutlookText) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(PwIcons.Drop, null, tint = Pw.Link, modifier = Modifier.size(20.dp))
-            Text(ot.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(ot.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
-        Text(ot.detail, fontSize = 13.sp, color = Pw.Muted, lineHeight = 20.sp)
+        Text(ot.detail, fontSize = 12.sp, color = Pw.Muted, lineHeight = 20.sp)
         ConfidencePill(ot.confidence, ot.chance)
     }
 }
@@ -778,10 +778,10 @@ internal fun RadarCard(w: ps.weather.data.RainWatch) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(PwIcons.Drop, null, tint = Pw.Link, modifier = Modifier.size(20.dp))
-            Text(rainWatchText(w, w.at?.toEpochMilli() ?: System.currentTimeMillis()) ?: "أمطار على الرادار قريبة من منطقتك", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
+            Text(rainWatchText(w, w.at?.toEpochMilli() ?: System.currentTimeMillis()) ?: "أمطار على الرادار قريبة من منطقتك", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, lineHeight = 22.sp)
         }
         val move = w.from?.let { "قادمة من $it" + (if (w.speed >= 5) " بسرعة نحو ${ps.weather.data.Units.windText(w.speed.toDouble())}" else "") + " · " } ?: ""
-        Text("${move}من صور الرادار · تتحدّث كل 5 دقائق", fontSize = 13.sp, color = Pw.Muted, lineHeight = 20.sp)
+        Text("${move}من صور الرادار · تتحدّث كل 5 دقائق", fontSize = 12.sp, color = Pw.Muted, lineHeight = 20.sp)
         val near = w.nearby.filter { it.wet }.sortedBy { it.minutes }
         if (near.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             near.forEach { r ->
@@ -795,7 +795,7 @@ internal fun RadarCard(w: ps.weather.data.RainWatch) {
                         withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(r.name) }
                         append(" $whenText")
                     },
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(Pw.Muted.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
