@@ -169,7 +169,7 @@ private const val MAX_ZOOM = 40f
 /** Villages and towns appear from this zoom level. */
 private const val PLACES_ZOOM = 2.2f
 
-private val ALWAYS_SHOWN = setOf("jenin", "tubas", "tulkarm", "qalqilya", "salfit", "ramallah", "bethlehem")
+private val ALWAYS_SHOWN = setOf("jenin", "tubas", "tulkarm", "qalqilya", "salfit", "ramallah", "bethlehem", "khanyunis", "rafah", "deirbalah")
 /** Where a city's pin may move (dp) when it has no room on the city, nearest first. */
 private val SHIFTS = listOf(
     0 to 0, 0 to -26, 0 to 26, -40 to 0, 40 to 0, -40 to -22, 40 to -22, -40 to 22, 40 to 22, 0 to -48, 0 to 48,

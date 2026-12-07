@@ -112,7 +112,7 @@ export function mountMap(el, ctx, cancelled) {
   const scale = () => (H / FIT_HEIGHT) * st.zoom;
   const toScreen = ([x, y]) => [(x - st.cx) * scale() + W / 2, (y - st.cy) * scale() + H / 2];
   // The main cities and the West Bank's governorate centres always; the rest once zoomed in a little.
-  const ALWAYS = new Set(['jenin', 'tubas', 'tulkarm', 'qalqilya', 'salfit', 'ramallah', 'bethlehem']);
+  const ALWAYS = new Set(['jenin', 'tubas', 'tulkarm', 'qalqilya', 'salfit', 'ramallah', 'bethlehem', 'khanyunis', 'rafah', 'deirbalah']);
   const visibleCities = () => ctx.cities.filter((c) => c.major || ALWAYS.has(c.id) || st.zoom >= 1.8 || c.id === st.sel);
   // Places that are not already one of the listed cities (same name or within ~2 km).
   let placesCache = null;
