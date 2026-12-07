@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { minutesText, rainNowcast, summarize, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard } from '../public/insights.js';
+import { minutesText, rainNowcast, summarize, imsOutlook, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard } from '../public/insights.js';
 
 const steps = (start, values) => values.map((precip, i) => {
   const t = new Date(Date.parse(`${start}:00Z`) + i * 15 * 60000).toISOString().slice(0, 16);
@@ -62,9 +62,25 @@ test('skyKind picks the background from the weather and the hour', () => {
   assert.equal(skyKind(fc({ current: { time: '2026-11-10T13:00', code: 45 } })), 'fog');
 });
 
-test('summarize follows the nowcast when it sees rain the hourly forecast missed', () => {
+test('summarize leaves the 15-minute model rain out (the radar speaks for the next hours)', () => {
   const f = fc({ minutely: steps('2026-11-10T13:00', [0, 0, 0.4, 0.4, 0, 0, 0, 0]) });
-  assert.equal(summarize(f), 'مطر قريب خلال الساعتين القادمتين، أبرد من أمس بـ4 درجات.');
+  assert.equal(summarize(f), 'لا أمطار متوقعة في الساعات القادمة، أبرد من أمس بـ4 درجات.');
+});
+
+test('imsOutlook: four days of the IMS models\' 6-hour windows, majority wet or one model', () => {
+  const w = (start, end, wet, mm) => ({ start, end, wet, of: 3, mm });
+  const o = imsOutlook([
+    w('2026-11-10T08:00', '2026-11-10T14:00', 0, 0),
+    w('2026-11-10T14:00', '2026-11-10T20:00', 1, 0.2),
+    w('2026-11-11T02:00', '2026-11-11T08:00', 2, 3),
+    w('2026-11-11T08:00', '2026-11-11T14:00', 3, 4.5),
+    w('2026-11-15T08:00', '2026-11-15T14:00', 3, 9),
+  ], '2026-11-10T13:00');
+  assert.equal(o.title, 'أمطار متوقعة غداً بعد منتصف الليل');
+  assert.deepEqual(o.days.map((d) => d.label), ['اليوم', 'غداً']);
+  assert.deepEqual(o.days[0].slots.map((s) => s.level), ['dry', 'maybe']);
+  assert.equal(o.days[1].mm, 7.5);
+  assert.equal(imsOutlook([w('2026-11-10T14:00', '2026-11-10T20:00', 0, 0)], '2026-11-10T13:00'), null);
 });
 
 test('dustAlert warns from 100 µg/m³, heavy from 300', () => {

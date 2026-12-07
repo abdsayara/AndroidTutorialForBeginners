@@ -111,12 +111,9 @@ fun summarize(fc: Forecast, now: LocalDateTime = fc.currentTime ?: LocalDateTime
     val hourNow = now.withMinute(0).withSecond(0).withNano(0)
     val next = fc.hours.filter { !it.time.isBefore(hourNow) }.take(24)
     val rain = next.firstOrNull { it.precipProb >= 50 && it.precip >= 0.2 }
-    // The 15-minute nowcast is the sharper reading for the next two hours: it wins.
-    val nc = rainNowcast(fc.minutely, now)
     when {
-        // Rain seen on its way wins over the model: it is observed, not forecast.
+        // Rain seen on its way (the radar) wins over the models: it is observed, not forecast.
         watch != null -> parts += watch
-        nc != null -> parts += if (nc.raining) "مطر في هذه الأثناء" else "مطر قريب خلال الساعتين القادمتين"
         rain != null -> parts += if (rain.time == hourNow) "أمطار في هذه الساعات" else "أمطار متوقعة ${whenWords(rain.time, now)}"
         else -> parts += "لا أمطار متوقعة في الساعات القادمة"
     }
@@ -262,4 +259,42 @@ fun moonPhase(at: java.time.Instant = java.time.Instant.now()): MoonPhase {
     val fraction = age / SYNODIC
     val name = PHASES.first { fraction < it.first || it.first == 1.0 }.second
     return MoonPhase(name, age, fraction, (1 - kotlin.math.cos(2 * Math.PI * fraction)) / 2)
+}
+
+
+// ---------------------------------------------------------------- the IMS models' rain, four days
+
+/** One 6-hour window on the card: [level] is past, dry, maybe (one model) or wet (most models). */
+data class ImsSlot(val column: Int, val level: String, val mm: Double)
+data class ImsDay(val date: java.time.LocalDate, val label: String, val slots: List<ImsSlot>, val mm: Double)
+data class ImsOutlook(val title: String, val days: List<ImsDay>)
+
+private fun slotPart(h: Int) = when { h < 5 -> "بعد منتصف الليل"; h < 11 -> "صباحاً"; h < 17 -> "بعد الظهر"; else -> "مساءً" }
+
+/**
+ * The rain of the IMS models' 6-hour maps (ICON, COSMO and ECMWF) for today and the next three days,
+ * as on the website. Null when none of the models sees any.
+ */
+fun imsOutlook(windows: List<ps.weather.data.ImsWindow>, now: LocalDateTime, days: Int = 4): ImsOutlook? {
+    if (windows.isEmpty()) return null
+    val today = now.toLocalDate()
+    val last = today.plusDays(days - 1L)
+    val shown = windows.filter { !it.start.toLocalDate().isBefore(today) && !it.start.toLocalDate().isAfter(last) }
+    val live = shown.filter { it.end.isAfter(now) }
+    if (live.none { it.wet > 0 }) return null
+    val name = { d: java.time.LocalDate -> when (d) { today -> "اليوم"; today.plusDays(1) -> "غداً"; else -> ps.weather.ui.arabicDayName(d) } }
+    val out = (0 until days).mapNotNull { i ->
+        val date = today.plusDays(i.toLong())
+        val slots = shown.filter { it.start.toLocalDate() == date }.map { w ->
+            val past = !w.end.isAfter(now)
+            ImsSlot(w.start.hour / 6, when { past -> "past"; w.wet * 2 > w.of -> "wet"; w.wet > 0 -> "maybe"; else -> "dry" }, if (past) 0.0 else w.mm)
+        }
+        if (slots.isEmpty()) null
+        else ImsDay(date, name(date), slots, Math.round(slots.filter { it.level == "wet" }.sumOf { it.mm } * 10) / 10.0)
+    }
+    val first = live.firstOrNull { it.wet * 2 > it.of } ?: live.first { it.wet > 0 }
+    val sure = first.wet * 2 > first.of
+    val title = if (!first.start.isAfter(now)) (if (sure) "أمطار في هذه الساعات بحسب النماذج" else "زخات محتملة في هذه الساعات")
+        else "${if (sure) "أمطار متوقعة" else "زخات محتملة"} ${name(first.start.toLocalDate())} ${slotPart(first.start.hour)}"
+    return ImsOutlook(title, out)
 }

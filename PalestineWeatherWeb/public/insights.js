@@ -151,13 +151,9 @@ export function summarize(fc, nowIso, watch = null) {
   const nowKey = String(nowIso ?? fc.current?.time ?? '').slice(0, 13);
   const next = (fc.hours ?? []).filter((h) => h.time.slice(0, 13) >= nowKey).slice(0, 24);
   const rain = next.find((h) => h.precipProb >= 50 && h.precip >= 0.2);
-  // The 15-minute nowcast is the sharper reading for the next two hours: it wins.
-  const nc = rainNowcast(fc.minutely, nowIso ?? fc.current?.time);
-  // Rain seen on its way wins over the model: it is observed, not forecast.
+  // Rain seen on its way (the radar) wins over the models: it is observed, not forecast.
   if (watch) {
     parts.push(watch);
-  } else if (nc) {
-    parts.push(nc.kind === 'raining' ? 'مطر في هذه الأثناء' : 'مطر قريب خلال الساعتين القادمتين');
   } else if (rain) {
     parts.push(rain.time.slice(0, 13) === nowKey ? 'أمطار في هذه الساعات' : `أمطار متوقعة ${whenWords(rain.time, nowIso ?? fc.current?.time)}`);
   } else {
@@ -337,4 +333,49 @@ export function wearItems({ kind, rain }) {
     warm: ['تيشيرت', 'بنطال خفيف', 'قبعة', 'نظارة شمسية'],
   }[kind] ?? [];
   return rain ? [...items, 'مظلة'] : items;
+}
+
+// ---------------------------------------------------------------- the IMS models' rain, four days
+
+/** Names of the 6-hour windows by the Palestine hour they start at. */
+const SLOT_PART = (h) => (h < 5 ? 'بعد منتصف الليل' : h < 11 ? 'صباحاً' : h < 17 ? 'بعد الظهر' : 'مساءً');
+const addDays = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
+
+/**
+ * The rain of the IMS models' 6-hour maps (ICON, COSMO and ECMWF) for today and the next three
+ * days: per day its four windows (how many models see rain, of how many, their median mm) and
+ * the day's total; a sentence for the first rain. Null when none of the models sees any.
+ */
+export function imsOutlook(windows, nowIso, days = 4) {
+  if (!windows?.length) return null;
+  const now = String(nowIso).slice(0, 16);
+  const today = now.slice(0, 10);
+  const last = addDays(today, days - 1);
+  // A window belongs to the day its middle falls on (02–08 counts on its own day).
+  const dayOf = (w) => w.start.slice(0, 10);
+  const shown = windows.filter((w) => dayOf(w) >= today && dayOf(w) <= last);
+  const live = shown.filter((w) => w.end > now);
+  if (!live.some((w) => w.wet > 0)) return null;
+  const out = [];
+  for (let i = 0; i < days; i++) {
+    const date = addDays(today, i);
+    // Windows already over stay in their place, greyed, so each column is the same time of day.
+    const slots = shown.filter((w) => dayOf(w) === date).map((w) => ({
+      start: w.start, wet: w.wet, of: w.of, mm: w.end > now ? w.mm ?? 0 : 0,
+      level: w.end <= now ? 'past' : w.wet * 2 > w.of ? 'wet' : w.wet > 0 ? 'maybe' : 'dry',
+    }));
+    if (!slots.length) continue;
+    const mm = Math.round(slots.filter((s) => s.level === 'wet').reduce((a, s) => a + s.mm, 0) * 10) / 10;
+    out.push({ date, label: i === 0 ? 'اليوم' : i === 1 ? 'غداً' : F.dayName(date), slots, mm });
+  }
+  const first = live.find((w) => w.wet * 2 > w.of) ?? live.find((w) => w.wet > 0);
+  const sure = first.wet * 2 > first.of;
+  const d = first.start.slice(0, 10);
+  const day = d === today ? 'اليوم' : d === addDays(today, 1) ? 'غداً' : F.dayName(d);
+  const started = first.start <= now;
+  const total = Math.round(out.reduce((a, x) => a + x.mm, 0) * 10) / 10;
+  const title = started
+    ? (sure ? 'أمطار في هذه الساعات بحسب النماذج' : 'زخات محتملة في هذه الساعات')
+    : `${sure ? 'أمطار متوقعة' : 'زخات محتملة'} ${day} ${SLOT_PART(Number(first.start.slice(11, 13)))}`;
+  return { title, total, days: out };
 }

@@ -313,14 +313,12 @@ private fun HomeContent(
     }
 
     dustAlert(air)?.let { DustCard(it) }
-    val nc = rainNowcast(fc.minutely, fc.currentTime ?: LocalDateTime.now())
-    nc?.let { NowcastCard(it) }
-    // Two or more models see rain the forecast alone may miss (the nowcast speaks for the next two hours).
     // The radar's reading: rain here or at the cities around, with when it arrives.
     val fresh = watch?.takeIf { it.at != null && System.currentTimeMillis() - it.at.toEpochMilli() <= 30 * 60_000L }
     if (fresh != null && (fresh.wet || fresh.nearby.any { it.wet })) RadarCard(fresh)
     // Rain the radar sees coming here speaks louder than the models' guess.
-    if (nc == null && fresh?.wet != true) outlookText(fc.rainOutlook, fc.currentTime ?: LocalDateTime.now())?.let { OutlookCard(it) }
+    // The coming days' rain from the IMS models' maps (ICON, COSMO, ECMWF), 6 hours at a time.
+    ps.weather.data.imsOutlook(fc.imsWindows, fc.currentTime ?: LocalDateTime.now())?.let { ImsOutlookCard(it) }
 
     // Ads: never above the weather or inside a warning, and none while a warning is out.
     val adsOn = warning == null
@@ -760,6 +758,52 @@ internal fun OutlookCard(ot: ps.weather.data.OutlookText) {
         }
         Text(ot.detail, fontSize = 13.sp, color = Pw.Muted, lineHeight = 20.sp)
         ConfidencePill(ot.confidence, ot.chance)
+    }
+}
+
+/** The IMS models' rain for four days: a row a day, four 6-hour cells, and the day's millimetres. */
+@Composable
+private fun ImsOutlookCard(o: ps.weather.data.ImsOutlook) {
+    val cell = { level: String -> when (level) {
+        "wet" -> Color(0xFF9AD2FF); "maybe" -> Color(0x739AD2FF); "past" -> Color.White.copy(alpha = 0.06f); else -> Color.White.copy(alpha = 0.18f)
+    } }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Pw.BlueTint)
+            .border(1.dp, Pw.Blue.copy(alpha = 0.32f), RoundedCornerShape(20.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(PwIcons.Drop, null, tint = Pw.Link, modifier = Modifier.size(20.dp))
+            Text(o.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.width(70.dp))
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("فجراً", "صباحاً", "عصراً", "ليلاً").forEach { Text(it, fontSize = 11.sp, color = Pw.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.weight(1f)) }
+            }
+            Spacer(Modifier.width(60.dp))
+        }
+        o.days.forEach { d ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(d.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(70.dp))
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    (0 until 4).forEach { col ->
+                        val s = d.slots.firstOrNull { it.column == col }
+                        Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(4.dp)).background(if (s == null) Color.Transparent else cell(s.level)))
+                    }
+                }
+                Text(if (d.mm > 0) ps.weather.data.Units.rainText(d.mm) else "—", fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(60.dp))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.size(14.dp, 10.dp).clip(RoundedCornerShape(3.dp)).background(cell("wet")))
+            Text("أغلب النماذج", fontSize = 11.sp, color = Pw.Muted)
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.size(14.dp, 10.dp).clip(RoundedCornerShape(3.dp)).background(cell("maybe")))
+            Text("نموذج واحد", fontSize = 11.sp, color = Pw.Muted, modifier = Modifier.weight(1f))
+            Text("خرائط IMS: ICON · COSMO · ECMWF", fontSize = 11.sp, color = Pw.Muted)
+        }
     }
 }
 

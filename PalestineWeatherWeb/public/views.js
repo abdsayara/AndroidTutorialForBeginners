@@ -5,7 +5,7 @@ import * as F from './format.js';
 import { esc } from './format.js';
 import { icon, starFilled, weatherIcon } from './icons.js';
 import { OUTER, REGION_LINES, LAKES } from './shape.js';
-import { minutesText, rainNowcast, summarize, outlookText, arrivalWords, localClock, isUnsettled, rainWatchText, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard, sunDay, moonPhase, wearKind, wearItems } from './insights.js';
+import { minutesText, summarize, imsOutlook, arrivalWords, localClock, isUnsettled, rainWatchText, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard, sunDay, moonPhase, wearKind, wearItems } from './insights.js';
 import { wearAvatar } from './avatar.js';
 import { mountQibla } from './qibla.js';
 import { ACTIVITIES, HEALTH, LEVELS as ACT_LEVELS, RISKS, ratingDay, ratingLine } from './activities.js';
@@ -381,22 +381,18 @@ function homeBody(fc, air, prayer) {
     </div>`).join('');
 
   const nowIso = c.time;
-  const nc = rainNowcast(fc.minutely, nowIso);
-  const peak = nc ? Math.max(1, ...nc.steps.map((s) => s.precip)) : 1;
-  const nowcast = nc ? `
-    <section class="card nowcast ${nc.kind}" aria-label="المطر خلال الساعتين القادمتين">
-      <div class="row">${icon('drop', 20)}<strong class="grow">${esc(nc.text)}</strong></div>
-      <div class="nc-bars" aria-hidden="true">${nc.steps.map((s) => `<span style="height:${Math.max(6, Math.round((s.precip / peak) * 100))}%" class="${s.precip >= 0.1 ? 'wet' : ''}"></span>`).join('')}</div>
-      <div class="row tiny muted"><span class="grow">الآن</span><span>بعد ساعتين</span></div>
-    </section>` : '';
-
-  // Rain most models agree on (the nowcast speaks for the next two hours).
-  const ot = nc ? null : outlookText(fc.rainOutlook, nowIso);
-  const outlook = ot ? `
-    <section class="card nowcast outlook" aria-label="المطر المتوقع">
-      <div class="row">${icon('drop', 20)}<strong class="grow">${esc(ot.title)}</strong></div>
-      <div class="small">${esc(ot.detail)}</div>
-      <div class="row"><span class="ol-conf ${ot.confidence}">${esc(ot.chance)}</span></div>
+  // The coming days' rain from the IMS models' maps (ICON, COSMO, ECMWF), 6 hours at a time;
+  // the next hours are the radar's (its card above, filled when it loads).
+  const io = imsOutlook(fc.imsWindows, nowIso);
+  const SLOT_NAMES = ['بعد منتصف الليل', 'صباحاً', 'بعد الظهر', 'مساءً'];
+  const outlook = io ? `
+    <section class="card nowcast ims-ol" aria-label="المطر في الأيام القادمة">
+      <div class="row">${icon('drop', 20)}<strong class="grow">${esc(io.title)}</strong></div>
+      <div class="ims-days"><div class="ims-day ims-head"><span></span><span class="ims-slots">${['فجراً', 'صباحاً', 'عصراً', 'ليلاً'].map((t) => `<i>${t}</i>`).join('')}</span><span></span></div>${io.days.map((d) => `<div class="ims-day">
+        <span class="ims-lbl">${esc(d.label)}</span>
+        <span class="ims-slots">${d.slots.map((x) => `<span class="${x.level}" style="grid-column:${Math.floor(Number(x.start.slice(11, 13)) / 6) + 1}" title="${esc(SLOT_NAMES[Math.floor(Number(x.start.slice(11, 13)) / 6)] ?? '')}"></span>`).join('')}</span>
+        <span class="ims-mm">${d.mm > 0 ? F.rain(d.mm) : '—'}</span></div>`).join('')}</div>
+      <div class="row tiny muted"><span class="ims-key wet"></span> أغلب النماذج <span class="ims-key maybe"></span> نموذج واحد<span class="grow"></span>خرائط IMS: ICON · COSMO · ECMWF</div>
     </section>` : '';
 
   // The UV index now (nothing at night), with the day's highest beside it when it differs.
@@ -461,7 +457,6 @@ function homeBody(fc, air, prayer) {
       <p class="hero-summary">${esc(summarize(fc, nowIso))}</p>
     </section>
 ${dustCard(air)}
-${nowcast}
     <section class="card nowcast radar" id="radar-card" hidden aria-live="polite" aria-label="المطر على الرادار"></section>
 ${outlook}
 ${homeOrder().filter((id) => !hidden.has(id)).map((id) => sections[id]).join('\n')}
