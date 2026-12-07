@@ -129,7 +129,8 @@ private fun App(initialSub: Sub?) {
     val context = LocalContext.current
     val prefs = remember { Prefs(context.applicationContext) }
     // Glass over the sky, unless the person chose «الوضع الفاتح».
-    remember { Pw.glass = !prefs.lightTheme }
+    // The light mode is gone: every screen is glass over the sky.
+    remember { Pw.glass = true; prefs.lightTheme = false }
     var city by remember { mutableStateOf(prefs.selectedPlace()) }
     ps.weather.data.AdsRepository.place = city
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }

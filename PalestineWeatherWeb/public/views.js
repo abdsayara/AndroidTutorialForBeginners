@@ -30,16 +30,6 @@ export function header(title, subtitle, { back = false, actions = '', logo = fal
   </header>`;
 }
 
-const isLight = () => document.documentElement.dataset.theme === 'light';
-/** Switch the light mode on or off, and keep the choice on this browser. Returns the new state. */
-function toggleTheme() {
-  const on = !isLight();
-  if (on) document.documentElement.dataset.theme = 'light'; else delete document.documentElement.dataset.theme;
-  settings.theme = on ? 'light' : null;
-  return on;
-}
-/** The quick switch in a header: a sun to go light, a moon to go back to the living sky. */
-const themeButton = () => `<button class="icon-btn" data-action="theme" aria-pressed="${isLight()}" aria-label="${isLight() ? 'العودة إلى الوضع الأساسي' : 'الوضع الفاتح'}">${icon(isLight() ? 'moon' : 'sun')}</button>`;
 
 /** Wire delegated `data-action` clicks; returns the cleanup. */
 export function actions(el, handlers) {
@@ -529,7 +519,7 @@ async function home(el, ctx, cancelled) {
   el.innerHTML = `<div class="page">
     ${header(city.name, null, {
       logo: true,
-      actions: `${themeButton()}
+      actions: `
                 <a class="icon-btn" id="bell" href="/alerts" data-link aria-label="التنبيهات">${icon('bell')}</a>
                 <button class="icon-btn" data-action="share" aria-label="مشاركة الطقس كصورة">${icon('share')}</button>
                 <button hidden data-ptr data-action="retry" aria-label="تحديث"></button>
@@ -653,7 +643,6 @@ async function home(el, ctx, cancelled) {
       void t.getBoundingClientRect();
       t.classList.add('hello');
     },
-    theme: (t) => { toggleTheme(); t.outerHTML = themeButton(); },
     act: (t) => {
       if (settings.lifeTab === 'health') settings.healthKind = t.dataset.k; else settings.activity = t.dataset.k;
       redrawLife();
@@ -1021,21 +1010,13 @@ function more(el) {
     ['/welcome', 'star', 'تعرّف على طقس الوطن', true],
     ['/about', 'info', 'عن التطبيق والشركة المطوّرة'],
   ];
-  const light = isLight;
   el.innerHTML = `<div class="page">${header('المزيد')}
-    <div class="theme-row">
-      <span class="badge">${icon('sun')}</span>
-      <span class="grow"><span class="bold">الوضع الفاتح</span><span class="muted tiny" style="display:block">ألوان فاتحة هادئة بدل السماء المتحركة</span></span>
-      <button class="switch" role="switch" aria-checked="${light()}" data-action="theme" aria-label="الوضع الفاتح"></button>
-    </div>
-    ${settingsGroups()}
     <nav class="menu">${items.map(([href, ic, label, page]) =>
     `<a href="${href}" ${page ? '' : 'data-link'}><span class="badge">${icon(ic)}</span><span class="grow">${label}</span>${icon('forward', 20)}</a>`).join('')}</nav>
+    ${settingsGroups()}
     <a class="dev-line" href="/about" data-link><img src="/nexera.png" width="34" height="34" alt=""><span>تطوير <b>NexEra</b> · حلول الذكاء الاصطناعي والتدريب</span></a>
 </div>`;
   return actions(el, {
-    // The light mode is the visitor's choice, kept on this browser; off, the living sky is back.
-    theme: (t) => { t.setAttribute('aria-checked', String(toggleTheme())); },
     shareApp: async () => {
       const data = { title: 'طقس الوطن', text: 'طقس كل مدينة وقرية في فلسطين', url: APP_URL };
       try {

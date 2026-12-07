@@ -96,23 +96,9 @@ fun MoreScreen(prefs: Prefs, onOpen: (Sub) -> Unit) {
     )
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { Text("المزيد", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        item { SettingsGroups(prefs, onNotifications = { onOpen(Sub.NOTIFICATIONS) }, onFavorites = { onOpen(Sub.FAVORITES) }, onUnits = { onOpen(Sub.UNITS) }, onLanguage = { onOpen(Sub.LANGUAGE) }) }
         items(entries) { (sub, icon, label) -> MenuRow(icon, label) { onOpen(sub) } }
         item { ps.weather.ui.components.AdSlot("more") }
-        item {
-            // «الوضع الفاتح»: a plain light page instead of glass over the sky, as on the website.
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp)).background(Pw.Card).padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Pw.BrandTint), contentAlignment = Alignment.Center) {
-                    Icon(PwIcons.Sun, null, tint = Pw.Link, modifier = Modifier.size(22.dp))
-                }
-                Text("الوضع الفاتح", fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Toggle(!Pw.glass, "الوضع الفاتح") { prefs.lightTheme = it; Pw.glass = !it }
-            }
-        }
+        item { SettingsGroups(prefs, onNotifications = { onOpen(Sub.NOTIFICATIONS) }, onFavorites = { onOpen(Sub.FAVORITES) }, onUnits = { onOpen(Sub.UNITS) }, onLanguage = { onOpen(Sub.LANGUAGE) }) }
         item { DeveloperLine { onOpen(Sub.ABOUT) } }
     }
 }
