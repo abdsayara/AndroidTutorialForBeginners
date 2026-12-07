@@ -10,6 +10,7 @@ import { directoryViews } from './directory.js';
 import { weatherMaps } from './wmaps.js';
 import { placeAds } from './ads.js';
 import { mountPullToRefresh } from './ptr.js';
+import { initI18n } from './i18n.js';
 
 /** A position less precise than this (metres) is shown as approximate. */
 const ROUGH_M = 1500;
@@ -32,7 +33,7 @@ const MORE = [
   { path: '/currency', label: 'أسعار العملات', icon: 'coins' },
   { path: '/directory', label: 'دليل فلسطين', icon: 'book' },
 ];
-const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/weather-maps': 'خرائط الطقس', '/about': 'عن التطبيق', '/units': 'وحدات القياس', '/favorites': 'مواقعي المفضلة', '/notifications': 'الإشعارات', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي', '/place': 'دليل فلسطين' };
+const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/weather-maps': 'خرائط الطقس', '/about': 'عن التطبيق', '/units': 'وحدات القياس', '/language': 'لغة التطبيق', '/favorites': 'مواقعي المفضلة', '/notifications': 'الإشعارات', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي', '/place': 'دليل فلسطين' };
 
 const state = { cities: [], regions: {}, city: null, liveAlerts: false };
 let cleanup = null;
@@ -346,6 +347,7 @@ function welcome() {
 document.addEventListener('error', (e) => { if (e.target instanceof HTMLImageElement && e.target.hasAttribute('data-drop')) e.target.remove(); }, true);
 
 (async function boot() {
+  await initI18n().catch(() => {});
   mountSky();
   renderNav();
   const main = document.getElementById('main');

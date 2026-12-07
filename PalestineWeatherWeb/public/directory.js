@@ -35,7 +35,7 @@ function cardHtml(p) {
   return `<div class="dir-card">
     <a class="dir-main" href="/place?id=${p.id}" data-link>
       <span class="dir-ic" aria-hidden="true">${cat?.emoji ?? '📍'}</span>
-      <span class="grow"><span class="dir-name">${esc(p.name)} ${openPill(p.open)}</span><span class="dir-sub">${esc(sub)}</span></span>
+      <span class="grow"><span class="dir-name"><span data-raw>${esc(p.name)}</span> ${openPill(p.open)}</span><span class="dir-sub">${esc(sub)}</span></span>
       ${p.km != null ? `<span class="dir-km num">${p.km < 1 ? `${Math.round(p.km * 1000)} م` : `${p.km} كم`}</span>` : ''}
     </a>
     ${p.phone ? `<a class="dir-call" href="${telHref(p.phone)}" aria-label="اتصل بـ ${esc(p.name)}">${icon('phone', 18)}</a>` : ''}

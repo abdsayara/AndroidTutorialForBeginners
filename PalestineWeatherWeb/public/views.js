@@ -1,5 +1,6 @@
 // Page views. Each view renders into `el` and may return a cleanup function.
 import { api, settings } from './api.js';
+import * as I18N from './i18n.js';
 import * as F from './format.js';
 import { esc } from './format.js';
 import { icon, starFilled, weatherIcon } from './icons.js';
@@ -1066,6 +1067,7 @@ function settingsGroups() {
       ${setRow({ href: '/notifications', ic: 'bell', label: 'الإشعارات', value: on ? '<b class="set-on">فعّالة</b>' : 'متوقفة' })}
       ${setRow({ href: '/favorites', ic: 'star', label: 'مواقعي المفضلة', value: F.ltr(String(settings.favorites.length)) })}
       ${setRow({ href: '/units', ic: 'thermo', label: 'وحدات القياس', value: unitsNow })}
+      ${setRow({ href: '/language', ic: 'globe', label: 'لغة التطبيق', value: I18N.isEn ? 'English' : '<span data-raw>العربية</span>' })}
     </section>
     <section class="set-group" aria-label="التطبيق">
       ${setRow({ href: `${WHATSAPP}?text=${encodeURIComponent('مرحباً، بخصوص تطبيق طقس الوطن:')}`, ic: 'phone', label: 'اتصل بنا', ext: true })}
@@ -1091,6 +1093,15 @@ function unitsPage(el) {
   };
   draw();
   return actions(el, { unit: (t) => { F.setUnit(t.dataset.kind, t.dataset.v); draw(); } });
+}
+
+/** «لغة التطبيق»: Arabic or English; the page reloads in the chosen language. */
+function languagePage(el) {
+  const row = (v, label) => `<button class="set-row" role="radio" data-action="lang" data-v="${v}" aria-checked="${I18N.lang === v}">
+      <span class="grow set-label" data-raw>${label}</span>${I18N.lang === v ? `<b class="set-on">${icon('check', 20)}</b>` : ''}</button>`;
+  el.innerHTML = `<div class="page">${header('لغة التطبيق', 'ستُعرض الواجهة بالإنجليزية. أسماء الأماكن والأخبار تبقى كما هي', { back: true })}
+    <section class="set-group" role="radiogroup">${row('ar', 'العربية')}${row('en', 'English')}</section></div>`;
+  return actions(el, { lang: (t) => { if (t.dataset.v !== I18N.lang) I18N.setLang(t.dataset.v); } });
 }
 
 /** «مواقعي المفضلة»: the starred cities, first on the cities page; tap one to open it, the star to remove it. */
@@ -1274,7 +1285,7 @@ async function loadBulletin(box, cancelled) {
   try {
     const { data } = await api('/api/bulletin');
     if (cancelled()) return;
-    if (data.wear) {
+    if (data.wear && !I18N.isEn) { // the bulletin's own words are Arabic; English keeps ours
       const w = document.getElementById('wear-text');
       if (w) w.textContent = data.wear;
     }
@@ -1575,7 +1586,7 @@ function roadsMap(cps, cities, focus) {
     return `<g class="town">
       ${far ? `<line x1="${f(cx)}" y1="${f(cy)}" x2="${f(mx)}" y2="${f(my)}"/>` : ''}
       <rect x="${f(x0)}" y="${f(y0)}" width="${f(x1 - x0)}" height="${f(y1 - y0)}" rx="1.2"/>
-      <text x="${f((x0 + x1) / 2)}" y="${f((y0 + y1) / 2 + FS * 0.36)}">${esc(c.name)}</text></g>`;
+      <text data-raw x="${f((x0 + x1) / 2)}" y="${f((y0 + y1) / 2 + FS * 0.36)}">${esc(c.name)}</text></g>`;
   };
   return `<svg class="roads-map" viewBox="54 76 66 108" role="img" aria-label="خريطة الحواجز في الضفة الغربية">
     <path d="${OUTER}" class="land"/>
@@ -1614,7 +1625,7 @@ async function roads(el, ctx, cancelled) {
     return `<div class="cp-row ${c.status}${old ? ' old' : ''}${c.id === focus ? ' focus' : ''}" id="cp-${esc(c.id)}">
       <span class="cp-dotmark" aria-hidden="true"></span>
       <div class="grow">
-        <div class="bold">${esc(c.name)}</div>
+        <div class="bold" data-raw>${esc(c.name)}</div>
         <div class="muted tiny">${c.at ? esc(F.ago(Date.parse(c.at))) : 'لا تحديث'}${old ? ' · قد يكون الوضع تغيّر' : ''}</div>
       </div>
       <div class="dirs">${same ? chip('الاتجاهان', c.into) : chip('دخول', c.into) + chip('خروج', c.out)}</div>
@@ -1948,6 +1959,7 @@ export const views = {
   '/farming': farming,
   '/notifications': notifications,
   '/units': unitsPage,
+  '/language': languagePage,
   '/favorites': favoritesPage,
   '/more': more,
   '/prayer': prayer,
