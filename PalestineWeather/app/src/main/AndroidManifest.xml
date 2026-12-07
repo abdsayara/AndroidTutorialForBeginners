@@ -27,6 +27,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Messages the system shows by itself use the alerts channel, with the app's own tone. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="weather_alerts_tone1" />
+
         <!-- Alerts the owner sends from the Firebase console. -->
         <service
             android:name=".push.PushService"

@@ -7,6 +7,7 @@ import { OUTER, REGION_LINES, LAKES } from './shape.js';
 import { minutesText, rainNowcast, summarize, outlookText, arrivalWords, localClock, isUnsettled, rainWatchText, skyKind, dustAlert, clothingAdvice, prayerWeather, seasonCard, sunDay, moonPhase, wearKind, wearItems } from './insights.js';
 import { wearAvatar } from './avatar.js';
 import { mountQibla } from './qibla.js';
+import { playTone } from './tone.js';
 import { ACTIVITIES, HEALTH, LEVELS as ACT_LEVELS, RISKS, ratingDay, ratingLine } from './activities.js';
 
 // ---------------------------------------------------------------- helpers
@@ -991,9 +992,13 @@ async function farming(el, ctx, cancelled) {
 
 /** Every notification switch on one page of its own. */
 function notifications(el) {
-  el.innerHTML = `<div class="page">${header('الإشعارات', 'اختر ما يصلك من تنبيهات', { back: true })}<div id="settings">${alertSettings()}</div></div>`;
+  el.innerHTML = `<div class="page">${header('الإشعارات', 'اختر ما يصلك من تنبيهات', { back: true })}
+    <section class="card tone-row"><span class="badge">${icon('bell')}</span><div class="grow"><div class="bold">نغمة طقس الوطن</div><div class="muted tiny">تُسمع مع كل إشعار من التطبيق</div></div>
+      <button class="pill" data-action="tone">▶ استمع</button></section>
+    <div id="settings">${alertSettings()}</div></div>`;
   const redrawSettings = () => { el.querySelector('#settings').innerHTML = alertSettings(); };
   return actions(el, {
+    tone: () => playTone(),
     type: (t) => { settings.setAlertOn(t.dataset.k, !settings.alertOn(t.dataset.k)); redrawSettings(); },
     opt: (t) => { settings[t.dataset.k] = !settings[t.dataset.k]; redrawSettings(); },
     pray: (t) => { togglePrayer(t.dataset.name); redrawSettings(); },

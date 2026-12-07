@@ -21,7 +21,7 @@ import java.time.ZoneId
  * next prayer's alarm is set. The times are the app's own timetable (no network).
  */
 object PrayerAlarms {
-    const val CHANNEL = "prayer_times"
+    val CHANNEL = Tone.id("prayer_times")
     /** How long before the prayer the notification comes. */
     const val LEAD_MINUTES = 15L
     /** The prayers that can be chosen (sunrise is not one). */
@@ -65,10 +65,7 @@ object PrayerAlarms {
     }
 
     fun ensureChannel(ctx: Context) {
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "أوقات الصلاة", NotificationManager.IMPORTANCE_DEFAULT))
-        }
+        Tone.ensure(ctx, "prayer_times", "أوقات الصلاة")
     }
 
     /** "2:28 م" */

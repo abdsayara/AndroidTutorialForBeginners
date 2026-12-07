@@ -3,6 +3,7 @@ import { api, settings } from './api.js';
 import { icon } from './icons.js';
 import { esc, deg, weatherText } from './format.js';
 import { views, farmQuery } from './views.js';
+import { playTone } from './tone.js';
 import { mountMap } from './map.js';
 import { mountSky } from './sky.js';
 import { directoryViews } from './directory.js';
@@ -211,7 +212,7 @@ async function checkAlerts() {
     const seen = new Set(settings.seenAlerts);
     const fresh = data.filter((a) => !seen.has(a.key));
     for (const a of fresh.slice(0, 3)) {
-      if (settings.alertOn(a.type)) new Notification(a.title, { body: a.body, icon: '/favicon.svg', tag: a.key });
+      if (settings.alertOn(a.type)) { new Notification(a.title, { body: a.body, icon: '/favicon.svg', tag: a.key, silent: true }); playTone(); }
     }
     settings.seenAlerts = [...fresh.map((a) => a.key), ...seen];
   } catch { /* offline */ }
@@ -221,7 +222,8 @@ async function checkAlerts() {
   try {
     const n = (await api(`/api/farm?${farmQuery(farm)}`)).data.notify;
     if (n && settings.alertOn(n.type) && !settings.seenAlerts.includes(n.key)) {
-      new Notification(n.title, { body: n.body, icon: '/favicon.svg', tag: n.key });
+      new Notification(n.title, { body: n.body, icon: '/favicon.svg', tag: n.key, silent: true });
+      playTone();
       settings.seenAlerts = [n.key, ...settings.seenAlerts];
     }
   } catch { /* offline */ }
@@ -242,7 +244,8 @@ function palestineNow() {
 function sendOnce(key, title, body) {
   const sent = settings.sent;
   if (sent[key]) return;
-  new Notification(title, { body, icon: '/favicon.svg', tag: key });
+  new Notification(title, { body, icon: '/favicon.svg', tag: key, silent: true });
+  playTone();
   const cutoff = Date.now() - 2 * 864e5;
   settings.sent = Object.fromEntries([...Object.entries(sent).filter(([, t]) => t > cutoff), [key, Date.now()]]);
 }

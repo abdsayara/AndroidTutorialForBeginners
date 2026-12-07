@@ -122,7 +122,7 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     private fun notify(a: AlertRecord) = show(applicationContext, a)
 
     companion object {
-        private const val CHANNEL = "weather_alerts"
+        private val CHANNEL = Tone.id("weather_alerts")
 
         /** Shows an alert as a notification that opens «التنبيهات السابقة». */
         fun show(ctx: Context, a: AlertRecord) {
@@ -148,12 +148,7 @@ class AlertWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
         }
 
         fun ensureChannel(ctx: Context) {
-            val nm = ctx.getSystemService(NotificationManager::class.java)
-            if (nm.getNotificationChannel(CHANNEL) == null) {
-                nm.createNotificationChannel(
-                    NotificationChannel(CHANNEL, "تنبيهات الطقس", NotificationManager.IMPORTANCE_DEFAULT)
-                )
-            }
+            Tone.ensure(ctx, "weather_alerts", "تنبيهات الطقس")
         }
 
         /** Runs the check once, now (the «افحص الآن» button). */

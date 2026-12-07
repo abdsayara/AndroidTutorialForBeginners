@@ -129,21 +129,14 @@ class CurrencyWorker(context: Context, params: WorkerParameters) : CoroutineWork
 }
 
 object DailyWorkers {
-    const val CHANNEL_MORNING = "morning_summary"
-    const val CHANNEL_RAIN = "rain_soon"
-    const val CHANNEL_CURRENCY = "currency_daily"
+    val CHANNEL_MORNING = Tone.id("morning_summary")
+    val CHANNEL_RAIN = Tone.id("rain_soon")
+    val CHANNEL_CURRENCY = Tone.id("currency_daily")
 
     fun ensureChannels(ctx: Context) {
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL_MORNING) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_MORNING, "الملخص الصباحي", NotificationManager.IMPORTANCE_LOW))
-        }
-        if (nm.getNotificationChannel(CHANNEL_CURRENCY) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_CURRENCY, "أسعار العملات", NotificationManager.IMPORTANCE_LOW))
-        }
-        if (nm.getNotificationChannel(CHANNEL_RAIN) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_RAIN, "المطر قادم", NotificationManager.IMPORTANCE_DEFAULT))
-        }
+        Tone.ensure(ctx, "morning_summary", "الملخص الصباحي")
+        Tone.ensure(ctx, "currency_daily", "أسعار العملات")
+        Tone.ensure(ctx, "rain_soon", "المطر قادم")
     }
 
     fun schedule(ctx: Context) {
