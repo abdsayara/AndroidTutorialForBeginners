@@ -122,15 +122,17 @@ function coarse(frame) {
 
 /**
  * How far the rain moved from `before` to `after` (pixels), by the shift that lines the two up
- * best; null when there is too little rain to tell, or nothing lines up.
+ * best; null when there is too little rain to tell, or nothing lines up. With `near` (pixels),
+ * only shifts within `radius` cells of it are tried.
  */
-export function motion(before, after) {
+export function motion(before, after, near = null, radius = SHIFT) {
   const a = coarse(before), b = coarse(after);
   const wetCells = (c) => c.g.reduce((n, v) => n + (v >= 0.3 ? 1 : 0), 0);
   if (wetCells(a) < 12 || wetCells(b) < 12) return null;
+  const cx = near ? Math.round(near.dx / BLOCK) : 0, cy = near ? Math.round(near.dy / BLOCK) : 0;
   let best = null;
-  for (let sy = -SHIFT; sy <= SHIFT; sy++) {
-    for (let sx = -SHIFT; sx <= SHIFT; sx++) {
+  for (let sy = cy - radius; sy <= cy + radius; sy++) {
+    for (let sx = cx - radius; sx <= cx + radius; sx++) {
       let ab = 0, aa = 0, bb = 0;
       for (let y = Math.max(0, -sy); y < Math.min(a.h, a.h - sy); y++) {
         for (let x = Math.max(0, -sx); x < Math.min(a.w, a.w - sx); x++) {
@@ -200,7 +202,13 @@ export function assess(frames, places, now = Date.now()) {
   const earlier = nearest(frames.slice(0, -1).length ? frames.slice(0, -1) : [latest], latest.time - 10 * 60_000);
   const base = nearest(frames, latest.time - 30 * 60_000);
   const minutes = (latest.time - base.time) / 60_000;
-  const m = base !== latest && minutes >= 10 ? motion(base.frame, latest.frame) : null;
+  // Bands of rain line up with themselves at more than one shift, so over half an hour a wrong
+  // one can win (rain moving east read as coming from the north-east). The last ten minutes,
+  // too short for that, say roughly where it went; the half hour then only refines it.
+  const short = earlier !== latest && (latest.time - earlier.time) / 60_000 >= 5 ? motion(earlier.frame, latest.frame, null, 4) : null;
+  const scale = short ? minutes / ((latest.time - earlier.time) / 60_000) : 1;
+  const guess = short && { dx: short.dx * scale, dy: short.dy * scale };
+  const m = base !== latest && minutes >= 10 ? motion(base.frame, latest.frame, guess, guess ? 3 : SHIFT) : null;
   const velocity = m ? { vx: m.dx / minutes, vy: m.dy / minutes } : null;
   const gap = (latest.time - earlier.time) / 60_000;
 
