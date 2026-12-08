@@ -206,6 +206,7 @@ private fun App(initialSub: Sub?) {
                     else ps.weather.ui.screens.WellScreen(city, prefs, onEdit = { sub = Sub.WELL_SETUP }, onBack = back)
                 Sub.WELL_SETUP -> ps.weather.ui.screens.WellSetupScreen(prefs, city, onSaved = { sub = Sub.WELL }, onBack = { sub = if (prefs.well != null) Sub.WELL else null })
                 Sub.SEA -> ps.weather.ui.screens.SeaScreen(city, prefs, back)
+                Sub.HISTORY -> ps.weather.ui.screens.HistoryScreen(city, back)
                 Sub.FAVORITES -> ps.weather.ui.screens.FavoritesScreen(prefs, onOpen = { sub = null; selectCity(it) }, onAdd = { sub = null; tab = Tab.CITIES }, onBack = back)
                 Sub.FARMING -> FarmingScreen(city, prefs, onOpenFarm = { sub = if (prefs.farm != null) Sub.FARM else Sub.FARM_SETUP }, onBack = back)
                 Sub.FARM -> FarmScreen(prefs, onEdit = { sub = Sub.FARM_SETUP }, onBack = { sub = Sub.FARMING })
@@ -242,6 +243,7 @@ private fun App(initialSub: Sub?) {
                         onSeasons = { sub = Sub.SEASONS },
                         onWell = { sub = Sub.WELL },
                         onSea = { sub = Sub.SEA },
+                        onHistory = { sub = Sub.HISTORY },
                     )
                     Tab.MAP -> MapScreen(city, onOpenCity = ::selectCity)
                     Tab.CITIES -> CitiesScreen(prefs, city, fixing = fixing && city.kind == ps.weather.data.PlaceKind.GPS, onSelect = { c ->

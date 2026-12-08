@@ -13,6 +13,7 @@ import { solarPage, solarSetup, loadSolarHome } from './solar.js';
 import { seasonsPage, loadSeasonsHome } from './seasons.js';
 import { wellsPage, wellSetup, loadWellHome } from './wells.js';
 import { seaPage, loadSeaHome } from './sea.js';
+import { historyPage, loadHistoryHome } from './history.js';
 import { ACTIVITIES, HEALTH, LEVELS as ACT_LEVELS, RISKS, ratingDay, ratingLine } from './activities.js';
 
 // ---------------------------------------------------------------- helpers
@@ -470,6 +471,7 @@ ${nowcast}
     <section class="card nowcast radar" id="radar-card" hidden aria-live="polite" aria-label="المطر على الرادار"></section>
 ${outlook}
     <section class="card rn-home" id="rain-home" hidden aria-label="كميات الأمطار"></section>
+    <section class="card rn-home" id="history-home" hidden aria-label="هذا اليوم عبر السنين"></section>
     <section class="card rn-home" id="seasons-home" hidden aria-label="المواسم الشعبية"></section>
     <section class="card rn-home" id="solar-home" hidden aria-label="الطاقة الشمسية"></section>
     <section class="card rn-home" id="well-home" hidden aria-label="بئري"></section>
@@ -592,6 +594,7 @@ async function home(el, ctx, cancelled) {
     loadBulletin(slot.querySelector('#bulletin'), cancelled);
     loadRoadsHome(slot.querySelector('#roads-home'), cancelled);
     loadRainHome(slot.querySelector('#rain-home'), cancelled);
+    loadHistoryHome(slot.querySelector('#history-home'), ctx, cancelled);
     loadSeasonsHome(slot.querySelector('#seasons-home'), ctx, cancelled);
     loadSolarHome(slot.querySelector('#solar-home'), ctx, cancelled);
     loadWellHome(slot.querySelector('#well-home'), ctx, cancelled);
@@ -1020,6 +1023,7 @@ function more(el) {
     ['/seasons', 'calendar', 'المواسم الشعبية: المربعانية والسعود'],
     ['/well', 'drop', 'بئري: حصاد مياه الأمطار'],
     ['/sea', 'sea', 'البحر: الموج والرياح وحرارة الماء'],
+    ['/history', 'calendar', 'هذا اليوم عبر السنين: المعدل والأرقام القياسية'],
     ['/hourly', 'clock', 'تفاصيل اليوم ساعة بساعة'],
     ['/prayer', 'moon', 'أوقات الصلاة والقبلة'],
     ['/alerts', 'bell', 'التنبيهات السابقة'],
@@ -1978,6 +1982,7 @@ export const views = {
   '/well': wellsPage,
   '/well-setup': wellSetup,
   '/sea': seaPage,
+  '/history': historyPage,
   '/currency': currency,
   '/farm': farmView,
   '/farm-setup': farmSetup,

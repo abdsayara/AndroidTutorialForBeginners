@@ -30,6 +30,7 @@ import * as SOL from './solar.js';
 import * as SEA from './seasons.js';
 import * as SEAS from './sea.js';
 import * as WEL from './wells.js';
+import * as HIS from './history.js';
 import { PALHUB_URL, parsePalhub } from './palhub.js';
 import { telegramConfigured, readChats } from './telegram.js';
 import { demoFetch } from './demo.js';
@@ -360,6 +361,31 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       ]);
       const scale = normals.data.scale ?? 1;
       const data = SEA.seasonsReport({ normals: SEA.parseDaily(normals.data), recent: SEA.parseDaily({ ...recent.data.a, scale }, recent.data.f), today });
+      return { data: { ...data, place: { id: city.id, name: city.name } }, fetchedAt: recent.fetchedAt, stale: recent.stale, cdnSeconds: 3600 };
+    },
+
+    // «هذا اليوم عبر السنين»: today against the same date in every year since 1950 at the nearest city.
+    // The long archive is kept for months; the days since it, for hours.
+    '/api/history': async (q) => {
+      const p = requirePlace(q);
+      const city = String(p.id).startsWith('p') ? nearestCity(p.lat, p.lon).city : p;
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Hebron' });
+      const base = await cache.get(`hist_base_${city.id}`, 180 * 86400, costly(async () => {
+        const raw = await cache.json(HIS.archiveUrl(city.lat, city.lon, HIS.FIRST, HIS.archiveEnd(today)));
+        return { ...HIS.compact(raw), scale: SEA.rainScale(raw, city.id) };
+      }));
+      const recent = await cache.get(`hist_recent_${city.id}_${today}`, 6 * 3600, costly(async () => {
+        const from = base.data.end ? new Date(Date.parse(base.data.end) + 86400000).toISOString().slice(0, 10) : today;
+        const to = HIS.archiveEnd(today);
+        const [gap, f] = await Promise.all([
+          from <= to ? cache.json(HIS.archiveUrl(city.lat, city.lon, from, to)) : null,
+          cache.json(HIS.recentUrl(city.lat, city.lon)),
+        ]);
+        return { gap: gap && HIS.compact(gap), f };
+      }));
+      const scale = base.data.scale ?? 1;
+      const map = HIS.toMap([base.data, recent.data.gap, recent.data.f], scale);
+      const data = HIS.historyReport(map, today);
       return { data: { ...data, place: { id: city.id, name: city.name } }, fetchedAt: recent.fetchedAt, stale: recent.stale, cdnSeconds: 3600 };
     },
 

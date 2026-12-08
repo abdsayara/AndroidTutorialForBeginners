@@ -139,6 +139,7 @@ fun HomeScreen(
     onSeasons: () -> Unit = {},
     onWell: () -> Unit = {},
     onSea: () -> Unit = {},
+    onHistory: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var order by remember { mutableStateOf(homeOrder(prefs.homeOrder)) }
@@ -213,7 +214,7 @@ fun HomeScreen(
                 }
             }
             item {
-                LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts, onWeatherMaps, onRain, city, onSolar, onSeasons, onWell, onSea) }
+                LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts, onWeatherMaps, onRain, city, onSolar, onSeasons, onWell, onSea, onHistory) }
             }
         }
     }
@@ -253,6 +254,7 @@ private fun HomeContent(
     onSeasons: () -> Unit = {},
     onWell: () -> Unit = {},
     onSea: () -> Unit = {},
+    onHistory: () -> Unit = {},
 ) {
     val aqi = air?.aqi
     val now = fc.nowIndex
@@ -336,6 +338,7 @@ private fun HomeContent(
     RainAmountsCard(onRain)
     // The folk season running now (or the المربعانية close), and the home's solar panels when set up.
     if (city != null) {
+        HistoryHomeCard(city, onHistory)
         SeasonsHomeCard(city, onSeasons)
         SolarHomeCard(city, prefs, onSolar)
         WellHomeCard(city, prefs, onWell)

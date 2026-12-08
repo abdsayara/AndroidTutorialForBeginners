@@ -1690,3 +1690,25 @@ html[dir="ltr"] .dir-flip { transform: scaleX(-1); transform-origin: 12px 12px; 
 .sea-day { display: grid; grid-template-columns: 58px 1fr 86px 108px; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .sea-day:first-of-type { border-top: 0; }
 .sea-mini { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; } .sea-mini span { background: var(--blue-tint); color: var(--blue-ink); border-radius: 10px; padding: 3px 8px; }
+
+/* «هذا اليوم عبر السنين» */
+.his-hero { border-radius: var(--r-lg); padding: 16px; margin-bottom: 12px; color: #fff; background: linear-gradient(135deg, #2c5578, #1a3550); display: flex; flex-direction: column; gap: 10px; }
+.his-hero h2 { margin: 0; font-size: 20px; }
+.his-cmp { display: flex; gap: 8px; } .his-cmp > div { flex: 1; background: rgba(255, 255, 255, .1); border-radius: 14px; padding: 8px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.his-cmp b { font-size: 22px; } .his-cmp small { font-size: 11px; opacity: .85; }
+.his-gauge { height: 12px; border-radius: 6px; position: relative; direction: ltr; background: linear-gradient(90deg, #5fb0ff, #9fd6ff 35%, #ffe08a 65%, #f5a04a); }
+.his-gauge i { position: absolute; top: -5px; width: 4px; height: 22px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px #1a3550; }
+.his-ends { display: flex; justify-content: space-between; opacity: .85; margin-top: -6px; }
+.his-chart { width: 100%; height: auto; display: block; margin: 6px 0; }
+.his-chart text { font-size: 10px; fill: var(--muted); }
+.his-warm { fill: #f2b155; } .his-cold { fill: #7fb3e0; } .his-today { fill: var(--ink); }
+.his-norm { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .7; }
+.his-legend { display: flex; gap: 14px; color: var(--muted); align-items: center; }
+.his-legend i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: middle; }
+.his-norm-key { border-top: 2px dashed currentColor; height: 0 !important; } .his-today-key { background: var(--ink); }
+.his-rec { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.his-rec span:nth-child(2) { display: flex; flex-direction: column; } .his-rec small { color: var(--muted); font-size: 12px; }
+.his-ic { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; }
+.his-yr { display: grid; grid-template-columns: 52px 1fr 52px 60px; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.his-yr-head { border-top: 0; padding-top: 0; }
+.his-line { display: flex; gap: 8px; align-items: center; font-size: 17px; margin: 4px 0; }

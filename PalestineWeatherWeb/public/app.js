@@ -30,6 +30,7 @@ const MORE = [
   { path: '/seasons', label: 'المواسم الشعبية', icon: 'calendar' },
   { path: '/well', label: 'بئري', icon: 'drop' },
   { path: '/sea', label: 'البحر', icon: 'sea' },
+  { path: '/history', label: 'هذا اليوم عبر السنين', icon: 'calendar' },
   { path: '/hourly', label: 'تفاصيل اليوم', icon: 'clock' },
   { path: '/prayer', label: 'أوقات الصلاة', icon: 'moon' },
   { path: '/alerts', label: 'التنبيهات السابقة', icon: 'bell' },
