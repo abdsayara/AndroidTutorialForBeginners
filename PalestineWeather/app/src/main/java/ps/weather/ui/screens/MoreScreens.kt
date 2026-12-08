@@ -1,6 +1,11 @@
 package ps.weather.ui.screens
 
 import android.content.Intent
+import ps.weather.ui.components.Load
+import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,47 +86,105 @@ enum class Sub { RAIN, SOLAR, SOLAR_SETUP, SEASONS, WELL, WELL_SETUP, SEA, HISTO
 
 // ---------------------------------------------------------------- "More" hub
 
+/** A «More» tile: what it opens, its icon and accent, its name and a short line under it. */
+private data class Tile(val sub: Sub, val icon: ImageVector, val accent: Color, val title: String, val line: String, val newId: String? = null)
+
+private val Blue = Color(0xFF5FA8E8)
+private val Amber = Color(0xFFE0A030)
+private val Green = Color(0xFF4CB676)
+private val Violet = Color(0xFF9C7BE0)
+
 @Composable
-fun MoreScreen(prefs: Prefs, onOpen: (Sub) -> Unit) {
-    val entries = listOf(
-        Triple(Sub.FARMING, PwIcons.Leaf, "الزراعة"),
-        Triple(Sub.RAIN, PwIcons.Drop, "كميات الأمطار"),
-        Triple(Sub.SOLAR, PwIcons.Sun, "الطاقة الشمسية: إنتاج ألواحك"),
-        Triple(Sub.SEASONS, PwIcons.Calendar, "المواسم الشعبية: المربعانية والسعود"),
-        Triple(Sub.WELL, PwIcons.Drop, "بئري: حصاد مياه الأمطار"),
-        Triple(Sub.SEA, PwIcons.Sea, "البحر: الموج والرياح وحرارة الماء"),
-        Triple(Sub.HISTORY, PwIcons.Calendar, "هذا اليوم عبر السنين: المعدل والأرقام القياسية"),
-        Triple(Sub.HOURLY, PwIcons.Clock, "تفاصيل اليوم ساعة بساعة"),
-        Triple(Sub.PRAYER, PwIcons.Moon, "أوقات الصلاة والقبلة"),
-        Triple(Sub.ALERTS, PwIcons.Bell, "التنبيهات السابقة"),
-        Triple(Sub.REPORTS, PwIcons.News, "التقارير اليومية"),
-        Triple(Sub.DIRECTORY, PwIcons.Book, "دليل فلسطين: مطاعم، محلات، وزارات"),
-        Triple(Sub.STATIONS, PwIcons.Thermometer, "محطات الطقس"),
-        Triple(Sub.CURRENCY, PwIcons.Coins, "أسعار العملات"),
-        Triple(Sub.ABOUT, PwIcons.Info, "عن التطبيق والشركة المطوّرة"),
+fun MoreScreen(prefs: Prefs, city: City, onOpen: (Sub) -> Unit) {
+    val groups = listOf(
+        "الطقس" to listOf(
+            Tile(Sub.HOURLY, PwIcons.Clock, Blue, "ساعة بساعة", "تفاصيل اليوم"),
+            Tile(Sub.RAIN, PwIcons.Drop, Blue, "كميات الأمطار", "من المراسلين"),
+            Tile(Sub.HISTORY, PwIcons.Calendar, Blue, "عبر السنين", "المعدل والأرقام القياسية", newId = "history"),
+            Tile(Sub.ALERTS, PwIcons.Bell, Blue, "التنبيهات", "السابقة"),
+            Tile(Sub.REPORTS, PwIcons.News, Blue, "التقارير", "اليومية"),
+            Tile(Sub.STATIONS, PwIcons.Thermometer, Blue, "المحطات", "قراءات حيّة"),
+        ),
+        "بيتي وأرضي" to listOf(
+            Tile(Sub.SOLAR, PwIcons.Sun, Amber, "الطاقة الشمسية", "إنتاج ألواحك"),
+            Tile(Sub.WELL, PwIcons.Drop, Blue, "بئري", "حصاد المطر"),
+            Tile(Sub.FARMING, PwIcons.Leaf, Green, "الزراعة", "مزرعتي ونصائح"),
+            Tile(Sub.SEA, PwIcons.Sea, Blue, "البحر", "الموج والرياح"),
+            Tile(Sub.SEASONS, PwIcons.Calendar, Amber, "المواسم الشعبية", "المربعانية والسعود"),
+            Tile(Sub.PRAYER, PwIcons.Moon, Violet, "الصلاة", "الأوقات والقبلة"),
+        ),
+        "دليل وخدمات" to listOf(
+            Tile(Sub.DIRECTORY, PwIcons.Book, Violet, "دليل فلسطين", "مطاعم، محلات، وزارات"),
+            Tile(Sub.CURRENCY, PwIcons.Coins, Amber, "العملات", "والذهب"),
+            Tile(Sub.ABOUT, PwIcons.Info, Green, "عن التطبيق", "NexEra"),
+        ),
     )
+    val badges = moreBadges(prefs, city)
     LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text("المزيد", fontSize = 24.sp, fontWeight = FontWeight.Bold) }
-        items(entries) { (sub, icon, label) -> MenuRow(icon, label) { onOpen(sub) } }
+        item {
+            Column {
+                Text("المزيد", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text("كل الخدمات في مكان واحد", fontSize = 13.sp, color = Pw.Muted)
+            }
+        }
+        groups.forEach { (title, tiles) ->
+            item { Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Pw.Muted, modifier = Modifier.padding(top = 8.dp, start = 4.dp)) }
+            tiles.chunked(3).forEach { row ->
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(IntrinsicSize.Min)) {
+                        row.forEach { t ->
+                            val badge = badges[t.sub] ?: if (t.newId != null && prefs.isNew(t.newId)) "جديد" else null
+                            MoreTile(t, badge, Modifier.weight(1f).fillMaxHeight()) { t.newId?.let(prefs::markSeen); onOpen(t.sub) }
+                        }
+                        repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
         item { ps.weather.ui.components.AdSlot("more") }
         item { SettingsGroups(prefs, onNotifications = { onOpen(Sub.NOTIFICATIONS) }, onFavorites = { onOpen(Sub.FAVORITES) }, onUnits = { onOpen(Sub.UNITS) }, onLanguage = { onOpen(Sub.LANGUAGE) }) }
         item { DeveloperLine { onOpen(Sub.ABOUT) } }
     }
 }
 
+/** Live numbers on the tiles of what the person has set up: today's solar output and the well's level. */
 @Composable
-private fun MenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(18.dp)).background(Pw.Card)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(Pw.BrandTint), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Pw.Link, modifier = Modifier.size(22.dp))
+private fun moreBadges(prefs: Prefs, city: City): Map<Sub, String> {
+    val out = mutableMapOf<Sub, String>()
+    prefs.solar?.let { s ->
+        val (load, _) = rememberLoad("solar_home", city.id, s) { ps.weather.data.SolarSeasonsRepository.solar(city.lat, city.lon, s) }
+        (load as? Load.Ok)?.value?.days?.firstOrNull()?.let { d ->
+            val v = d.kwh * s.kw
+            out[Sub.SOLAR] = (if (v >= 10) "${v.roundToInt()}" else String.format(java.util.Locale.US, "%.1f", v)) + " ك.و.س"
         }
-        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-        Icon(PwIcons.Forward, null, tint = Pw.Muted, modifier = Modifier.size(20.dp))
+    }
+    prefs.well?.let { w ->
+        val (load, _) = rememberLoad("well_home", city.id, w) { ps.weather.data.WellsSeaRepository.wells(city.lat, city.lon) }
+        (load as? Load.Ok)?.value?.let { d -> ps.weather.data.wellState(w, d).pct?.let { out[Sub.WELL] = "$it%" } }
+    }
+    return out
+}
+
+@Composable
+private fun MoreTile(t: Tile, badge: String?, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.clip(RoundedCornerShape(20.dp)).background(Pw.Card).clickable(role = Role.Button, onClick = onClick)) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 108.dp).padding(horizontal = 6.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(t.accent.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                Icon(t.icon, null, tint = t.accent, modifier = Modifier.size(24.dp))
+            }
+            Text(t.title, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = 17.sp)
+            Text(t.line, fontSize = 11.sp, color = Pw.Muted, textAlign = TextAlign.Center, lineHeight = 14.sp)
+        }
+        if (badge != null) {
+            Text(
+                badge, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3B2A00),
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFFFD27A)).padding(horizontal = 6.dp, vertical = 1.dp),
+            )
+        }
     }
 }
 

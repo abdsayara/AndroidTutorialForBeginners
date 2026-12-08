@@ -159,6 +159,10 @@ class Prefs(context: Context) {
     var seaCalmAlert: Boolean
         get() = sp.getBoolean("sea_calm", false)
         set(v) = sp.edit().putBoolean("sea_calm", v).apply()
+
+    /** The «More» tiles whose «جديد» badge was seen: opened once, the badge goes. */
+    fun isNew(id: String) = id !in (sp.getStringSet("seen_new", emptySet()) ?: emptySet())
+    fun markSeen(id: String) { if (isNew(id)) sp.edit().putStringSet("seen_new", (sp.getStringSet("seen_new", emptySet()) ?: emptySet()) + id).apply() }
     /** The day each sea alert was last sent for. */
     var lastSeaRough: String
         get() = sp.getString("last_sea_rough", "")!!

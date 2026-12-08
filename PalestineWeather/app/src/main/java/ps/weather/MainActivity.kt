@@ -255,7 +255,7 @@ private fun App(initialSub: Sub?) {
                         fixing = false
                     })
                     Tab.ROADS -> RoadsScreen()
-                    Tab.MORE -> MoreScreen(prefs, onOpen = { sub = it })
+                    Tab.MORE -> MoreScreen(prefs, city, onOpen = { sub = it })
                 }
             }
         }
