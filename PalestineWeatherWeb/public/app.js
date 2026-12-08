@@ -28,6 +28,8 @@ const MORE = [
   { path: '/rain', label: 'كميات الأمطار', icon: 'drop' },
   { path: '/solar', label: 'الطاقة الشمسية', icon: 'sun' },
   { path: '/seasons', label: 'المواسم الشعبية', icon: 'calendar' },
+  { path: '/well', label: 'بئري', icon: 'drop' },
+  { path: '/sea', label: 'البحر', icon: 'sea' },
   { path: '/hourly', label: 'تفاصيل اليوم', icon: 'clock' },
   { path: '/prayer', label: 'أوقات الصلاة', icon: 'moon' },
   { path: '/alerts', label: 'التنبيهات السابقة', icon: 'bell' },
@@ -36,7 +38,7 @@ const MORE = [
   { path: '/currency', label: 'أسعار العملات', icon: 'coins' },
   { path: '/directory', label: 'دليل فلسطين', icon: 'book' },
 ];
-const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/weather-maps': 'خرائط الطقس', '/about': 'عن التطبيق', '/units': 'وحدات القياس', '/language': 'لغة التطبيق', '/favorites': 'مواقعي المفضلة', '/notifications': 'الإشعارات', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي', '/solar-setup': 'منظومتي الشمسية', '/place': 'دليل فلسطين' };
+const TITLES = { ...Object.fromEntries([...TABS, ...MORE].map((t) => [t.path, t.label])), '/report': 'تقرير', '/satellite': 'صور الأقمار', '/weather-maps': 'خرائط الطقس', '/about': 'عن التطبيق', '/units': 'وحدات القياس', '/language': 'لغة التطبيق', '/favorites': 'مواقعي المفضلة', '/notifications': 'الإشعارات', '/farm': 'مزرعتي', '/farm-setup': 'إعداد مزرعتي', '/solar-setup': 'منظومتي الشمسية', '/well-setup': 'إعداد البئر', '/place': 'دليل فلسطين' };
 
 const state = { cities: [], regions: {}, city: null, liveAlerts: false };
 let cleanup = null;
@@ -165,7 +167,7 @@ function navigate(path) {
 
 function navHtml(items, withLabels) {
   const here = location.pathname;
-  const tabFor = MORE.some((m) => m.path === here) || ['/report', '/farm', '/farm-setup', '/place', '/solar-setup'].includes(here) ? '/more' : here;
+  const tabFor = MORE.some((m) => m.path === here) || ['/report', '/farm', '/farm-setup', '/place', '/solar-setup', '/well-setup'].includes(here) ? '/more' : here;
   return items.map((t) => {
     const current = withLabels ? t.path === here : t.path === tabFor;
     return `<a href="${t.path}" data-link ${current ? 'aria-current="page"' : ''}>${icon(t.icon, 22)}<span>${t.label}</span></a>`;

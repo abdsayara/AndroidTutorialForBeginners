@@ -87,6 +87,12 @@ export const settings = {
   /** «الطاقة الشمسية»: {kw, facing, tilt, battery, price, place}, kept on this browser only; null until set up. */
   get solar() { return read('solar', null); },
   set solar(v) { write('solar', v); },
+  /** «بئري»: {area, cap, level, setAt, people, use, roof, place}, on this browser only; null until set up. */
+  get well() { return read('well', null); },
+  set well(v) { write('well', v); },
+  /** «البحر»: the beach last chosen (null: the one nearest the chosen place). */
+  get seaSpot() { return read('seaSpot', null); },
+  set seaSpot(v) { write('seaSpot', v); },
   /** As in the app: the 7:00 summary and «المطر قادم» on by default; prayer and currency off until chosen. */
   get morning() { return read('morning', true); },
   set morning(v) { write('morning', v); },

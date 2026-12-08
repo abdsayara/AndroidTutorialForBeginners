@@ -11,6 +11,8 @@ import { mountQibla } from './qibla.js';
 import { rainPage, loadRainHome } from './rain.js';
 import { solarPage, solarSetup, loadSolarHome } from './solar.js';
 import { seasonsPage, loadSeasonsHome } from './seasons.js';
+import { wellsPage, wellSetup, loadWellHome } from './wells.js';
+import { seaPage, loadSeaHome } from './sea.js';
 import { ACTIVITIES, HEALTH, LEVELS as ACT_LEVELS, RISKS, ratingDay, ratingLine } from './activities.js';
 
 // ---------------------------------------------------------------- helpers
@@ -470,6 +472,8 @@ ${outlook}
     <section class="card rn-home" id="rain-home" hidden aria-label="كميات الأمطار"></section>
     <section class="card rn-home" id="seasons-home" hidden aria-label="المواسم الشعبية"></section>
     <section class="card rn-home" id="solar-home" hidden aria-label="الطاقة الشمسية"></section>
+    <section class="card rn-home" id="well-home" hidden aria-label="بئري"></section>
+    <section class="card rn-home" id="sea-home" hidden aria-label="البحر"></section>
 ${homeOrder().filter((id) => !hidden.has(id)).map((id) => sections[id]).join('\n')}
     <div class="center"><button class="link-btn" data-action="customize">${icon('edit', 16)} تخصيص الرئيسية</button></div>
     <section class="card customize" id="customize" hidden aria-label="تخصيص الرئيسية"></section>
@@ -590,6 +594,8 @@ async function home(el, ctx, cancelled) {
     loadRainHome(slot.querySelector('#rain-home'), cancelled);
     loadSeasonsHome(slot.querySelector('#seasons-home'), ctx, cancelled);
     loadSolarHome(slot.querySelector('#solar-home'), ctx, cancelled);
+    loadWellHome(slot.querySelector('#well-home'), ctx, cancelled);
+    loadSeaHome(slot.querySelector('#sea-home'), ctx, cancelled);
     markBell(el.querySelector('#bell'), cancelled);
     loadNewsHome(slot.querySelector('#news-home'), cancelled);
     loadSatTile(slot.querySelector('#sat-tile'), cancelled);
@@ -1012,6 +1018,8 @@ function more(el) {
     ['/rain', 'drop', 'كميات الأمطار'],
     ['/solar', 'sun', 'الطاقة الشمسية: إنتاج ألواحك'],
     ['/seasons', 'calendar', 'المواسم الشعبية: المربعانية والسعود'],
+    ['/well', 'drop', 'بئري: حصاد مياه الأمطار'],
+    ['/sea', 'sea', 'البحر: الموج والرياح وحرارة الماء'],
     ['/hourly', 'clock', 'تفاصيل اليوم ساعة بساعة'],
     ['/prayer', 'moon', 'أوقات الصلاة والقبلة'],
     ['/alerts', 'bell', 'التنبيهات السابقة'],
@@ -1967,6 +1975,9 @@ export const views = {
   '/solar': solarPage,
   '/solar-setup': solarSetup,
   '/seasons': seasonsPage,
+  '/well': wellsPage,
+  '/well-setup': wellSetup,
+  '/sea': seaPage,
   '/currency': currency,
   '/farm': farmView,
   '/farm-setup': farmSetup,

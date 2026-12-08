@@ -144,6 +144,29 @@ class Prefs(context: Context) {
         get() = sp.getString("solar", null)?.let { SolarSystem.fromJson(it) }
         set(v) = sp.edit().apply { if (v == null) remove("solar") else putString("solar", v.toJson()) }.apply()
 
+    /** «بئري»: the home's rainwater well, on this phone only; null until set up. */
+    var well: Well?
+        get() = sp.getString("well", null)?.let { Well.fromJson(it) }
+        set(v) = sp.edit().apply { if (v == null) remove("well") else putString("well", v.toJson()) }.apply()
+
+    /** «البحر»: the beach last chosen (null: the one nearest the chosen place), and its two alerts. */
+    var seaSpot: String?
+        get() = sp.getString("sea_spot", null)
+        set(v) = sp.edit().putString("sea_spot", v).apply()
+    var seaRoughAlert: Boolean
+        get() = sp.getBoolean("sea_rough", false)
+        set(v) = sp.edit().putBoolean("sea_rough", v).apply()
+    var seaCalmAlert: Boolean
+        get() = sp.getBoolean("sea_calm", false)
+        set(v) = sp.edit().putBoolean("sea_calm", v).apply()
+    /** The day each sea alert was last sent for. */
+    var lastSeaRough: String
+        get() = sp.getString("last_sea_rough", "")!!
+        set(v) = sp.edit().putString("last_sea_rough", v).apply()
+    var lastSeaCalm: String
+        get() = sp.getString("last_sea_calm", "")!!
+        set(v) = sp.edit().putString("last_sea_calm", v).apply()
+
     /** The 7:00 morning notification. */
     var morningEnabled: Boolean
         get() = sp.getBoolean("morning", true)

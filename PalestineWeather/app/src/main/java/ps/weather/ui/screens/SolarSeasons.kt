@@ -334,7 +334,7 @@ fun SolarHomeCard(city: City, prefs: Prefs, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun HomeCard(onOpen: () -> Unit, content: @Composable () -> Unit) {
+internal fun HomeCard(onOpen: () -> Unit, content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).clickable(role = Role.Button, onClick = onOpen).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

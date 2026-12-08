@@ -128,15 +128,47 @@ class CurrencyWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 }
 
+/**
+ * «البحر» alerts, every three hours when turned on: once a day when the sea turns rough (today or
+ * tonight), and in the evening when tomorrow morning is calm enough for fishing.
+ */
+class SeaWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        Http.init(applicationContext)
+        val prefs = Prefs(applicationContext)
+        if (!prefs.seaRoughAlert && !prefs.seaCalmAlert) return Result.success()
+        val place = prefs.selectedPlace()
+        val fetched = runCatching { ps.weather.data.WellsSeaRepository.sea(prefs.seaSpot, place.lat, place.lon) }.getOrNull() ?: return Result.retry()
+        if (fetched.fromCache) return Result.retry()
+        val sea = fetched.value
+        val today = LocalDate.now().toString()
+        fun m(v: Double) = String.format(java.util.Locale.US, "%.1f", v)
+        if (prefs.seaRoughAlert && prefs.lastSeaRough != today && (sea.todayMax > 1.5 || sea.now.wave > 1.5)) {
+            prefs.lastSeaRough = today
+            val wind = sea.now.wind?.let { " ورياح ${sea.now.dir} $it كم/س" } ?: ""
+            DailyWorkers.post(applicationContext, 7004, "البحر مضطرب · ${sea.spot.name}", "موج حتى ${m(sea.todayMax)} م$wind. انتبه إن كنت تنوي الإبحار.", DailyWorkers.CHANNEL_SEA)
+        }
+        val tomorrow = LocalDate.now().plusDays(1).toString()
+        val best = sea.best
+        if (prefs.seaCalmAlert && prefs.lastSeaCalm != tomorrow && LocalTime.now().isAfter(LocalTime.of(16, 0)) && best != null && best.date == tomorrow) {
+            prefs.lastSeaCalm = tomorrow
+            DailyWorkers.post(applicationContext, 7005, "يوم صيد هادئ غداً · ${sea.spot.name}", "من ${best.from} حتى ${best.to}: موج ${m(best.wave)} م ورياح ${best.wind} كم/س.", DailyWorkers.CHANNEL_SEA)
+        }
+        return Result.success()
+    }
+}
+
 object DailyWorkers {
     val CHANNEL_MORNING = Tone.id("morning_summary")
     val CHANNEL_RAIN = Tone.id("rain_soon")
     val CHANNEL_CURRENCY = Tone.id("currency_daily")
+    val CHANNEL_SEA = Tone.id("sea_state")
 
     fun ensureChannels(ctx: Context) {
         Tone.ensure(ctx, "morning_summary", "الملخص الصباحي")
         Tone.ensure(ctx, "currency_daily", "أسعار العملات")
         Tone.ensure(ctx, "rain_soon", "المطر قادم")
+        Tone.ensure(ctx, "sea_state", "البحر")
     }
 
     fun schedule(ctx: Context) {
@@ -166,6 +198,10 @@ object DailyWorkers {
                 .setInitialDelay(Duration.between(now, nine).toMinutes(), TimeUnit.MINUTES)
                 .setConstraints(online)
                 .build(),
+        )
+        wm.enqueueUniquePeriodicWork(
+            "sea", ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<SeaWorker>(3, TimeUnit.HOURS).setConstraints(online).build(),
         )
         PrayerAlarms.schedule(ctx)
     }

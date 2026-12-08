@@ -137,6 +137,8 @@ fun HomeScreen(
     onRain: () -> Unit = {},
     onSolar: () -> Unit = {},
     onSeasons: () -> Unit = {},
+    onWell: () -> Unit = {},
+    onSea: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var order by remember { mutableStateOf(homeOrder(prefs.homeOrder)) }
@@ -211,7 +213,7 @@ fun HomeScreen(
                 }
             }
             item {
-                LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts, onWeatherMaps, onRain, city, onSolar, onSeasons) }
+                LoadBox(load, refresh) { fc -> HomeContent(fc, watch, air, prayer, onHourly, onOpenRoads, order, hidden, onChange, onPrayer, prefs, onSatellite, onReport, onReports, onAlerts, onWeatherMaps, onRain, city, onSolar, onSeasons, onWell, onSea) }
             }
         }
     }
@@ -249,6 +251,8 @@ private fun HomeContent(
     city: City? = null,
     onSolar: () -> Unit = {},
     onSeasons: () -> Unit = {},
+    onWell: () -> Unit = {},
+    onSea: () -> Unit = {},
 ) {
     val aqi = air?.aqi
     val now = fc.nowIndex
@@ -334,6 +338,8 @@ private fun HomeContent(
     if (city != null) {
         SeasonsHomeCard(city, onSeasons)
         SolarHomeCard(city, prefs, onSolar)
+        WellHomeCard(city, prefs, onWell)
+        SeaHomeCard(city, prefs, onSea)
     }
 
     // Ads: never above the weather or inside a warning, and none while a warning is out.

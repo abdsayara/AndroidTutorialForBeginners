@@ -28,6 +28,8 @@ import * as RA from './rain-amounts.js';
 import * as WU from './wunderground.js';
 import * as SOL from './solar.js';
 import * as SEA from './seasons.js';
+import * as SEAS from './sea.js';
+import * as WEL from './wells.js';
 import { PALHUB_URL, parsePalhub } from './palhub.js';
 import { telegramConfigured, readChats } from './telegram.js';
 import { demoFetch } from './demo.js';
@@ -359,6 +361,53 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       const scale = normals.data.scale ?? 1;
       const data = SEA.seasonsReport({ normals: SEA.parseDaily(normals.data), recent: SEA.parseDaily({ ...recent.data.a, scale }, recent.data.f), today });
       return { data: { ...data, place: { id: city.id, name: city.name } }, fetchedAt: recent.fetchedAt, stale: recent.stale, cdnSeconds: 3600 };
+    },
+
+    // «البحر»: waves, wind and the water at a beach (?spot=, or the one nearest ?lat=&lon=).
+    '/api/sea': async (q) => {
+      let spot = SEAS.spotById(q.get('spot'));
+      let km = null;
+      if (!spot && q.has('lat')) { const p = requirePlace(q); ({ spot, km } = SEAS.nearestSpot(p.lat, p.lon)); km = Math.round(km); }
+      spot ??= SEAS.SPOTS[0];
+      const r = await cache.get(`sea_${spot.id}`, 1800, costly(async () => {
+        const [m, w] = await Promise.all([cache.json(SEAS.marineUrl(spot)), cache.json(SEAS.windUrl(spot))]);
+        return SEAS.parseSea(m, w);
+      }));
+      const now = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Hebron' }).slice(0, 16).replace(' ', 'T');
+      return {
+        ...r,
+        data: {
+          spots: SEAS.SPOTS.map(({ id, name, coast }) => ({ id, name, coast })), spot: { id: spot.id, name: spot.name, coast: spot.coast }, km,
+          now, advice: SEAS.seaAdvice(r.data, now), chart: SEAS.next48(r.data.hours, now),
+          days: r.data.days.filter((d) => d.date >= now.slice(0, 10)).map((d) => ({ ...d, dir: SEAS.dirName(d.windDir) })),
+        },
+        cdnSeconds: 900,
+      };
+    },
+
+    // «بئري»: the season's rain spells at a home (the reporters' nearest station, else the model),
+    // the coming spell's range from the IMS models, and the place's yearly normal.
+    '/api/wells': async (q) => {
+      const c = weatherPlace(requirePlace(q));
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Hebron' });
+      const [amounts, daily, g] = await Promise.all([
+        cache.get('rain_amounts', 900, async () => RA.parseRainSheet(await cache.text(RA.SHEET_CSV_URL), RA.placeIndex(await placesList()))).catch(() => null),
+        cache.get(`wells_daily_${c.id}`, 3 * 3600, costly(async () => cache.json(WEL.dailyUrl(c.lat, c.lon)))),
+        imsRain().catch(() => null),
+      ]);
+      const days = WEL.dailyRain(daily.data);
+      const t = g ? IR.totals(g, 'all') : null;
+      const models = t ? Object.fromEntries(t.map((m) => [m.model, IR.totalAt(m, c.lat, c.lon)])) : {};
+      const city = nearestCity(c.lat, c.lon).city;
+      return {
+        data: {
+          today, seasonStart: WEL.seasonStart(today),
+          spells: WEL.spellsAt(amounts?.data?.events, days, c.lat, c.lon, today),
+          next: WEL.nextSpell(days, today, models),
+          normal: SEA.ANNUAL_RAIN[city.id] ?? null, normalPlace: city.name,
+        },
+        fetchedAt: daily.fetchedAt, stale: daily.stale, cdnSeconds: 1800,
+      };
     },
 
     '/api/air': async (q) => {

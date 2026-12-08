@@ -7,7 +7,7 @@ const MARK = 70; // px of pull that refreshes
 const MAX = 110;
 
 /** Pages where a pull would lose what the person is doing (a form being filled, pictures being compared). */
-const NO_PULL = ['/farm-setup', '/solar-setup', '/satellite'];
+const NO_PULL = ['/farm-setup', '/solar-setup', '/well-setup', '/satellite'];
 
 export function mountPullToRefresh(main, redraw) {
   if (typeof window === 'undefined' || !('ontouchstart' in window)) return;

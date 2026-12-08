@@ -181,6 +181,7 @@ private fun App(initialSub: Sub?) {
             Sub.PLACE -> Sub.DIRECTORY
             Sub.FARM, Sub.FARM_SETUP -> Sub.FARMING
             Sub.SOLAR_SETUP -> if (prefs.solar != null) Sub.SOLAR else null
+            Sub.WELL_SETUP -> if (prefs.well != null) Sub.WELL else null
             else -> null
         }
     }
@@ -201,6 +202,10 @@ private fun App(initialSub: Sub?) {
                     else ps.weather.ui.screens.SolarScreen(city, prefs, onEdit = { sub = Sub.SOLAR_SETUP }, onBack = back)
                 Sub.SOLAR_SETUP -> ps.weather.ui.screens.SolarSetupScreen(prefs, city, onSaved = { sub = Sub.SOLAR }, onBack = { sub = if (prefs.solar != null) Sub.SOLAR else null })
                 Sub.SEASONS -> ps.weather.ui.screens.SeasonsScreen(city, back)
+                Sub.WELL -> if (prefs.well == null) ps.weather.ui.screens.WellSetupScreen(prefs, city, onSaved = { sub = Sub.WELL }, onBack = back)
+                    else ps.weather.ui.screens.WellScreen(city, prefs, onEdit = { sub = Sub.WELL_SETUP }, onBack = back)
+                Sub.WELL_SETUP -> ps.weather.ui.screens.WellSetupScreen(prefs, city, onSaved = { sub = Sub.WELL }, onBack = { sub = if (prefs.well != null) Sub.WELL else null })
+                Sub.SEA -> ps.weather.ui.screens.SeaScreen(city, prefs, back)
                 Sub.FAVORITES -> ps.weather.ui.screens.FavoritesScreen(prefs, onOpen = { sub = null; selectCity(it) }, onAdd = { sub = null; tab = Tab.CITIES }, onBack = back)
                 Sub.FARMING -> FarmingScreen(city, prefs, onOpenFarm = { sub = if (prefs.farm != null) Sub.FARM else Sub.FARM_SETUP }, onBack = back)
                 Sub.FARM -> FarmScreen(prefs, onEdit = { sub = Sub.FARM_SETUP }, onBack = { sub = Sub.FARMING })
@@ -235,6 +240,8 @@ private fun App(initialSub: Sub?) {
                         onRain = { sub = Sub.RAIN },
                         onSolar = { sub = Sub.SOLAR },
                         onSeasons = { sub = Sub.SEASONS },
+                        onWell = { sub = Sub.WELL },
+                        onSea = { sub = Sub.SEA },
                     )
                     Tab.MAP -> MapScreen(city, onOpenCity = ::selectCity)
                     Tab.CITIES -> CitiesScreen(prefs, city, fixing = fixing && city.kind == ps.weather.data.PlaceKind.GPS, onSelect = { c ->
