@@ -135,6 +135,9 @@ private fun App(initialSub: Sub?) {
     ps.weather.data.AdsRepository.place = city
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var sub by rememberSaveable { mutableStateOf(initialSub) }
+    // Bumped when a setup is saved: the setup and its page share one `sub`, and the saved system lives in
+    // plain preferences, so without it the screen would not notice the save until reopened.
+    var saves by remember { mutableStateOf(0) }
     var reportId by rememberSaveable { mutableStateOf(0) }
     var placeId by rememberSaveable { mutableStateOf(0L) }
     var welcome by remember { mutableStateOf(!prefs.welcomed) }
@@ -198,13 +201,13 @@ private fun App(initialSub: Sub?) {
                 Sub.UNITS -> ps.weather.ui.screens.UnitsScreen(prefs, back)
                 Sub.LANGUAGE -> ps.weather.ui.screens.LanguageScreen(back)
                 Sub.RAIN -> ps.weather.ui.screens.RainAmountsScreen(back)
-                Sub.SOLAR -> if (prefs.solar == null) ps.weather.ui.screens.SolarSetupScreen(prefs, city, onSaved = { sub = Sub.SOLAR }, onBack = back)
+                Sub.SOLAR -> if (saves >= 0 && prefs.solar == null) ps.weather.ui.screens.SolarSetupScreen(prefs, city, onSaved = { saves++; sub = Sub.SOLAR }, onBack = back)
                     else ps.weather.ui.screens.SolarScreen(city, prefs, onEdit = { sub = Sub.SOLAR_SETUP }, onBack = back)
-                Sub.SOLAR_SETUP -> ps.weather.ui.screens.SolarSetupScreen(prefs, city, onSaved = { sub = Sub.SOLAR }, onBack = { sub = if (prefs.solar != null) Sub.SOLAR else null })
+                Sub.SOLAR_SETUP -> ps.weather.ui.screens.SolarSetupScreen(prefs, city, onSaved = { saves++; sub = Sub.SOLAR }, onBack = { sub = if (prefs.solar != null) Sub.SOLAR else null })
                 Sub.SEASONS -> ps.weather.ui.screens.SeasonsScreen(city, back)
-                Sub.WELL -> if (prefs.well == null) ps.weather.ui.screens.WellSetupScreen(prefs, city, onSaved = { sub = Sub.WELL }, onBack = back)
+                Sub.WELL -> if (saves >= 0 && prefs.well == null) ps.weather.ui.screens.WellSetupScreen(prefs, city, onSaved = { saves++; sub = Sub.WELL }, onBack = back)
                     else ps.weather.ui.screens.WellScreen(city, prefs, onEdit = { sub = Sub.WELL_SETUP }, onBack = back)
-                Sub.WELL_SETUP -> ps.weather.ui.screens.WellSetupScreen(prefs, city, onSaved = { sub = Sub.WELL }, onBack = { sub = if (prefs.well != null) Sub.WELL else null })
+                Sub.WELL_SETUP -> ps.weather.ui.screens.WellSetupScreen(prefs, city, onSaved = { saves++; sub = Sub.WELL }, onBack = { sub = if (prefs.well != null) Sub.WELL else null })
                 Sub.SEA -> ps.weather.ui.screens.SeaScreen(city, prefs, back)
                 Sub.HISTORY -> ps.weather.ui.screens.HistoryScreen(city, back)
                 Sub.FAVORITES -> ps.weather.ui.screens.FavoritesScreen(prefs, onOpen = { sub = null; selectCity(it) }, onAdd = { sub = null; tab = Tab.CITIES }, onBack = back)
