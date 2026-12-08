@@ -26,6 +26,8 @@ import * as ADS from './ads.js';
 import * as W from './watan.js';
 import * as RA from './rain-amounts.js';
 import * as WU from './wunderground.js';
+import * as SOL from './solar.js';
+import * as SEA from './seasons.js';
 import { PALHUB_URL, parsePalhub } from './palhub.js';
 import { telegramConfigured, readChats } from './telegram.js';
 import { demoFetch } from './demo.js';
@@ -323,6 +325,40 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
         },
         fetchedAt: Date.now(), stale: false, cdnSeconds: 900,
       };
+    },
+
+    // «الطاقة الشمسية»: what 1 kW of panels makes at a place, by the way they face and tilt.
+    '/api/solar': async (q) => {
+      const c = weatherPlace(requirePlace(q));
+      const tilt = SOL.TILTS[q.get('tilt')] ?? SOL.TILTS.normal;
+      const facing = SOL.FACINGS[q.get('facing')] ? q.get('facing') : 's';
+      const r = await cache.get(`solar_${c.id}_${facing}_${tilt}`, 1800, costly(async () => {
+        const answers = await Promise.all(SOL.FACINGS[facing].map((az) => cache.json(SOL.solarUrl(c.lat, c.lon, tilt, az))));
+        return SOL.parseSolar(answers, c.lat, c.lon);
+      }));
+      return { ...r, data: { ...r.data, tilt, facing }, cdnSeconds: 900 };
+    },
+
+    // «المواسم الشعبية»: the folk calendar's winter seasons, with their normal and actual weather
+    // at the nearest city (the 30-year normal is kept for months; the recent days for hours).
+    '/api/seasons': async (q) => {
+      const p = requirePlace(q);
+      const city = String(p.id).startsWith('p') ? nearestCity(p.lat, p.lon).city : p;
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Hebron' });
+      const span = SEA.ranges(today);
+      const [normals, recent] = await Promise.all([
+        cache.get(`season_norm2_${city.id}`, 90 * 86400, costly(async () => {
+          const raw = await cache.json(SEA.archiveUrl(city.lat, city.lon, ...span.normals));
+          return { ...SEA.winterOnly(raw), scale: SEA.rainScale(raw, city.id) };
+        })),
+        cache.get(`season_recent_${city.id}_${today}`, 6 * 3600, costly(async () => {
+          const [a, f] = await Promise.all([cache.json(SEA.archiveUrl(city.lat, city.lon, ...span.recent)), cache.json(SEA.recentUrl(city.lat, city.lon))]);
+          return { a, f };
+        })),
+      ]);
+      const scale = normals.data.scale ?? 1;
+      const data = SEA.seasonsReport({ normals: SEA.parseDaily(normals.data), recent: SEA.parseDaily({ ...recent.data.a, scale }, recent.data.f), today });
+      return { data: { ...data, place: { id: city.id, name: city.name } }, fetchedAt: recent.fetchedAt, stale: recent.stale, cdnSeconds: 3600 };
     },
 
     '/api/air': async (q) => {

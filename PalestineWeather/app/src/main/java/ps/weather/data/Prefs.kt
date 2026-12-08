@@ -139,6 +139,11 @@ class Prefs(context: Context) {
         get() = sp.getString("farm", null)?.let { Farm.fromJson(it) }
         set(v) = sp.edit().apply { if (v == null) remove("farm") else putString("farm", v.toJson()) }.apply()
 
+    /** «الطاقة الشمسية»: the home's panels, on this phone only; null until set up. */
+    var solar: SolarSystem?
+        get() = sp.getString("solar", null)?.let { SolarSystem.fromJson(it) }
+        set(v) = sp.edit().apply { if (v == null) remove("solar") else putString("solar", v.toJson()) }.apply()
+
     /** The 7:00 morning notification. */
     var morningEnabled: Boolean
         get() = sp.getBoolean("morning", true)

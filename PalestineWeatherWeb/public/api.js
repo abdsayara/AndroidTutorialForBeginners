@@ -84,6 +84,9 @@ export const settings = {
   /** «مزرعتي»: {name, lat, lon, topo, crops: [{crop, system}]}, kept on this browser only; null until set up. */
   get farm() { return read('farm', null); },
   set farm(v) { write('farm', v); },
+  /** «الطاقة الشمسية»: {kw, facing, tilt, battery, price, place}, kept on this browser only; null until set up. */
+  get solar() { return read('solar', null); },
+  set solar(v) { write('solar', v); },
   /** As in the app: the 7:00 summary and «المطر قادم» on by default; prayer and currency off until chosen. */
   get morning() { return read('morning', true); },
   set morning(v) { write('morning', v); },

@@ -9,6 +9,8 @@ import { minutesText, rainNowcast, summarize, outlookText, arrivalWords, localCl
 import { wearAvatar } from './avatar.js';
 import { mountQibla } from './qibla.js';
 import { rainPage, loadRainHome } from './rain.js';
+import { solarPage, solarSetup, loadSolarHome } from './solar.js';
+import { seasonsPage, loadSeasonsHome } from './seasons.js';
 import { ACTIVITIES, HEALTH, LEVELS as ACT_LEVELS, RISKS, ratingDay, ratingLine } from './activities.js';
 
 // ---------------------------------------------------------------- helpers
@@ -466,6 +468,8 @@ ${nowcast}
     <section class="card nowcast radar" id="radar-card" hidden aria-live="polite" aria-label="المطر على الرادار"></section>
 ${outlook}
     <section class="card rn-home" id="rain-home" hidden aria-label="كميات الأمطار"></section>
+    <section class="card rn-home" id="seasons-home" hidden aria-label="المواسم الشعبية"></section>
+    <section class="card rn-home" id="solar-home" hidden aria-label="الطاقة الشمسية"></section>
 ${homeOrder().filter((id) => !hidden.has(id)).map((id) => sections[id]).join('\n')}
     <div class="center"><button class="link-btn" data-action="customize">${icon('edit', 16)} تخصيص الرئيسية</button></div>
     <section class="card customize" id="customize" hidden aria-label="تخصيص الرئيسية"></section>
@@ -584,6 +588,8 @@ async function home(el, ctx, cancelled) {
     loadBulletin(slot.querySelector('#bulletin'), cancelled);
     loadRoadsHome(slot.querySelector('#roads-home'), cancelled);
     loadRainHome(slot.querySelector('#rain-home'), cancelled);
+    loadSeasonsHome(slot.querySelector('#seasons-home'), ctx, cancelled);
+    loadSolarHome(slot.querySelector('#solar-home'), ctx, cancelled);
     markBell(el.querySelector('#bell'), cancelled);
     loadNewsHome(slot.querySelector('#news-home'), cancelled);
     loadSatTile(slot.querySelector('#sat-tile'), cancelled);
@@ -1004,6 +1010,8 @@ function more(el) {
   const items = [
     ['/farming', 'leaf', 'الزراعة'],
     ['/rain', 'drop', 'كميات الأمطار'],
+    ['/solar', 'sun', 'الطاقة الشمسية: إنتاج ألواحك'],
+    ['/seasons', 'calendar', 'المواسم الشعبية: المربعانية والسعود'],
     ['/hourly', 'clock', 'تفاصيل اليوم ساعة بساعة'],
     ['/prayer', 'moon', 'أوقات الصلاة والقبلة'],
     ['/alerts', 'bell', 'التنبيهات السابقة'],
@@ -1956,6 +1964,9 @@ export const views = {
   '/stations': stations,
   '/roads': roads,
   '/rain': rainPage,
+  '/solar': solarPage,
+  '/solar-setup': solarSetup,
+  '/seasons': seasonsPage,
   '/currency': currency,
   '/farm': farmView,
   '/farm-setup': farmSetup,
