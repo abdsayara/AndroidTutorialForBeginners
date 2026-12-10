@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -112,20 +114,7 @@ fun FarmingScreen(city: City, prefs: Prefs, onOpenFarm: () -> Unit, onBack: () -
                         }
                     }
 
-                    val rain3 = days.take(3).sumOf { it.precipSum }
-                    val sprayDay = days.take(4).firstOrNull { it.precipProbMax < 20 && it.windMax < 15 }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatTile(
-                            "الري",
-                            if (rain3 >= 5) "أجّل الري — ${ps.weather.data.Units.rainText(rain3)} متوقعة" else "الري مناسب — لا أمطار مؤثرة",
-                            Modifier.weight(1f),
-                        )
-                        StatTile(
-                            "الرش والمبيدات",
-                            sprayDay?.let { "مناسب ${relativeDayName(it.date)}" } ?: "رياح أو أمطار — انتظر",
-                            Modifier.weight(1f),
-                        )
-                    }
+                    FieldWork(city)
                 }
             }
         }
@@ -250,4 +239,26 @@ fun CurrencyToggle(prefs: Prefs) {
 @Composable
 fun NotifyCard(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card).padding(horizontal = 16.dp, vertical = 4.dp)) { content() }
+}
+
+/** Watering and spraying: the same reckoning as «مزرعتي» (the past week's rain and the soil too), from the API. */
+@Composable
+private fun FieldWork(city: City) {
+    val (load, _) = rememberLoad("fieldwork", city.id) { ps.weather.data.FarmRepository.fieldwork(city.lat, city.lon) }
+    val work = (load as? ps.weather.ui.components.Load.Ok)?.value ?: return
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+        work.forEach { w ->
+            Column(
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(Pw.Card).padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (w.key == "water") "الري" else "الرش والمبيدات", fontSize = 12.sp, color = Pw.Muted, modifier = Modifier.weight(1f))
+                    FarmTag(w.pill, w.status)
+                }
+                Text(w.headline, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Pw.Ink)
+                Text(w.whenText, fontSize = 12.sp, color = Pw.Muted)
+            }
+        }
+    }
 }

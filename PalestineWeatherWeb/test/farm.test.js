@@ -170,3 +170,16 @@ test('the week of rain before is read and weighed by its age', () => {
   assert.ok(f.rainWeek < 24 && f.rainWeek > 5);
   assert.equal(f.soil, 0.31);
 });
+
+test("the reporters' total for the latest low counts, where the model has too little", () => {
+  const plot = { name: '', topo: 'slope', crops: [{ crop: 'tomato', system: 'open_field' }] };
+  const fc = { ...hours(() => 14), rainPast24: 6, rainWeek: 3, rainWeekTotal: 8, soil: 0.2 };
+  const r = assess(fc, plot, null, { mm: 50, from: '2026-12-02', to: '2026-12-04', station: 'سلواد' });
+  const water = r.work.find((w) => w.key === 'water');
+  assert.equal(water.status, 'postpone');
+  assert.match(water.headline, /50 ملم في المنخفض الأخير/);
+  assert.equal(r.rain.spell.mm, 50);
+  // A spell more than a week old no longer counts.
+  const old = assess({ ...fc, rainPast24: 0 }, plot, null, { mm: 50, from: '2026-11-20', to: '2026-11-22', station: 'سلواد' });
+  assert.equal(old.rain.spell, null);
+});

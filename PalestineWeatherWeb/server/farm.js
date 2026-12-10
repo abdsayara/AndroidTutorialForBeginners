@@ -214,7 +214,9 @@ function fieldWork(hours, now, sys, found, topoId, wet) {
 
   let water;
   if (raining || past24 >= 5 || past24 + rain24 >= 6) {
-    const parts = [past24 >= 0.5 ? `سقط نحو ${fmtMm(past24)} ملم خلال 24 ساعة الماضية` : null, raining ? 'وتمطر الآن' : null, rain24 >= 0.5 ? `ويُتوقع نحو ${fmtMm(rain24)} ملم أخرى` : null].filter(Boolean);
+    // The whole low's total from the reporters when it is more than the last day's.
+    const fell = wet.spell && wet.spell.mm > past24 ? `سقط نحو ${Math.round(wet.spell.mm)} ملم في المنخفض الأخير` : past24 >= 0.5 ? `سقط نحو ${fmtMm(past24)} ملم خلال 24 ساعة الماضية` : null;
+    const parts = [fell, raining ? 'وتمطر الآن' : null, rain24 >= 0.5 ? `ويُتوقع نحو ${fmtMm(rain24)} ملم أخرى` : null].filter(Boolean);
     water = {
       status: 'postpone', when: dryAt ? `لا حاجة للري حتى ${dryAt} على الأقل، وافحص التربة أولاً` : 'حتى يجفّ سطح التربة',
       headline: `${parts.join('، ')}: الأرض مرويّة`,
@@ -224,7 +226,7 @@ function fieldWork(hours, now, sys, found, topoId, wet) {
     // Days of rain before: the root zone stays wet for days after the last drop.
     water = {
       status: 'postpone', when: 'لا حاجة للري في الأيام القادمة، وافحص التربة على عمق 10 سم قبل أي رية',
-      headline: wet.weekTotal >= 1 ? `سقط نحو ${Math.round(wet.weekTotal)} ملم خلال الأسبوع الماضي: التربة ما زالت رطبة` : 'التربة ما زالت رطبة في منطقة الجذور',
+      headline: wet.spell ? `سقط نحو ${Math.round(wet.spell.mm)} ملم في المنخفض الأخير: التربة ما زالت رطبة` : wet.weekTotal >= 1 ? `سقط نحو ${Math.round(wet.weekTotal)} ملم خلال الأسبوع الماضي: التربة ما زالت رطبة` : 'التربة ما زالت رطبة في منطقة الجذور',
       reasons: ['الري فوق تربة رطبة يهدر الماء ويخنق الجذور ويشجّع أمراض الجذور.'],
     };
   } else if (heavy || rain24 >= 8) water = { status: 'postpone', when: 'أوقف الري حتى ينتهي المطر ويجفّ سطح التربة', headline: `أمطار بنحو ${Math.round(rain24)} ملم خلال 24 ساعة تكفي الأرض`, reasons: [topoId === 'valley' ? 'أرضك منخفضة وتبقى رطبة مدة أطول بعد المطر.' : 'الري الإضافي الآن يهدر الماء ويقلّل تهوية الجذور.'] };
@@ -300,7 +302,11 @@ export function nearbyRain(obs, lat, lon, nowMs = Date.now()) {
   return { rain24h: mid(near.map((s) => s.rain24h)), rain1h: mid(near.map((s) => s.rain1h)), stations: near.length };
 }
 
-export function assess(fc, farm, observed = null) {
+/**
+ * @param spell the latest rain spell at the place from the reporters' stations ({mm, from, to, station}),
+ *   when it ended within the week: the models miss much of the hills' rain.
+ */
+export function assess(fc, farm, observed = null, spell = null) {
   const now = fc.now || fc.hours[0]?.time || '';
   const hours = fc.hours.slice(0, AHEAD);
   const topoId = farm.topo, topo = TOPO.get(topoId);
@@ -317,6 +323,13 @@ export function assess(fc, farm, observed = null) {
     fromStations: stationRain,
     week: fc.rainWeek ?? 0, weekTotal: fc.rainWeekTotal ?? 0, soil: fc.soil ?? null,
   };
+  const today = now.slice(0, 10);
+  const ago = spell ? Math.round((Date.parse(today) - Date.parse(spell.to ?? spell.from)) / 864e5) : null;
+  if (spell && ago != null && ago >= 0 && ago <= 7) {
+    wet.spell = { ...spell, ago };
+    wet.weekTotal = Math.max(wet.weekTotal, spell.mm);
+    wet.week = Math.max(wet.week, spell.mm * 0.8 ** ago);
+  }
   const lastWet = [...hours].reverse().find((h) => h.precip >= 0.3);
   wet.lastRain = lastWet?.time ?? (wet.raining || wet.past24 >= 2 ? now : null);
   const maxRainHour = Math.max(...hours.map((h) => h.precip));
@@ -391,7 +404,9 @@ export function assess(fc, farm, observed = null) {
 
   // Rainy weather that is not heavy enough to be a danger still changes the field work.
   if (!found.has('rain') && (wet.raining || wet.past24 + rain24 >= 3)) {
-    const fell = wet.past24 >= 0.5 ? `سقط نحو ${fmtMm(wet.past24)} ملم خلال 24 ساعة الماضية${wet.fromStations ? ' (بحسب أقرب محطات الرصد)' : ''}` : null;
+    const fell = wet.spell && wet.spell.ago <= 1 && wet.spell.mm > wet.past24
+      ? `سقط نحو ${Math.round(wet.spell.mm)} ملم منذ بداية المنخفض${wet.spell.station ? ` (محطة ${wet.spell.station})` : ''}`
+      : wet.past24 >= 0.5 ? `سقط نحو ${fmtMm(wet.past24)} ملم خلال 24 ساعة الماضية${wet.fromStations ? ' (بحسب أقرب محطات الرصد)' : ''}` : null;
     const coming = rain24 >= 0.5 ? `ويُتوقع نحو ${fmtMm(rain24)} ملم${rainSpan ? ` ${rainSpan}` : ' خلال 24 ساعة'}` : 'ولا مطر يُذكر في الساعات القادمة';
     hazards.push({ type: 'rain', level: 'warn', title: wet.raining ? 'تمطر الآن على أرضك' : 'أجواء ماطرة على أرضك', text: `${[fell, coming].filter(Boolean).join('، ')}. لا حاجة للري، وأجّل الرش والتسميد.` });
   }
@@ -431,7 +446,7 @@ export function assess(fc, farm, observed = null) {
     curve,
     crops,
     work: fieldWork(hours, now, farm.crops[0]?.system ?? 'open_field', found, topoId, wet),
-    rain: { past24: Math.round(wet.past24 * 10) / 10, next24: Math.round(rain24 * 10) / 10, raining: wet.raining, fromStations: wet.fromStations },
+    rain: { past24: Math.round(wet.past24 * 10) / 10, next24: Math.round(rain24 * 10) / 10, raining: wet.raining, fromStations: wet.fromStations, spell: wet.spell ? { mm: Math.round(wet.spell.mm), from: wet.spell.from, to: wet.spell.to } : null },
     notify,
   };
 }

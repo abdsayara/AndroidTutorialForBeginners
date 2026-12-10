@@ -83,6 +83,17 @@ object FarmRepository {
         )
     }
 
+    /** «الزراعة»'s watering and spraying at a place with no farm set up (the past week's rain and the soil too). */
+    suspend fun fieldwork(lat: Double, lon: Double): Fetched<List<FarmWork>> {
+        val la = "%.2f".format(java.util.Locale.US, lat)
+        val lo = "%.2f".format(java.util.Locale.US, lon)
+        return Http.get("$API/fieldwork?lat=$la&lon=$lo", "fieldwork_${la}_$lo").map { body ->
+            JSONObject(body).getJSONObject("data").getJSONArray("work")
+                .list { FarmWork(it.getString("key"), it.getString("title"), it.getString("status"), it.getString("pill"), it.getString("headline"), it.getString("when")) }
+                .filter { it.key == "water" || it.key == "spray" }
+        }
+    }
+
     suspend fun report(farm: Farm): Fetched<FarmReport> = Http.get("$API/farm?${farm.query()}", "farm").map { body ->
         val d = JSONObject(body).getJSONObject("data")
         FarmReport(

@@ -971,8 +971,6 @@ async function farming(el, ctx, cancelled) {
     const days = fc.days;
     const rain = days.slice(1).find((d) => d.precipProbMax >= 60);
     const frost = days.find((d) => d.min <= 3);
-    const rain3 = days.slice(0, 3).reduce((s, d) => s + d.precipSum, 0);
-    const spray = days.slice(0, 4).find((d) => d.precipProbMax < 20 && d.windMax < 15);
     return `<div class="page" style="max-width:none">
       ${rain || frost ? `<div class="notice">${icon('bell', 24)}<div>
         ${rain ? `<div class="bold">أمطار متوقعة ${F.relativeDay(rain.date)}</div><div class="small">احتمال ${rain.precipProbMax}% — أنجز أعمالك الحقلية وغطِّ المحاصيل قبلها.</div>` : ''}
@@ -987,17 +985,29 @@ async function farming(el, ctx, cancelled) {
           return `<div class="s-${kind}" style="background:${bg};color:${fg}">${F.relativeDay(d.date)}<b>${label}</b></div>`;
         }).join('')}</div>
       </section>
-      <div class="grid2">
-        <div class="tile"><div class="label">الري</div><div class="value" style="font-size:15px">${rain3 >= 5 ? `أجّل الري — ${F.rain(rain3)} متوقعة` : 'الري مناسب — لا أمطار مؤثرة'}</div></div>
-        <div class="tile"><div class="label">الرش والمبيدات</div><div class="value" style="font-size:15px">${spray ? `مناسب ${F.relativeDay(spray.date)}` : 'رياح أو أمطار — انتظر'}</div></div>
+      <div class="grid2" id="fieldwork">
+        <div class="tile"><div class="label">الري</div><div class="value" style="font-size:15px">…</div></div>
+        <div class="tile"><div class="label">الرش والمبيدات</div><div class="value" style="font-size:15px">…</div></div>
       </div>
     </div>`;
-  }, cancelled);
+  }, cancelled).then(() => fieldwork(el.querySelector('#fieldwork'), ctx, cancelled));
   run();
   return actions(el, { retry: run });
 }
 
-/** Every notification switch on one page of its own. */
+/** «الزراعة»'s watering and spraying tiles: the same reckoning as «مزرعتي» (the past week's rain and the soil too). */
+async function fieldwork(box, ctx, cancelled) {
+  if (!box) return;
+  try {
+    const r = await api(`/api/fieldwork?${ctx.placeQuery()}`);
+    if (cancelled()) return;
+    box.innerHTML = r.data.work.filter((w) => w.key === 'water' || w.key === 'spray').map((w) => `<div class="tile">
+      <div class="row"><div class="label grow">${w.key === 'water' ? 'الري' : 'الرش والمبيدات'}</div>${tag(w.status, w.pill)}</div>
+      <div class="value" style="font-size:15px">${esc(w.headline)}</div><div class="muted tiny">${esc(w.when)}</div></div>`).join('');
+  } catch { box.hidden = true; }
+}
+
+/** Every notification switch on one page of its own.
 function notifications(el) {
   el.innerHTML = `<div class="page">${header('الإشعارات', 'اختر ما يصلك من تنبيهات', { back: true })}<div id="settings">${alertSettings()}</div></div>`;
   const redrawSettings = () => { el.querySelector('#settings').innerHTML = alertSettings(); };

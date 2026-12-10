@@ -79,7 +79,7 @@ private val TOPO_SHORT = mapOf("valley" to "وادٍ", "plain" to "سهل", "slo
 
 /** A small status pill, with fixed colours that read on every sky. */
 @Composable
-private fun FarmTag(text: String, kind: String) {
+internal fun FarmTag(text: String, kind: String) {
     val (bg, fg) = when (kind) {
         "risk", "postpone", "bad" -> Color(0xFFFFD9D2) to Color(0xFF8C1D0E)
         "watch", "caution", "warn" -> Color(0xFFFFE9C2) to Color(0xFF5C3800)

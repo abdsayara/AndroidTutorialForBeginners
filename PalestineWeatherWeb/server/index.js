@@ -226,6 +226,23 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     if (!budget.take()) throw new HttpError(429, 'busy, try again shortly');
     return load();
   };
+  // A farm's next day and a half: the forecast at its height, the nearest IMS stations' rain, and the
+  // reporters' total for the latest spell (the models miss much of the hills' rain).
+  const fieldReport = async (q, farm) => {
+    const c = weatherPlace(requirePlace(q));
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Hebron' });
+    const [r, height, amounts] = await Promise.all([
+      cache.get(`farm2_${c.id}`, 1800, costly(async () => FARM.parseFarmHours(await cache.json(FARM.farmUrl(c.lat, c.lon))))),
+      elevationAt(requirePlace(q)),
+      cache.get('rain_amounts', 900, async () => RA.parseRainSheet(await cache.text(RA.SHEET_CSV_URL), RA.placeIndex(await placesList()))).catch(() => null),
+    ]);
+    const observed = await Promise.race([
+      imsObservations().then((o) => FARM.nearbyRain(o, c.lat, c.lon)).catch(() => null),
+      new Promise((ok) => setTimeout(() => ok(null), 4000)),
+    ]);
+    const spell = WEL.spellsAt(amounts?.data?.events, new Map(), c.lat, c.lon, today).filter((x) => x.station).at(-1) ?? null;
+    return { ...r, data: FARM.assess(FARM.atHeight(r.data, height), farm, observed, spell) };
+  };
   // Villages, towns and cities ship with the site (scripts/build-places.py, from lists of Arab towns and villages):
   // the live Overpass servers proved too unreliable to depend on.
   const fetchPlaces = async () => JSON.parse(await readFile(new URL('./data/places.json', import.meta.url), 'utf8'));
@@ -672,22 +689,18 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     '/api/farm-catalog': async () => ({ data: FARM.catalog(), cdnSeconds: 86400 }),
 
     '/api/farm': async (q) => {
-      const c = weatherPlace(requirePlace(q));
       const topo = q.get('topo');
       if (!FARM.isTopo(topo)) throw new HttpError(400, 'unknown land type');
       const crops = FARM.parseCrops(q.get('crops'));
       if (!crops.length) throw new HttpError(400, 'no known crops');
       const name = String(q.get('name') ?? '').replace(/[<>]/g, '').slice(0, 40);
-      const [r, height] = await Promise.all([
-        cache.get(`farm2_${c.id}`, 1800, costly(async () => FARM.parseFarmHours(await cache.json(FARM.farmUrl(c.lat, c.lon))))),
-        elevationAt(requirePlace(q)),
-      ]);
-      // The nearest IMS stations' rain, when their readings come within a few seconds.
-      const observed = await Promise.race([
-        imsObservations().then((o) => FARM.nearbyRain(o, c.lat, c.lon)).catch(() => null),
-        new Promise((ok) => setTimeout(() => ok(null), 4000)),
-      ]);
-      return { ...r, data: FARM.assess(FARM.atHeight(r.data, height), { name, topo, crops }, observed) };
+      return fieldReport(q, { name, topo, crops });
+    },
+
+    // «الزراعة»: watering and spraying at a place with no farm set up, worked out as for a farm on a slope.
+    '/api/fieldwork': async (q) => {
+      const r = await fieldReport(q, { name: '', topo: 'slope', crops: [{ crop: 'tomato', system: 'open_field' }] });
+      return { ...r, data: { work: r.data.work, rain: r.data.rain } };
     },
 
     '/api/report': async (q) => {

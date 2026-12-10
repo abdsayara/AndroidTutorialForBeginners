@@ -2200,6 +2200,9 @@ export default {
 "أمطار الأسبوع الماضي": "Last week's rain",
 "ما زالت في التربة": "is still in the soil",
 "في التربة رطوبة تكفي جزءاً من حاجة الأرض": "The soil holds enough moisture for part of the land's needs",
+"ملم في المنخفض الأخير: التربة ما زالت رطبة": "mm in the last low: the soil is still wet",
+"ملم في المنخفض الأخير": "mm in the last low",
+"ملم منذ بداية المنخفض": "mm since the low began",
 "اللغة": "Language",
 "English": "English",
 "ستُعرض الواجهة بالإنجليزية. أسماء الأماكن والأخبار تبقى كما هي": "The interface will be in English. Place names and news stay as they are"
