@@ -210,6 +210,7 @@ private fun App(initialSub: Sub?) {
                 Sub.WELL_SETUP -> ps.weather.ui.screens.WellSetupScreen(prefs, city, onSaved = { saves++; sub = Sub.WELL }, onBack = { sub = if (prefs.well != null) Sub.WELL else null })
                 Sub.SEA -> ps.weather.ui.screens.SeaScreen(city, prefs, back)
                 Sub.HISTORY -> ps.weather.ui.screens.HistoryScreen(city, back)
+                Sub.BEES -> ps.weather.ui.screens.BeesScreen(city, back)
                 Sub.FAVORITES -> ps.weather.ui.screens.FavoritesScreen(prefs, onOpen = { sub = null; selectCity(it) }, onAdd = { sub = null; tab = Tab.CITIES }, onBack = back)
                 Sub.FARMING -> FarmingScreen(city, prefs, onOpenFarm = { sub = if (prefs.farm != null) Sub.FARM else Sub.FARM_SETUP }, onBack = back)
                 Sub.FARM -> FarmScreen(prefs, onEdit = { sub = Sub.FARM_SETUP }, onBack = { sub = Sub.FARMING })

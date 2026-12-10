@@ -82,7 +82,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class Sub { RAIN, SOLAR, SOLAR_SETUP, SEASONS, WELL, WELL_SETUP, SEA, HISTORY, LANGUAGE, UNITS, FAVORITES, NOTIFICATIONS, FARMING, FARM, FARM_SETUP, HOURLY, PRAYER, ALERTS, REPORTS, REPORT, STATIONS, CURRENCY, SATELLITE, WEATHER_MAPS, ABOUT, DIRECTORY, PLACE }
+enum class Sub { RAIN, BEES, SOLAR, SOLAR_SETUP, SEASONS, WELL, WELL_SETUP, SEA, HISTORY, LANGUAGE, UNITS, FAVORITES, NOTIFICATIONS, FARMING, FARM, FARM_SETUP, HOURLY, PRAYER, ALERTS, REPORTS, REPORT, STATIONS, CURRENCY, SATELLITE, WEATHER_MAPS, ABOUT, DIRECTORY, PLACE }
 
 // ---------------------------------------------------------------- "More" hub
 
@@ -109,6 +109,7 @@ fun MoreScreen(prefs: Prefs, city: City, onOpen: (Sub) -> Unit) {
             Tile(Sub.SOLAR, PwIcons.Sun, Amber, "الطاقة الشمسية", "إنتاج ألواحك"),
             Tile(Sub.WELL, PwIcons.Drop, Blue, "بئري", "حصاد المطر"),
             Tile(Sub.FARMING, PwIcons.Leaf, Green, "الزراعة", "مزرعتي ونصائح"),
+            Tile(Sub.BEES, PwIcons.Leaf, Amber, "النحّال", "طيران النحل والمراعي", newId = "bees"),
             Tile(Sub.SEA, PwIcons.Sea, Blue, "البحر", "الموج والرياح"),
             Tile(Sub.SEASONS, PwIcons.Calendar, Amber, "المواسم الشعبية", "المربعانية والسعود"),
             Tile(Sub.PRAYER, PwIcons.Moon, Violet, "الصلاة", "الأوقات والقبلة"),
