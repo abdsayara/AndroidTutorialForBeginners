@@ -76,13 +76,15 @@ fun rainWatchText(w: RainWatch?, nowMs: Long = System.currentTimeMillis()): Stri
             // At a front's tail light rain comes and goes on the radar: said as such, with what follows.
             val lead = if (w.tail) "زخات خفيفة متقطعة في منطقتك الآن" else "أمطار $kind تهطل الآن في منطقتك"
             when {
+                w.nextMinutes > 0 && w.nextWeak -> "$lead، وقد تصل أمطار أخرى ${arrivalWords(w.nextMinutes, w.nextEta)} باحتمال ضعيف"
                 w.nextMinutes > 0 -> "$lead، وأمطار أخرى في الطريق ${arrivalWords(w.nextMinutes, w.nextEta)}"
                 w.clears > 0 && !w.tail -> "$lead، وتنحسر ${arrivalWords(w.clears, null)}"
                 else -> lead
             }
         }
         // What it is like now, then what comes: never how long ago it rained.
-        "soon" -> (if (w.lull) "هدوء مؤقت بين الزخات في منطقتك" else "لا مطر الآن في منطقتك") + "، وأمطار $kind تقترب ${arrivalWords(w.minutes, w.eta)}"
+        // Rain that has been dying out on its way here: a weak chance, not a promise.
+        "soon" -> if (w.weak) (if (w.lull) "هدوء مؤقت بين الزخات في منطقتك" else "لا مطر الآن في منطقتك") + "، وأمطار $kind قريبة تضعف وقد تتلاشى قبل وصولها (احتمال ضعيف)" else (if (w.lull) "هدوء مؤقت بين الزخات في منطقتك" else "لا مطر الآن في منطقتك") + "، وأمطار $kind تقترب ${arrivalWords(w.minutes, w.eta)}"
         else -> null
     }
 }

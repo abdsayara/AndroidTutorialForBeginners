@@ -737,7 +737,7 @@ function radarCard(w) {
   return `
     <div class="row">${icon('drop', 20)}<strong class="grow">${esc(title)}</strong></div>
     <div class="small muted">${esc(move)}من صور الرادار · تتحدّث كل 5 دقائق</div>
-    ${near.length ? `<div class="radar-eta">${near.map((r) => `<span><b>${esc(r.name)}</b> ${esc(when(r))}</span>`).join('')}</div>` : ''}`;
+    ${near.length ? `<div class="radar-eta">${near.map((r) => `<span><b>${esc(r.name)}</b> ${esc(when(r))}${r.weak ? ' · احتمال ضعيف' : ''}</span>`).join('')}</div>` : ''}`;
 }
 
 // ---------------------------------------------------------------- hourly

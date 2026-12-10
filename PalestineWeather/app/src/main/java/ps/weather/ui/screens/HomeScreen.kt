@@ -818,6 +818,7 @@ internal fun RadarCard(w: ps.weather.data.RainWatch) {
                     androidx.compose.ui.text.buildAnnotatedString {
                         withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(r.name) }
                         append(" $whenText")
+                        if (r.weak) append(" · احتمال ضعيف")
                     },
                     fontSize = 12.sp,
                     modifier = Modifier.clip(RoundedCornerShape(50)).background(Pw.Muted.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),

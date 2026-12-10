@@ -219,6 +219,13 @@ export function assess(frames, places, now = Date.now()) {
     if (now1.state !== 'now') now1 = tail(latest, recent, p, now1) ?? now1;
     // Rain on its way to a place it rained on a little earlier: a break between showers.
     if (now1.state === 'soon' && frames.some((f) => f !== latest && wetAt(f, p))) now1 = { ...now1, lull: true };
+    // Rain that has been dying out on its way, or that has kept vanishing before reaching this place
+    // over the last hour or two: not said to be coming, or said with a weak chance.
+    if (velocity && now1.state === 'soon') now1 = fading(frames, p, velocity, now1);
+    if (velocity && now1.next) {
+      const n = fading(frames, p, velocity, { state: 'soon', ...now1.next });
+      now1 = n.state === 'soon' ? { ...now1, next: { ...now1.next, ...(n.weak ? { weak: true } : {}) } } : (({ next, ...rest }) => rest)(now1);
+    }
     if (now1.state === 'none' || now1.tail || earlier === latest) { results[p.id] = withEta(now1, latest.time); continue; }
     // The same rain ten minutes earlier: here already, or on its way (a little further out).
     const before = rainAt(earlier.frame, p.lat, p.lon, velocity, LEAD_MINUTES + gap + 5);
@@ -227,6 +234,70 @@ export function assess(frames, places, now = Date.now()) {
   const out = { at: new Date(latest.time).toISOString(), results };
   if (velocity) out.motion = movement(velocity, kmPerPixel(latest.frame.width));
   return out;
+}
+
+// ---------------------------------------------------------------- rain that dies out on the way
+
+/** How much the approaching rain may shrink, as a share of what it was, before it counts as fading. */
+const FADE_RATIO = 0.6;
+/** Rain that headed here over the last two hours and arrived less often than this: it tends to die out on the way. */
+const ARRIVE_SHARE = 0.34;
+
+/**
+ * Rain seen on its way to a place ({state: 'soon', minutes}), checked against the last hour or two:
+ *  - its own trend: the same rain followed back along its track half an hour and an hour ago, and
+ *    shrinking since (smaller, or lighter), carried forward to when it would arrive;
+ *  - the place's record: rain that headed this way earlier in the pictures and whether it got here.
+ * Both against it: the rain is said not to be coming ('none', `faded`). One of them: it stays, with
+ * `weak` (a low chance it gets here).
+ */
+export function fading(frames, p, velocity, r) {
+  const latest = frames.at(-1);
+  const km = kmPerPixel(latest.frame.width);
+  const at = (f) => toPixel(p.lat, p.lon, f.frame.width, f.frame.height);
+  const disc = (f, x, y, rKm) => around(f.frame, x, y, rKm / km);
+  const t = r.minutes;
+
+  // Its own trend.
+  const P = at(latest);
+  const ux = P.x - velocity.vx * t, uy = P.y - velocity.vy * t;
+  const nowUp = disc(latest, ux, uy, UPWIND_KM);
+  let dying = false, gone = false;
+  for (const back of [60, 30]) {
+    const f = nearest(frames, latest.time - back * 60_000);
+    const age = (latest.time - f.time) / 60_000;
+    if (age < back - 10) continue;
+    const then = disc(f, ux - velocity.vx * age, uy - velocity.vy * age, UPWIND_KM);
+    if (then.cover < COVER) continue;
+    const ratio = nowUp.cover / then.cover;
+    const lighter = nowUp.level < then.level;
+    if (ratio < FADE_RATIO || (lighter && ratio < 0.9)) {
+      dying = true;
+      // Shrinking at the same pace until it arrives: what is left of it then.
+      if (nowUp.cover * ratio ** (t / age) < DRY) gone = true;
+    }
+    break;
+  }
+
+  // The place's record: each earlier picture with rain heading here, and whether it arrived.
+  let tries = 0, arrived = 0;
+  for (const a of frames) {
+    for (const tau of [15, 30, 45, 60]) {
+      const due = a.time + tau * 60_000;
+      if (due > latest.time) break;
+      const b = nearest(frames, due);
+      if (Math.abs(b.time - due) > 4 * 60_000 || b === a) continue;
+      const pa = at(a), pb = at(b);
+      if (disc(a, pa.x - velocity.vx * tau, pa.y - velocity.vy * tau, UPWIND_KM).cover < COVER) continue;
+      tries++;
+      if (disc(b, pb.x, pb.y, HERE_KM + 2).cover >= COVER / 2) arrived++;
+    }
+  }
+  const vanishes = tries >= 3 && arrived / tries < ARRIVE_SHARE;
+
+  if ((dying && vanishes) || gone) return { state: 'none', faded: true };
+  if (dying || vanishes) return { ...r, weak: true };
+  return r;
 }
 
 /**

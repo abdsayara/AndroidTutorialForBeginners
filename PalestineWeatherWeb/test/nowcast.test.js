@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
 import { decodePng } from '../server/png.js';
 import {
-  rainLevel, toPixel, kmPerPixel, motion, rainAt, assess, parseUnsettled, isUnsettledHours, unsettledUrl,
+  rainLevel, toPixel, kmPerPixel, motion, rainAt, assess, parseUnsettled, isUnsettledHours, unsettledUrl, fading,
 } from '../server/nowcast.js';
 import { RADAR_BBOX } from '../server/imagery.js';
 import { CITIES } from '../server/cities.js';
@@ -304,4 +304,50 @@ test('rain on its way to a place it rained on a little earlier is a break betwee
   assert.equal(r.lull, true);
   // Without the earlier shower it is plain rain on its way.
   assert.equal(assess([{ ...frames[0], frame: band(60) }, frames[1], frames[2]], [p], T + MIN).results.x.lull, undefined);
+});
+
+// ---------------------------------------------------------------- rain dying out on its way
+
+/** A picture of square rain cells ({x, y, r, keep, level}) where only `keep` of the pixels are wet. */
+function cells(list) {
+  const map = new Uint8Array(SIZE * SIZE);
+  for (const { x: cx, y: cy = 150, r = 15, keep = 1, level = 2, until = SIZE } of list) {
+    for (let y = Math.max(0, cy - r); y < Math.min(SIZE, cy + r); y++)
+      for (let x = Math.max(0, Math.round(cx - r)); x < Math.min(until, SIZE, cx + r); x++)
+        if (((x * 3 + y * 7) % 10) < keep * 10) map[y * SIZE + x] = level;
+  }
+  return { width: SIZE, height: SIZE, map };
+}
+const V = { vx: 1.5, vy: 0 };
+const tl = (mins, list) => ({ time: T + mins * MIN, frame: cells(list) });
+
+test('steady rain on its way stays «soon» with no doubt about it', () => {
+  const p = at(150, 150);
+  const frames = [-60, -30, -10, 0].map((m) => tl(m, [{ x: 105 + 1.5 * m }]));
+  assert.deepEqual(fading(frames, p, V, { state: 'soon', minutes: 30, level: 2 }), { state: 'soon', minutes: 30, level: 2 });
+});
+
+test('rain that has been shrinking on its way is said with a weak chance', () => {
+  const p = at(150, 150);
+  const keep = { '-60': 1, '-30': 0.8, '-10': 0.6, 0: 0.5 };
+  const frames = [-60, -30, -10, 0].map((m) => tl(m, [{ x: 105 + 1.5 * m, keep: keep[m] }]));
+  const r = fading(frames, p, V, { state: 'soon', minutes: 30, level: 2 });
+  assert.equal(r.state, 'soon');
+  assert.equal(r.weak, true);
+});
+
+test('rain that keeps vanishing before it reaches a place: weak alone, not coming once it also shrinks', () => {
+  const p = at(150, 150);
+  const mins = [-120, -105, -90, -75, -60, -45, -30, -20, -15, -10, -5, 0];
+  // Cells 45 px apart drifting east, every one dying out at x = 125, before the place at 150; the
+  // one 30 minutes away now (k = 0) keeps its size, or has been shrinking over the last half hour.
+  const band = (m, keepNow) => [-1, 0, 1, 2, 3, 4, 5].map((k) => ({
+    x: 105 + 1.5 * m - 45 * k, until: 125, keep: k === 0 && m >= -30 ? (m === 0 ? keepNow : (1 + keepNow) / 2) : 1,
+  }));
+  const steady = mins.map((m) => tl(m, band(m, 0.9)));
+  const r1 = fading(steady, p, V, { state: 'soon', minutes: 30, level: 2 });
+  assert.equal(r1.state, 'soon');
+  assert.equal(r1.weak, true);
+  const shrinking = mins.map((m) => tl(m, band(m, 0.4)));
+  assert.deepEqual(fading(shrinking, p, V, { state: 'soon', minutes: 30, level: 2 }), { state: 'none', faded: true });
 });

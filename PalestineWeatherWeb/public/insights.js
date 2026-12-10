@@ -72,12 +72,15 @@ export function rainWatchText(r, now = Date.now()) {
   if (r.state === 'now') {
     // At a front's tail light rain comes and goes on the radar: said as such, with what follows.
     const lead = r.tail ? 'زخات خفيفة متقطعة في منطقتك الآن' : `أمطار ${kind} تهطل الآن في منطقتك`;
-    if (r.next) return `${lead}، وأمطار أخرى في الطريق ${arrivalWords(r.next)}`;
+    if (r.next) return r.next.weak ? `${lead}، وقد تصل أمطار أخرى ${arrivalWords(r.next)} باحتمال ضعيف` : `${lead}، وأمطار أخرى في الطريق ${arrivalWords(r.next)}`;
     if (r.clears && !r.tail) return `${lead}، وتنحسر ${arrivalWords({ minutes: r.clears })}`;
     return lead;
   }
   // What it is like now, then what comes: never how long ago it rained.
-  if (r.state === 'soon') return `${r.lull ? 'هدوء مؤقت بين الزخات في منطقتك' : 'لا مطر الآن في منطقتك'}، وأمطار ${kind} تقترب ${arrivalWords(r)}`;
+  const calm = r.lull ? 'هدوء مؤقت بين الزخات في منطقتك' : 'لا مطر الآن في منطقتك';
+  // Rain that has been dying out on its way here: a weak chance, not a promise.
+  if (r.state === 'soon' && r.weak) return `${calm}، وأمطار ${kind} قريبة تضعف وقد تتلاشى قبل وصولها (احتمال ضعيف)`;
+  if (r.state === 'soon') return `${calm}، وأمطار ${kind} تقترب ${arrivalWords(r)}`;
   return null;
 }
 

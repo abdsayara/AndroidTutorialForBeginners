@@ -189,11 +189,14 @@ data class RainWatch(
     val nextEta: Instant? = null,
     /** Rain on its way to a place it rained on a little earlier: a break between showers. */
     val lull: Boolean = false,
+    /** Rain on its way that has been dying out (or keeps vanishing before it gets here): a weak chance. */
+    val weak: Boolean = false,
+    val nextWeak: Boolean = false,
 ) {
     val wet: Boolean get() = state == "now" || state == "soon"
 }
 
-data class NearbyRain(val name: String, val state: String, val minutes: Int, val eta: Instant?) {
+data class NearbyRain(val name: String, val state: String, val minutes: Int, val eta: Instant?, val weak: Boolean = false) {
     val wet: Boolean get() = state == "now" || state == "soon"
 }
 
@@ -210,10 +213,11 @@ object RainWatchRepository {
             d.optString("state"), d.optInt("minutes"), d.optInt("level"), d.instant("at"), d.instant("eta"),
             m?.optString("from")?.takeIf { it.isNotBlank() }, m?.optInt("speed") ?: 0,
             if (near == null) emptyList() else List(near.length()) { i ->
-                near.getJSONObject(i).let { NearbyRain(it.optString("name"), it.optString("state"), it.optInt("minutes"), it.instant("eta")) }
+                near.getJSONObject(i).let { NearbyRain(it.optString("name"), it.optString("state"), it.optInt("minutes"), it.instant("eta"), it.optBoolean("weak")) }
             },
             tail = d.optBoolean("tail"), clears = d.optInt("clears"), lull = d.optBoolean("lull"),
             nextMinutes = d.optJSONObject("next")?.optInt("minutes") ?: 0, nextEta = d.optJSONObject("next")?.instant("eta"),
+            weak = d.optBoolean("weak"), nextWeak = d.optJSONObject("next")?.optBoolean("weak") ?: false,
         )
     }.getOrNull()
 }

@@ -57,7 +57,7 @@ class RainSoonWorker(context: Context, params: WorkerParameters) : CoroutineWork
         // «المطر قادم» comes only from the radar: rain seen moving towards the place, not a model's guess.
         val w = RainWatchRepository.watch(place.lat, place.lon) ?: return Result.success()
         val fresh = w.at?.let { java.time.Duration.between(it, java.time.Instant.now()).toMinutes() <= 30 } ?: false
-        val startsSoon = fresh && w.state == "soon" && !w.tail && w.minutes in 1..60
+        val startsSoon = fresh && w.state == "soon" && !w.tail && !w.weak && w.minutes in 1..60
         // One warning per shower: not again within 3 hours of the last one.
         val quiet = System.currentTimeMillis() - prefs.lastRainSoonAt > 3 * 3600 * 1000L
         if (startsSoon && quiet) {

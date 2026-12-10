@@ -197,7 +197,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   const radarMap = async (file) => {
     if (!radarMaps.has(file)) {
       radarMaps.set(file, NC.radarLevels(await radarFrame(file)));
-      while (radarMaps.size > 12) radarMaps.delete(radarMaps.keys().next().value);
+      while (radarMaps.size > 16) radarMaps.delete(radarMaps.keys().next().value);
     }
     return radarMaps.get(file);
   };
@@ -214,8 +214,9 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     if (!list.length) return NC.assess([], places);
     const last = list.at(-1);
     const near = (ms) => list.reduce((a, b) => (Math.abs(b.ms - ms) < Math.abs(a.ms - ms) ? b : a));
-    // Half an hour back (the movement), ten minutes (the check), and every picture of the last twenty (light rain flickers).
-    const picked = [...new Set([30, 20, 15, 10, 5, 0].map((m) => near(last.ms - m * 60_000)))];
+    // Half an hour back (the movement), ten minutes (the check), every picture of the last twenty (light rain
+    // flickers), and every quarter hour back to two hours (whether rain dies out on its way here).
+    const picked = [...new Set([120, 105, 90, 75, 60, 45, 30, 20, 15, 10, 5, 0].map((m) => near(last.ms - m * 60_000)))];
     const frames = [];
     for (const f of picked) frames.push({ time: f.ms, frame: await radarMap(f.file) });
     return NC.assess(frames, places);
