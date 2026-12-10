@@ -363,13 +363,38 @@ private val SWIM = mapOf(
     "yes" to "البحر هادئ ومناسب للسباحة.",
 )
 
+/** The page as a picture to share: the sea's state, wave, wind and water, and the best time to go out. */
+private fun seaShare(s: Sea): ps.weather.ui.PageShare {
+    val (title, line) = headline(s)
+    val b = s.best
+    val best = b?.let {
+        val day = if (it.date == s.days.firstOrNull()?.date) "اليوم" else relativeDayName(LocalDate.parse(it.date))
+        "$day أفضل نافذة: ${hm(it.from)} – ${hm(it.to)}."
+    }
+    return ps.weather.ui.PageShare(
+        kind = "البحر", title = s.spot.name, sub = ps.weather.ui.shareDate(), headline = "🌊 $title",
+        tiles = listOf(
+            ps.weather.ui.ShareTile("الموج", "${mm1(s.now.wave)} م"),
+            ps.weather.ui.ShareTile("الرياح", "${s.now.wind ?: "—"} كم/س"),
+            ps.weather.ui.ShareTile("الماء", s.now.sst?.let { "${it.roundToInt()}°" } ?: "—"),
+        ),
+        text = listOfNotNull(line, best).joinToString("\n"), footer = "الموج والرياح لكل شاطئ",
+        colors = ps.weather.ui.PageShare.SEA, path = "sea",
+        message = "البحر في ${s.spot.name}: $title، موج ${mm1(s.now.wave)} م ورياح ${s.now.wind ?: "—"} كم/س" + (s.now.sst?.let { "، الماء ${it.roundToInt()}°" } ?: "") + " — طقس الوطن",
+    )
+}
+
 @Composable
 fun SeaScreen(city: City, prefs: Prefs, onBack: () -> Unit) {
     var spot by rememberSaveable { mutableStateOf(prefs.seaSpot) }
     val (load, refresh) = rememberLoad(city.id, spot) { WellsSeaRepository.sea(spot, city.lat, city.lon) }
     PullRefresh(load, refresh) {
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item { ScreenHeader("البحر", "الموج والرياح وحرارة الماء", onBack) }
+            item {
+                ScreenHeader("البحر", "الموج والرياح وحرارة الماء", onBack) {
+                    ps.weather.ui.PageShareButton { (load as? Load.Ok)?.value?.let { seaShare(it) } }
+                }
+            }
             item { LoadBox(load, refresh) { s -> SeaBody(s, prefs) { spot = it; prefs.seaSpot = it } } }
         }
     }

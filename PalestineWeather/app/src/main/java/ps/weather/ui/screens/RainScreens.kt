@@ -70,6 +70,24 @@ private fun mmText(v: Double) = "${v.roundToInt()} ملم"
 private fun average(xs: List<RainStation>) = if (xs.isEmpty()) 0 else (xs.sumOf { it.mm } / xs.size).roundToInt()
 private val Ink = Color(0xFF12241B)
 
+/** The page as a picture to share: the spell shown (or the season's sums), its highest totals and the average. */
+private fun rainShare(d: RainAmounts, season: Boolean, spell: Int): ps.weather.ui.PageShare? {
+    if (d.events.isEmpty()) return null
+    val list = (if (season) d.season else d.events.getOrElse(spell) { d.events.first() }.stations).sortedByDescending { it.mm }
+    val top = list.firstOrNull() ?: return null
+    val label = d.events.getOrElse(spell) { d.events.first() }.label
+    val title = if (season) "مجموع الموسم" else if (label.startsWith("منخفض")) label else "منخفض $label"
+    val tiles = list.drop(1).take(2).map { ps.weather.ui.ShareTile(it.name, "${it.mm.roundToInt()}") } +
+        ps.weather.ui.ShareTile("المعدل", "${average(list)}")
+    return ps.weather.ui.PageShare(
+        kind = "كميات الأمطار", title = title, sub = "${list.size} محطة",
+        big = "${top.mm.roundToInt()}", bigUnit = "ملم", headline = "أعلى كمية: ${top.name}",
+        tiles = tiles, footer = "كل الكميات والخريطة", colors = ps.weather.ui.PageShare.RAIN, path = "rain",
+        message = "كميات الأمطار · $title: الأعلى ${top.name} ${mmText(top.mm)}" +
+            list.drop(1).take(4).joinToString("") { "، ${it.name} ${mmText(it.mm)}" } + " — طقس الوطن",
+    )
+}
+
 @Composable
 fun RainAmountsScreen(onBack: () -> Unit) {
     val (load, refresh) = rememberLoad("rain_amounts") { RainAmountsRepository.amounts() }
@@ -81,7 +99,11 @@ fun RainAmountsScreen(onBack: () -> Unit) {
 
     PullRefresh(load, refresh) {
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { ScreenHeader("كميات الأمطار", "قراءات مراسلي طقس الوطن", onBack) }
+            item {
+                ScreenHeader("كميات الأمطار", "قراءات مراسلي طقس الوطن", onBack) {
+                    ps.weather.ui.PageShareButton { (load as? Load.Ok)?.value?.let { rainShare(it, season, spell) } }
+                }
+            }
             item {
                 LoadBox(load, refresh) { d ->
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

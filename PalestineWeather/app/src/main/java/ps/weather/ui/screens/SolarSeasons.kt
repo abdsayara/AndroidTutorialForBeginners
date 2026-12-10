@@ -355,6 +355,45 @@ private val SEASON_COLORS = mapOf(
 private val Night = Brush.linearGradient(listOf(Color(0xFF2C5578), Color(0xFF1A3550)))
 private val Quote = Color(0xFFFFD27A)
 
+/** The page as a picture to share: the season now (its days left and rain), or the next one on its way. */
+private fun seasonsShare(d: FolkSeasons, where: String): ps.weather.ui.PageShare? {
+    val cur = d.seasons.find { it.id == d.current }
+    val next = d.seasons.find { it.id == d.next }
+    val date = arabicDate(LocalDate.parse(d.today))
+    fun base(title: String, big: String, unit: String, tiles: List<ps.weather.ui.ShareTile>, saying: String?, message: String) = ps.weather.ui.PageShare(
+        kind = "المواسم الشعبية", title = title, sub = "$where · $date", big = big, bigUnit = unit, tiles = tiles,
+        text = saying?.let { "«$it»" }, footer = "كما عدّها أجدادنا", colors = ps.weather.ui.PageShare.WINTER, path = "seasons", message = message,
+    )
+    if (cur?.now != null) {
+        val n = cur.now
+        val left = cur.length - n.day
+        return base(
+            "${cur.name} · اليوم ${n.day} من ${cur.length}", "$left", "يوماً باقية",
+            listOf(
+                ps.weather.ui.ShareTile("المطر حتى الآن", "${n.rain.roundToInt()} ملم"),
+                ps.weather.ui.ShareTile("المعدل حتى اليوم", "${n.normalSoFar.roundToInt()} ملم"),
+                ps.weather.ui.ShareTile("تنتهي", dm(cur.endDate)),
+            ),
+            cur.sayings.firstOrNull(),
+            "${cur.name} في $where: اليوم ${n.day} من ${cur.length}، وباقي ${days(left)}" + (cur.sayings.firstOrNull()?.let { " · «$it»" } ?: "") + " — طقس الوطن",
+        )
+    }
+    if (next != null && next.startsIn != null) {
+        val after = d.seasons.getOrNull(d.seasons.indexOf(next) + 1)
+        return base(
+            "${next.name} ${if (next.startsIn <= 21) "على الأبواب" else "القادمة"}", "${next.startsIn}", "يوماً حتى تبدأ",
+            listOfNotNull(
+                ps.weather.ui.ShareTile("أول أيامها", "${next.startDate.substring(8, 10).toInt()}/${next.startDate.substring(5, 7).toInt()}"),
+                ps.weather.ui.ShareTile("مدتها", days(next.length)),
+                after?.let { ps.weather.ui.ShareTile("بعدها", it.name) },
+            ),
+            next.sayings.firstOrNull(),
+            "${next.name} بعد ${days(next.startsIn)} (${dm(next.startDate)})" + (next.sayings.firstOrNull()?.let { " · «$it»" } ?: "") + " — طقس الوطن",
+        )
+    }
+    return null
+}
+
 @Composable
 fun SeasonsScreen(city: City, onBack: () -> Unit, start: String? = null) {
     var open by rememberSaveable { mutableStateOf(start) }
@@ -362,7 +401,11 @@ fun SeasonsScreen(city: City, onBack: () -> Unit, start: String? = null) {
     val (load, refresh) = rememberLoad(city.id) { SolarSeasonsRepository.seasons(city.lat, city.lon) }
     PullRefresh(load, refresh) {
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item { ScreenHeader("المواسم الشعبية", "كما عدّها أجدادنا · ${city.name}", { if (open != null) open = null else onBack() }) }
+            item {
+                ScreenHeader("المواسم الشعبية", "كما عدّها أجدادنا · ${city.name}", { if (open != null) open = null else onBack() }) {
+                    ps.weather.ui.PageShareButton { (load as? Load.Ok)?.value?.let { seasonsShare(it, it.place ?: city.name) } }
+                }
+            }
             item {
                 LoadBox(load, refresh) { d ->
                     val s = d.seasons.find { it.id == open }

@@ -137,6 +137,25 @@ fun FarmCard(prefs: Prefs, onOpen: () -> Unit) {
 
 // ---------------------------------------------------------------- the farm
 
+/**
+ * The page as a picture to share: the field work and what is said about it. Only the nearest town
+ * is named, never the farm's own name or where exactly it is.
+ */
+private fun farmShare(r: FarmReport, farm: Farm): ps.weather.ui.PageShare {
+    val town = ps.weather.data.nearestCity(farm.lat, farm.lon).name
+    val first = r.hazards.firstOrNull()
+    val lines = buildList {
+        add(first?.let { "${it.title}: ${it.text}" } ?: "محاصيلك بأمان: لا صقيع ولا حرّ ولا رياح شديدة على الأرض في اليوم والنصف القادمين.")
+        r.work.take(2).forEach { add("${it.title}: ${it.headline}") }
+    }
+    return ps.weather.ui.PageShare(
+        kind = "مزرعتي · أعمال الحقل", title = town, sub = ps.weather.ui.shareDate(),
+        tiles = r.work.take(4).map { ps.weather.ui.ShareTile(it.title, it.pill) },
+        text = lines.joinToString("\n"), footer = "تنبيهات زراعية لأرضك", colors = ps.weather.ui.PageShare.FARM, path = "farming",
+        message = "أعمال الحقل اليوم قرب $town: " + r.work.joinToString(" · ") { "${it.title} ${it.pill}" } + " — طقس الوطن",
+    )
+}
+
 @Composable
 fun FarmScreen(prefs: Prefs, onEdit: () -> Unit, onBack: () -> Unit) {
     val farm = remember { prefs.farm }
@@ -146,6 +165,7 @@ fun FarmScreen(prefs: Prefs, onEdit: () -> Unit, onBack: () -> Unit) {
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 ScreenHeader("مزرعتي", "${farm.name} · ${TOPO_SHORT[farm.topo] ?: ""}", onBack) {
+                    ps.weather.ui.PageShareButton { (load as? ps.weather.ui.components.Load.Ok)?.value?.let { farmShare(it, farm) } }
                     RoundIconButton(PwIcons.Edit, "تعديل مزرعتي", onEdit)
                 }
             }

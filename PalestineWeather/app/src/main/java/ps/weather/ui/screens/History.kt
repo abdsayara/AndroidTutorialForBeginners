@@ -93,6 +93,34 @@ private fun trendLine(t: Double?): String = when {
     else -> "لا تغيّر يُذكر منذ التسعينات"
 }
 
+/** The page as a picture to share: how today compares, and the records for this date. */
+private fun historyShare(h: History, where: String): ps.weather.ui.PageShare {
+    val a = h.anomaly
+    val word = when {
+        a == null -> null
+        a >= 1 -> "أدفأ من المعدل لهذا اليوم"
+        a <= -1 -> "أبرد من المعدل لهذا اليوم"
+        else -> "قريب من المعدل لهذا اليوم"
+    }
+    val tiles = buildList {
+        h.today?.let { add(ps.weather.ui.ShareTile("المتوقعة", degI(it.max))) }
+        h.normalMax?.let { add(ps.weather.ui.ShareTile("المعدل", degI(it))) }
+        h.warm?.let { add(ps.weather.ui.ShareTile("الأدفأ", degI(it.value), "${it.year}")) }
+        h.cold?.let { add(ps.weather.ui.ShareTile("الأبرد", degI(it.value), "${it.year}")) }
+    }
+    val rain = h.rainyShare?.let { "في $it% من السنوات أمطرت $where في ${dayMonth(h.date)}." }
+    return ps.weather.ui.PageShare(
+        kind = "هذا اليوم عبر السنين", title = where, sub = arabicDate(LocalDate.parse(h.date)),
+        big = a?.takeIf { it != 0 }?.let { delta(it.toDouble(), true) }, headline = word ?: headline(h),
+        tiles = tiles, text = listOfNotNull(rankLine(h).takeIf { it.isNotBlank() }, rain).joinToString(" "),
+        footer = h.firstYear?.let { "منذ $it حتى اليوم" } ?: "هذا اليوم عبر السنين",
+        colors = ps.weather.ui.PageShare.NIGHT, path = "history",
+        message = "هذا اليوم في $where: ${plainHeadline(h)}" + (h.normalMax?.let { "، والمعدل ${degI(it)}" } ?: "") + " — طقس الوطن",
+    )
+}
+
+private fun plainHeadline(h: History) = ps.weather.ui.plainText(headline(h)).replace(" 🔥", "").replace(" 🥶", "")
+
 @Composable
 fun HistoryScreen(city: City, onBack: () -> Unit) {
     val (load, refresh) = rememberLoad(city.id) { HistoryRepository.history(city.lat, city.lon) }
@@ -101,7 +129,9 @@ fun HistoryScreen(city: City, onBack: () -> Unit) {
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 val sub = h?.let { "${dayMonth(it.date)} · ${it.place ?: city.name} · سجل ${it.firstYear}–${it.lastYear}" } ?: city.name
-                ScreenHeader("هذا اليوم عبر السنين", sub, onBack)
+                ScreenHeader("هذا اليوم عبر السنين", sub, onBack) {
+                    ps.weather.ui.PageShareButton { h?.let { historyShare(it, it.place ?: city.name) } }
+                }
             }
             item { LoadBox(load, refresh) { HistoryBody(it, it.place ?: city.name) } }
         }

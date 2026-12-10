@@ -191,6 +191,20 @@ private fun MoreTile(t: Tile, badge: String?, modifier: Modifier, onClick: () ->
 
 // ---------------------------------------------------------------- Prayer times
 
+/** The page as a picture to share: the next prayer large, the other times and the qibla in tiles. */
+private fun prayerShare(day: ps.weather.data.PrayerDay, city: City, now: LocalTime): ps.weather.ui.PageShare {
+    val prayers = day.times.filter { it.first != "الشروق" }
+    val next = prayers.firstOrNull { it.second.isAfter(now) } ?: prayers.first()
+    val tiles = day.times.filter { it.first != next.first }.map { ps.weather.ui.ShareTile(it.first, clock(it.second)) } +
+        ps.weather.ui.ShareTile("القبلة", "${PrayerRepository.qiblaBearing(city.lat, city.lon).roundToInt()}°")
+    return ps.weather.ui.PageShare(
+        kind = "أوقات الصلاة", title = city.name, sub = "${arabicDate(LocalDate.now())} · ${day.hijri}",
+        headline = "${next.first} ${clock(next.second)}", tiles = tiles, text = "الصلاة القادمة: ${next.first}",
+        footer = "أوقات الصلاة لكل بلدة", colors = ps.weather.ui.PageShare.NIGHT, path = "prayer",
+        message = "أوقات الصلاة في ${city.name} اليوم: " + day.times.joinToString(" · ") { "${it.first} ${clock(it.second)}" } + " — طقس الوطن",
+    )
+}
+
 @Composable
 fun PrayerScreen(city: City, prefs: Prefs, onBack: () -> Unit) {
     val (load, refresh) = rememberLoad("prayer") { PrayerRepository.today() }
@@ -199,7 +213,11 @@ fun PrayerScreen(city: City, prefs: Prefs, onBack: () -> Unit) {
 
     PullRefresh(load, refresh) {
         LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item { ScreenHeader("أوقات الصلاة", "${city.name} · ${arabicDate(LocalDate.now())}", onBack) }
+            item {
+                ScreenHeader("أوقات الصلاة", "${city.name} · ${arabicDate(LocalDate.now())}", onBack) {
+                    ps.weather.ui.PageShareButton { (load as? Load.Ok)?.value?.let { prayerShare(it, city, LocalTime.now()) } }
+                }
+            }
             item {
                 LoadBox(load, refresh) { day ->
                     val prayers = day.times.filter { it.first != "الشروق" }
