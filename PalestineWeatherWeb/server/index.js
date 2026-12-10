@@ -240,7 +240,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       imsObservations().then((o) => FARM.nearbyRain(o, c.lat, c.lon)).catch(() => null),
       new Promise((ok) => setTimeout(() => ok(null), 4000)),
     ]);
-    const spell = WEL.spellsAt(amounts?.data?.events, new Map(), c.lat, c.lon, today).filter((x) => x.station).at(-1) ?? null;
+    const spell = WEL.spellsAt(amounts?.data?.events, new Map(), c.lat, c.lon, today).filter((x) => x.station).sort((a, b) => (a.to ?? a.from).localeCompare(b.to ?? b.from)).at(-1) ?? null;
     return { ...r, data: FARM.assess(FARM.atHeight(r.data, height), farm, observed, spell) };
   };
   // Villages, towns and cities ship with the site (scripts/build-places.py, from lists of Arab towns and villages):

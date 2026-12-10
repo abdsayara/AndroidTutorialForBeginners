@@ -179,7 +179,7 @@ test("the reporters' total for the latest low counts, where the model has too li
   assert.equal(water.status, 'postpone');
   assert.match(water.headline, /50 ملم في المنخفض الأخير/);
   assert.equal(r.rain.spell.mm, 50);
-  // A spell more than a week old no longer counts.
+  // A spell more than ten days old no longer counts.
   const old = assess({ ...fc, rainPast24: 0 }, plot, null, { mm: 50, from: '2026-11-20', to: '2026-11-22', station: 'سلواد' });
   assert.equal(old.rain.spell, null);
 });

@@ -325,7 +325,7 @@ export function assess(fc, farm, observed = null, spell = null) {
   };
   const today = now.slice(0, 10);
   const ago = spell ? Math.round((Date.parse(today) - Date.parse(spell.to ?? spell.from)) / 864e5) : null;
-  if (spell && ago != null && ago >= 0 && ago <= 7) {
+  if (spell && ago != null && ago >= 0 && ago <= (spell.mm >= 30 ? 10 : 7)) {
     wet.spell = { ...spell, ago };
     wet.weekTotal = Math.max(wet.weekTotal, spell.mm);
     wet.week = Math.max(wet.week, spell.mm * 0.8 ** ago);
