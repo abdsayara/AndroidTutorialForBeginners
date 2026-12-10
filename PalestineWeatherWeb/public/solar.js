@@ -85,7 +85,7 @@ export async function solarPage(el, ctx, cancelled) {
           <div class="sol-sum small">مجموع الأسبوع <b>${kwh(week)}</b> ك.و.س${s.price ? ` ≈ <b>${Math.round(week * s.price)} ₪</b> توفير` : ''}</div>
         </section>
         <section class="card"><h2>في الشتاء والصيف</h2><p class="small">الألواح في الشتاء تنتج نحو نصف إنتاج الصيف: نهار أقصر وشمس أخفض. نظّف الألواح بعد المطر المغبّر، ولا تتركها مظلّلة بشجرة أو خزان.</p></section>
-        <p class="tiny muted center">الإشعاع الشمسي والغيوم من Open-Meteo. التقدير تقريبي ويعتمد على كفاءة منظومتك وتظليلها.</p>`;
+        <p class="tiny muted center">التقدير تقريبي ويعتمد على كفاءة منظومتك وتظليلها.</p>`;
     } catch {
       if (!cancelled()) slot.innerHTML = errorBox();
     }

@@ -74,7 +74,7 @@ export async function wellsPage(el, ctx, cancelled) {
         ${s.next ? `<section class="card"><h2>🌧️ المنخفض القادم · ${esc(whenDays(s.next))}</h2>
             <div class="sea-sub"><span>مطر متوقع</span><b>${F.ltr(`${Math.round(s.next.min)}–${Math.round(s.next.max)}`)} ملم</b></div>
             <div class="sea-sub"><span>يجمع سطحك</span><b>${F.ltr(`${m3(s.next.lo)}–${m3(s.next.hi)}`)} م³</b></div>
-            <p class="small muted" style="margin:6px 0 0">حسب نماذج IMS (ICON وCOSMO وECMWF).${s.after != null ? ` البئر سيصل نحو ${s.after}%.` : ''}</p></section>
+            <p class="small muted" style="margin:6px 0 0">${s.after != null ? `البئر سيصل نحو ${s.after}%.` : ''}</p></section>
           <div class="notice well-tip"><span style="font-size:22px">🧹</span><div class="small">نظّف المزاريب قبل المطر وحوّل أول 10 دقائق منه بعيداً عن البئر: تغسل الغبار عن السطح.</div></div>` : ''}
         <section class="card"><h2>هذا الموسم <span class="small muted">منذ ${esc(dm(d.seasonStart))}</span></h2>
           <div class="sea-sub"><span>مطر الموسم في منطقتك</span><b>${Math.round(s.seasonMm)} ملم${d.normal ? ` · المعدل السنوي ${d.normal}` : ''}</b></div>
@@ -85,7 +85,7 @@ export async function wellsPage(el, ctx, cancelled) {
             <span class="grow"><b>${esc(spellDates(x))}</b><small>${x.station ? `محطة <bdi data-raw>${esc(x.station)}</bdi>` : 'تقدير النموذج (لا محطة قريبة)'}</small></span>
             <span class="sol-track well-track"><b class="well-bar" style="width:${Math.max(4, (x.mm / top) * 100).toFixed(0)}%"></b></span>
             <span class="well-mm"><b>${Math.round(x.mm)} ملم</b><small>جمع ${m3(x.m3)} م³</small></span></div>`).join('')}</section>` : ''}
-        <p class="tiny muted center">الحساب: كل 1 ملم مطر على 1 م² = 1 لتر، ناقص نحو ${Math.round((1 - (KEEP[w.roof] ?? 0.8)) * 100)}% تضيع (تبخّر، رشح، تسرّب). المطر من كميات الأمطار المسجّلة لأقرب محطة لمراسلي طقس الوطن، أو من نموذج Open-Meteo حيث لا محطة قريبة.</p>`;
+        <p class="tiny muted center">الحساب: كل 1 ملم مطر على 1 م² = 1 لتر، ناقص نحو ${Math.round((1 - (KEEP[w.roof] ?? 0.8)) * 100)}% تضيع (تبخّر، رشح، تسرّب).</p>`;
     } catch {
       if (!cancelled()) slot.innerHTML = errorBox();
     }

@@ -163,7 +163,7 @@ private fun WellBody(w: Well, d: WellRain) {
                 Text("🌧️ المنخفض القادم · ${whenDays(next)}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 SubLine("مطر متوقع", "${next.min.roundToInt()}–${next.max.roundToInt()} ملم")
                 SubLine("يجمع سطحك", "${m3(s.nextLo)}–${m3(s.nextHi)} م³")
-                Text("حسب نماذج IMS (ICON وCOSMO وECMWF)." + (s.after?.let { " البئر سيصل نحو $it%." } ?: ""), fontSize = 12.sp, color = Pw.Muted)
+                s.after?.let { Text("البئر سيصل نحو $it%.", fontSize = 12.sp, color = Pw.Muted) }
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Pw.BlueTint).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RawText("🧹", fontSize = 22.sp)
@@ -207,7 +207,7 @@ private fun WellBody(w: Well, d: WellRain) {
             }
         }
         val lost = ((1 - (Well.KEEP[w.roof] ?: 0.8)) * 100).roundToInt()
-        Text("الحساب: كل 1 ملم مطر على 1 م² = 1 لتر، ناقص نحو $lost% تضيع (تبخّر، رشح، تسرّب). المطر من كميات الأمطار المسجّلة لأقرب محطة لمراسلي طقس الوطن، أو من نموذج Open-Meteo حيث لا محطة قريبة.",
+        Text("الحساب: كل 1 ملم مطر على 1 م² = 1 لتر، ناقص نحو $lost% تضيع (تبخّر، رشح، تسرّب).",
             fontSize = 11.sp, color = Pw.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
@@ -480,7 +480,7 @@ private fun SeaBody(s: Sea, prefs: Prefs, onSpot: (String) -> Unit) {
             }
             RawText("📍 ${s.spot.name}", fontSize = 13.sp, color = Pw.Muted)
         }
-        Text("الموج وحرارة الماء من Open-Meteo Marine، والرياح من Open-Meteo. للإرشاد فقط: اتّبع تعليمات الجهات الرسمية والدفاع المدني.",
+        Text("للإرشاد فقط: اتّبع تعليمات الجهات الرسمية والدفاع المدني.",
             fontSize = 11.sp, color = Pw.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }

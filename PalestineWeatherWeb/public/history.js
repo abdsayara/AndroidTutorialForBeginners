@@ -96,7 +96,7 @@ function page(d, where) {
       <div class="his-yr his-yr-head small muted"><span>السنة</span><span>الطقس</span><span>العظمى</span><span>المطر</span></div>
       ${d.recent.map((y) => `<div class="his-yr"><b>${y.year}</b><span>${y.icon} ${esc(y.word)}</span><span>${F.deg(y.max)}</span><span>${y.rain ? F.rain(y.rain) : '—'}</span></div>`).join('')}</section>
     ${seasonCard(d.season)}
-    <p class="tiny muted center">البيانات التاريخية من الأرشيف المناخي (ERA5 عبر Open-Meteo) لأقرب مدينة: ${esc(where)}. المعدل: 1991–2020. المطر معايَر بالمعدل السنوي للمحطة، والأرقام تقريبية.</p>`;
+    <p class="tiny muted center">الأرقام تقريبية لأقرب مدينة: ${esc(where)}. المعدل: 1991–2020.</p>`;
 }
 
 export async function historyPage(el, ctx, cancelled) {

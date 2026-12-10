@@ -88,7 +88,7 @@ export async function seaPage(el, ctx, cancelled) {
         <section class="card"><h2>الأيام القادمة</h2>${d.days.map((x, i) => `<div class="sea-day">
             <span>${i ? esc(F.dayName(x.date)) : 'اليوم'}</span><span><b style="color:${COLOR[x.state]}">${STATE[x.state]}</b> ${STATE_ICON[x.state]}</span>
             <span class="num">${range(x.waveMin, x.waveMax)}</span><span class="small">${esc(x.dir)} ${x.wind ?? ''}</span></div>`).join('')}</section>
-        <p class="tiny muted center">الموج وحرارة الماء من Open-Meteo Marine، والرياح من Open-Meteo. للإرشاد فقط: اتّبع تعليمات الجهات الرسمية والدفاع المدني.</p>`;
+        <p class="tiny muted center">للإرشاد فقط: اتّبع تعليمات الجهات الرسمية والدفاع المدني.</p>`;
       const tabs = slot.querySelector('.rn-tabs');
       if (tabsLeft != null) tabs.scrollLeft = tabsLeft;
       else tabs.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });

@@ -679,7 +679,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       if (!crops.length) throw new HttpError(400, 'no known crops');
       const name = String(q.get('name') ?? '').replace(/[<>]/g, '').slice(0, 40);
       const [r, height] = await Promise.all([
-        cache.get(`farm_${c.id}`, 1800, costly(async () => FARM.parseFarmHours(await cache.json(FARM.farmUrl(c.lat, c.lon))))),
+        cache.get(`farm2_${c.id}`, 1800, costly(async () => FARM.parseFarmHours(await cache.json(FARM.farmUrl(c.lat, c.lon))))),
         elevationAt(requirePlace(q)),
       ]);
       // The nearest IMS stations' rain, when their readings come within a few seconds.

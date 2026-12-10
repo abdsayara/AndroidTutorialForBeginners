@@ -179,7 +179,7 @@ private fun HistoryBody(h: History, where: String) {
             }
         }
         Text(
-            "البيانات التاريخية من الأرشيف المناخي (ERA5 عبر Open-Meteo) لأقرب مدينة: $where. المعدل: 1991–2020. المطر معايَر بالمعدل السنوي للمحطة، والأرقام تقريبية.",
+            "الأرقام تقريبية لأقرب مدينة: $where. المعدل: 1991–2020.",
             fontSize = 11.sp, color = Pw.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
     }

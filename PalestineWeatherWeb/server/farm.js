@@ -37,9 +37,9 @@ export function catalog() {
 export function farmUrl(lat, lon) {
   return 'https://api.open-meteo.com/v1/forecast' +
     `?latitude=${lat}&longitude=${lon}&current=temperature_2m,precipitation` +
-    '&hourly=temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,wind_gusts_10m,precipitation,precipitation_probability,is_day' +
-    // The day before too: rain that has already fallen counts as much as rain to come.
-    '&timezone=Asia%2FHebron&forecast_hours=48&past_hours=24';
+    '&hourly=temperature_2m,relative_humidity_2m,cloud_cover,wind_speed_10m,wind_gusts_10m,precipitation,precipitation_probability,is_day,soil_moisture_9_to_27cm' +
+    // The week before too: rain that has already fallen counts as much as rain to come.
+    '&timezone=Asia%2FHebron&forecast_hours=48&past_hours=168';
 }
 
 const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -58,6 +58,7 @@ export function parseFarmHours(o) {
     precip: num(h.precipitation?.[i], 0),
     prob: num(h.precipitation_probability?.[i], 0),
     day: h.is_day?.[i] === 1,
+    soil: num(h.soil_moisture_9_to_27cm?.[i], null),
   }));
   const past = now ? hours.filter((x) => x.time.slice(0, 13) < now) : [];
   return {
@@ -66,6 +67,11 @@ export function parseFarmHours(o) {
     // Rain in the last 24 hours, as the model has it (the stations' own readings are better when near).
     rainPast24: Math.round(past.slice(-24).reduce((a, x) => a + x.precip, 0) * 10) / 10,
     rainNow: num(o.current?.precipitation, 0),
+    // The last week's rain, each day counting less as the ground drains and dries (×0.8 a day).
+    rainWeek: Math.round(past.slice(-168).reduce((a, x, i, all) => a + x.precip * 0.8 ** Math.floor((all.length - 1 - i) / 24), 0) * 10) / 10,
+    rainWeekTotal: Math.round(past.slice(-168).reduce((a, x) => a + x.precip, 0) * 10) / 10,
+    // Water in the root zone (9–27 cm, m³/m³) now, as the model has it.
+    soil: hours.find((x) => x.time.slice(0, 13) >= now)?.soil ?? null,
   };
 }
 
@@ -214,8 +220,20 @@ function fieldWork(hours, now, sys, found, topoId, wet) {
       headline: `${parts.join('، ')}: الأرض مرويّة`,
       reasons: [topoId === 'valley' ? 'أرضك منخفضة وتبقى رطبة مدة أطول بعد المطر.' : 'الري فوق تربة مبتلّة يهدر الماء ويخنق الجذور ويشجّع أمراض الجذور.'],
     };
+  } else if ((wet.soil ?? 0) >= 0.3 || wet.week >= 12) {
+    // Days of rain before: the root zone stays wet for days after the last drop.
+    water = {
+      status: 'postpone', when: 'لا حاجة للري في الأيام القادمة، وافحص التربة على عمق 10 سم قبل أي رية',
+      headline: wet.weekTotal >= 1 ? `سقط نحو ${Math.round(wet.weekTotal)} ملم خلال الأسبوع الماضي: التربة ما زالت رطبة` : 'التربة ما زالت رطبة في منطقة الجذور',
+      reasons: ['الري فوق تربة رطبة يهدر الماء ويخنق الجذور ويشجّع أمراض الجذور.'],
+    };
   } else if (heavy || rain24 >= 8) water = { status: 'postpone', when: 'أوقف الري حتى ينتهي المطر ويجفّ سطح التربة', headline: `أمطار بنحو ${Math.round(rain24)} ملم خلال 24 ساعة تكفي الأرض`, reasons: [topoId === 'valley' ? 'أرضك منخفضة وتبقى رطبة مدة أطول بعد المطر.' : 'الري الإضافي الآن يهدر الماء ويقلّل تهوية الجذور.'] };
   else if (frost) water = { status: 'caution', when: `${nightName(hours[0].time, now) === 'الليلة' ? 'اليوم' : 'غداً'} عصراً، قبل الغروب بساعتين`, headline: 'رية ترطيب خفيفة قبل الغروب تحفظ دفء التربة ليلاً', reasons: ['لا تسقِ ليلاً أو فجراً في الصقيع حتى لا يتجمّد الماء على السيقان.'] };
+  else if ((wet.soil ?? 0) >= 0.24 || wet.week >= 5) water = {
+    status: 'caution', when: 'خفّف الري إلى النصف أو أقل، وافحص رطوبة التربة أولاً',
+    headline: wet.weekTotal >= 1 ? `أمطار الأسبوع الماضي (نحو ${Math.round(wet.weekTotal)} ملم) ما زالت في التربة` : 'في التربة رطوبة تكفي جزءاً من حاجة الأرض',
+    reasons: ['اغرز إصبعك 10 سم في التربة: إن كانت رطبة فلا تسقِ.'],
+  };
   else if (past24 + rain24 >= 2) water = { status: 'caution', when: 'خفّف كمية الري إلى النصف وافحص رطوبة التربة أولاً', headline: `مطر خفيف${rain24 >= 0.5 ? ` متوقع (نحو ${fmtMm(rain24)} ملم)` : ' سقط مؤخراً'} يكفي جزءاً من حاجة الأرض`, reasons: ['اغرز إصبعك 10 سم في التربة: إن كانت رطبة فلا تسقِ.'] };
   else if (heat || maxT >= 30) water = { status: 'optimal', when: 'فجراً (5:00 – 7:30) أو بعد الغروب', headline: 'اسقِ فجراً أو بعد الغروب لتقليل التبخر', reasons: ['الري وقت الظهيرة يضيّع كثيراً من الماء بالتبخر ويجهد النبات.'] };
   else water = { status: 'optimal', when: 'الصباح الباكر (6:00 – 9:00)', headline: 'الأجواء مناسبة للري الصباحي المنتظم', reasons: ['افحص رطوبة التربة على عمق 10 سم قبل التشغيل.'] };
@@ -297,6 +315,7 @@ export function assess(fc, farm, observed = null) {
     past24: stationRain ? observed.rain24h : (fc.rainPast24 ?? 0),
     raining: (stationRain ? (observed.rain1h ?? 0) >= 0.3 : false) || (fc.rainNow ?? 0) >= 0.2 || (hours[0]?.precip ?? 0) >= 0.3,
     fromStations: stationRain,
+    week: fc.rainWeek ?? 0, weekTotal: fc.rainWeekTotal ?? 0, soil: fc.soil ?? null,
   };
   const lastWet = [...hours].reverse().find((h) => h.precip >= 0.3);
   wet.lastRain = lastWet?.time ?? (wet.raining || wet.past24 >= 2 ? now : null);

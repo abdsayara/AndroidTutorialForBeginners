@@ -195,7 +195,7 @@ private fun SolarBody(fc: SolarForecast, s: SolarSystem) {
             Text("في الشتاء والصيف", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text("الألواح في الشتاء تنتج نحو نصف إنتاج الصيف: نهار أقصر وشمس أخفض. نظّف الألواح بعد المطر المغبّر، ولا تتركها مظلّلة بشجرة أو خزان.", fontSize = 13.sp)
         }
-        Text("الإشعاع الشمسي والغيوم من Open-Meteo. التقدير تقريبي ويعتمد على كفاءة منظومتك وتظليلها.", fontSize = 11.sp, color = Pw.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text("التقدير تقريبي ويعتمد على كفاءة منظومتك وتظليلها.", fontSize = 11.sp, color = Pw.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -457,7 +457,7 @@ private fun SeasonsList(d: FolkSeasons, where: String, onOpen: (String) -> Unit)
             }
         }
         Text(
-            "المواعيد تقريبية بحسب التقويم الشعبي المتداول في فلسطين، وتختلف قليلاً بين منطقة وأخرى. المعدلات من بيانات ERA5 (Open-Meteo) معايرةً بالمعدل السنوي لمحطة $where.",
+            "المواعيد تقريبية بحسب التقويم الشعبي المتداول في فلسطين، وتختلف قليلاً بين منطقة وأخرى.",
             fontSize = 11.sp, color = Pw.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -565,7 +565,7 @@ private fun SeasonDetail(s: FolkSeason, where: String) {
             Text("نصائح الموسم", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             s.tips.forEach { Text(it, fontSize = 13.sp) }
         }
-        Text("المواعيد تقريبية. المعدلات من ERA5 (Open-Meteo) معايرةً بالمعدل السنوي للمطر.", fontSize = 11.sp, color = Pw.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text("المواعيد والأرقام تقريبية.", fontSize = 11.sp, color = Pw.Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
 }
 

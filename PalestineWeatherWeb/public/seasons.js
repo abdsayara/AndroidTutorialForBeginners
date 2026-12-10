@@ -75,7 +75,7 @@ export async function seasonsPage(el, ctx, cancelled) {
         <section class="card"><h2>المواسم</h2>${d.seasons.map((x) => `<a class="sea-row" href="/seasons?s=${x.id}" data-link>
             <span class="sea-ic" style="background:${COLORS[x.id] ?? '#6b5a8a'}">${x.icon}</span>
             <span class="grow"><b>${esc(x.name)}</b>${x.id === d.current ? ' <span class="sea-tag">الآن</span>' : ''}<small>${x.extra ? 'آخر شباط وأول آذار' : esc(span(x))} · «${esc(x.short)}»</small></span>${icon('forward', 18)}</a>`).join('')}</section>
-        <p class="tiny muted center">المواعيد تقريبية بحسب التقويم الشعبي المتداول في فلسطين، وتختلف قليلاً بين منطقة وأخرى. المعدلات من بيانات ERA5 (Open-Meteo) معايرةً بالمعدل السنوي لمحطة ${esc(where)}.</p>`);
+        <p class="tiny muted center">المواعيد تقريبية بحسب التقويم الشعبي المتداول في فلسطين، وتختلف قليلاً بين منطقة وأخرى.</p>`);
     } catch {
       if (!cancelled()) slot.innerHTML = errorBox();
     }
@@ -102,7 +102,7 @@ function seasonDetail(s, where, d) {
       ${s.last.coldest ? `<div class="sea-sub"><span>أبرد ليلة</span><b>${F.deg(s.last.coldest.t)} · ${esc(dm(s.last.coldest.date))}</b></div>` : ''}
       ${s.id === 'marbaniyeh' && v ? `<div class="sea-sub"><span></span><b>${v.pct >= -10 ? '«ربّعت» العام الماضي 🌧️' : '«قطّعت» العام الماضي ☀️'}</b></div>` : ''}</section>` : ''}
     <section class="card"><h2>نصائح الموسم</h2>${s.tips.map((t) => `<p class="small" style="margin:6px 0">${esc(t)}</p>`).join('')}</section>
-    <p class="tiny muted center">المواعيد تقريبية. المعدلات من ERA5 (Open-Meteo) معايرةً بالمعدل السنوي للمطر.</p>`;
+    <p class="tiny muted center">المواعيد والأرقام تقريبية.</p>`;
 }
 
 /** The home card: during a season, or in the three weeks before the المربعانية. */

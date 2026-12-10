@@ -148,5 +148,25 @@ test('the nearest fresh stations give the rain, old or lone readings do not', ()
   assert.deepEqual(nearbyRain(obs, 31.61, 35.04, now), { rain24h: 9, rain1h: 1.4, stations: 3 });
   assert.equal(nearbyRain(obs, 31.61, 35.04, now + 5 * 3600_000), null);
   assert.equal(nearbyRain({ ...obs, stations: obs.stations.slice(3) }, 32.8, 35.0, now), null);
-  assert.match(farmUrl(32, 35), /past_hours=24/);
+  assert.match(farmUrl(32, 35), /past_hours=168/);
+});
+
+test('a dry day after a rainy week: no watering, the soil is still wet', () => {
+  const plot = { name: 'سلواد', topo: 'slope', crops: [{ crop: 'tomato', system: 'open_field' }] };
+  const water = (fc) => assess(fc, plot).work.find((w) => w.key === 'water');
+  const week = water({ ...hours(() => 14), rainPast24: 0, rainWeek: 14, rainWeekTotal: 22, soil: null });
+  assert.equal(week.status, 'postpone');
+  assert.match(week.headline, /22 ملم خلال الأسبوع الماضي/);
+  assert.equal(water({ ...hours(() => 14), rainPast24: 0, rainWeek: 0, rainWeekTotal: 0, soil: 0.32 }).status, 'postpone');
+  assert.equal(water({ ...hours(() => 14), rainPast24: 0, rainWeek: 6, rainWeekTotal: 9, soil: 0.2 }).status, 'caution');
+  assert.equal(water({ ...hours(() => 14), rainPast24: 0, rainWeek: 0, rainWeekTotal: 0, soil: 0.15 }).status, 'optimal');
+});
+
+test('the week of rain before is read and weighed by its age', () => {
+  const time = [], precipitation = [];
+  for (let i = 0; i < 170; i++) { time.push(new Date(Date.UTC(2026, 11, 1, i)).toISOString().slice(0, 16)); precipitation.push(i < 24 ? 1 : 0); }
+  const f = parseFarmHours({ current: { time: time[168] }, hourly: { time, precipitation, soil_moisture_9_to_27cm: time.map(() => 0.31) } });
+  assert.equal(f.rainWeekTotal, 24);
+  assert.ok(f.rainWeek < 24 && f.rainWeek > 5);
+  assert.equal(f.soil, 0.31);
 });
