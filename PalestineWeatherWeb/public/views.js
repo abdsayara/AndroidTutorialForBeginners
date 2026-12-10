@@ -14,6 +14,7 @@ import { seasonsPage, loadSeasonsHome } from './seasons.js';
 import { wellsPage, wellSetup, loadWellHome } from './wells.js';
 import { seaPage, loadSeaHome } from './sea.js';
 import { historyPage, loadHistoryHome } from './history.js';
+import { beesPage } from './bees.js';
 import { ACTIVITIES, HEALTH, LEVELS as ACT_LEVELS, RISKS, ratingDay, ratingLine } from './activities.js';
 
 // ---------------------------------------------------------------- helpers
@@ -1007,7 +1008,7 @@ async function fieldwork(box, ctx, cancelled) {
   } catch { box.hidden = true; }
 }
 
-/** Every notification switch on one page of its own.
+/** Every notification switch on one page of its own. */
 function notifications(el) {
   el.innerHTML = `<div class="page">${header('الإشعارات', 'اختر ما يصلك من تنبيهات', { back: true })}<div id="settings">${alertSettings()}</div></div>`;
   const redrawSettings = () => { el.querySelector('#settings').innerHTML = alertSettings(); };
@@ -1032,6 +1033,7 @@ function more(el) {
     ['/solar', 'sun', 'الطاقة الشمسية: إنتاج ألواحك'],
     ['/seasons', 'calendar', 'المواسم الشعبية: المربعانية والسعود'],
     ['/well', 'drop', 'بئري: حصاد مياه الأمطار'],
+    ['/bees', 'leaf', 'النحّال: طيران النحل وفحص الخلايا والمراعي'],
     ['/sea', 'sea', 'البحر: الموج والرياح وحرارة الماء'],
     ['/history', 'calendar', 'هذا اليوم عبر السنين: المعدل والأرقام القياسية'],
     ['/hourly', 'clock', 'تفاصيل اليوم ساعة بساعة'],
@@ -1971,6 +1973,7 @@ export const views = {
   '/well-setup': wellSetup,
   '/sea': seaPage,
   '/history': historyPage,
+  '/bees': beesPage,
   '/currency': currency,
   '/farm': farmView,
   '/farm-setup': farmSetup,
