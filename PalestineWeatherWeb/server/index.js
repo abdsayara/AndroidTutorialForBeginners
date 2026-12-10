@@ -31,6 +31,7 @@ import * as SEA from './seasons.js';
 import * as SEAS from './sea.js';
 import * as WEL from './wells.js';
 import * as HIS from './history.js';
+import * as BEE from './bees.js';
 import { PALHUB_URL, parsePalhub } from './palhub.js';
 import { telegramConfigured, readChats } from './telegram.js';
 import { demoFetch } from './demo.js';
@@ -426,6 +427,14 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
         },
         cdnSeconds: 900,
       };
+    },
+
+    // «النحّال»: when the bees fly, when to open the hives, the week, warnings, forage and the month's task.
+    '/api/bees': async (q) => {
+      const c = weatherPlace(requirePlace(q));
+      const r = await cache.get(`bees_${c.id}`, 1800, costly(async () => BEE.parseBees(await cache.json(BEE.beesUrl(c.lat, c.lon)))));
+      const now = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Hebron' }).slice(0, 16).replace(' ', 'T');
+      return { ...r, data: BEE.beesReport(r.data, now), cdnSeconds: 900 };
     },
 
     // «بئري»: the season's rain spells at a home (the reporters' nearest station, else the model),

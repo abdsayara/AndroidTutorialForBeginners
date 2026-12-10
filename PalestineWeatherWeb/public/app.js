@@ -29,6 +29,7 @@ const MORE = [
   { path: '/solar', label: 'الطاقة الشمسية', icon: 'sun' },
   { path: '/seasons', label: 'المواسم الشعبية', icon: 'calendar' },
   { path: '/well', label: 'بئري', icon: 'drop' },
+  { path: '/bees', label: 'النحّال', icon: 'leaf' },
   { path: '/sea', label: 'البحر', icon: 'sea' },
   { path: '/history', label: 'هذا اليوم عبر السنين', icon: 'calendar' },
   { path: '/hourly', label: 'تفاصيل اليوم', icon: 'clock' },
