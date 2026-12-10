@@ -1133,25 +1133,6 @@ const FACEBOOK = 'https://www.facebook.com/share/1Ju1vF2hbD/';
 const WHATSAPP = 'https://wa.me/970569104040';
 const WATAN_FACEBOOK = 'https://www.facebook.com/share/1CU1Tt9VAc/';
 
-/** Where the data comes from, for the about page (the same list as the app's). */
-const SOURCES = [
-  ['الخط', 'MiSans من شاومي'],
-  ['مواعيد الصلاة', 'دار الإفتاء الفلسطينية'],
-  ['العملات', 'ExchangeRate-API'],
-  ['الزلازل', 'USGS'],
-  ['الخرائط', 'OpenStreetMap'],
-  ['دليل فلسطين', '© OpenStreetMap (ODbL) · Wikidata'],
-  ['القرى والبلدات', 'OCHA · PCBS · Wikidata'],
-  ['محطات إضافية', 'Weathercloud · Weather Underground'],
-  ['النشرة والتقارير والمحطات', 'طقس الوطن'],
-  ['صور الأقمار والبرق', 'EUMETSAT'],
-  ['رادار الأمطار وخرائط الطقس', 'IMS'],
-  ['التوقعات وجودة الهواء', 'Open-Meteo (CC BY 4.0)'],
-  ['جداول النماذج', 'ECMWF (CC BY 4.0) · GFS من NOAA، عبر Open-Meteo'],
-  ['أمطار الأيام القادمة', 'تُوزن أيضاً بخرائط المطر كل ٦ ساعات لنماذج ICON و COSMO و ECMWF من IMS'],
-  ['أنشطتي وصحتي', 'تقييمنا من التوقعات المحلية: Open-Meteo (الحرارة المحسوسة والرياح والرطوبة والرؤية والأشعة والضغط والغبار) مع خرائط مطر IMS والرادار'],
-];
-
 /** About the app, and the company that builds it. */
 function about(el) {
   el.innerHTML = `<div class="page">${header('عن التطبيق', '', { back: true })}
@@ -1169,9 +1150,6 @@ function about(el) {
         <a class="ab-btn main" href="${FACEBOOK}" target="_blank" rel="noopener">صفحتنا على فيسبوك</a>
         <a class="ab-btn" href="${WHATSAPP}" target="_blank" rel="noopener">اتصل بنا على واتساب</a>
       </div>
-    </section>
-    <section class="card ab-card src-card"><div class="muted small">بيانات الطقس</div>
-      <div class="src-list">${SOURCES.map(([what, who]) => `<span><b>${what}:</b> <bdi>${who}</bdi></span>`).join('')}</div>
     </section>
     <div class="center"><a class="link-btn" href="/privacy">سياسة الخصوصية</a></div>
   </div>`;
