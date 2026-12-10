@@ -2236,6 +2236,7 @@ export default {
 "عباد الشمس": "Sunflower",
 "الخروب": "Carob",
 "السدر": "Christ’s thorn jujube",
+"المصدر: PalHub · نحن يطا · شبكة الحرية": "Source: PalHub · Nahnu Yatta · Al-Hurriya Network",
 "اللغة": "Language",
 "English": "English",
 "ستُعرض الواجهة بالإنجليزية. أسماء الأماكن والأخبار تبقى كما هي": "The interface will be in English. Place names and news stay as they are"

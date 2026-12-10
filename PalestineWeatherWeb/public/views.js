@@ -1709,6 +1709,7 @@ async function roads(el, ctx, cancelled) {
       <div class="pills" id="status"></div>
       <div id="list" aria-label="حالة الحواجز"></div>
       <section aria-labelledby="h-feed"><h2 id="h-feed" style="margin-bottom:8px" hidden>رسائل السائقين</h2><div class="feed" id="feed"></div></section>
+      <p class="tiny muted" style="text-align:center;margin-top:16px">المصدر: PalHub · نحن يطا · شبكة الحرية</p>
     </div>`, cancelled);
     if (!r) return;
     data = r;

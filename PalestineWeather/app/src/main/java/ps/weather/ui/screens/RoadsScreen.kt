@@ -105,6 +105,9 @@ fun RoadsScreen() {
                     RoadsBody(roads, city, status, query, { city = it }, { status = it }, { query = it })
                 }
             }
+            item {
+                Text("المصدر: PalHub · نحن يطا · شبكة الحرية", fontSize = 12.sp, color = Pw.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
         }
     }
 }
