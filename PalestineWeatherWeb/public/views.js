@@ -1805,8 +1805,24 @@ async function currency(el, ctx, cancelled) {
           <span class="tiny">${arrow(i.previous != null ? Math.round((i.price - i.previous) * 100) / 100 : 0)}</span><span class="bold num">${fmt(i.price, Number.isInteger(i.price) ? 0 : 2)} ₪</span></div>`).join('')}
       <div class="tiny muted" style="margin-top:6px">في الضفة الغربية، حسب ${esc(f.source)}. الأسهم: الفرق عن الشهر الماضي.</div>
     </section>`);
+  // Which day the dollar and dinar are of: the bulletin's own date, and why it is not today's.
+  const rateDate = (d) => {
+    const iso = d.official ? d.shekel?.date : null;
+    const today = F.todayIso();
+    let title, note;
+    if (!iso) { title = 'سعر مرجعي للدولار والدينار'; note = 'ليس من نشرة سلطة النقد: تعذّر الوصول إليها الآن'; }
+    else {
+      const year = iso.slice(0, 4);
+      title = iso === today ? `أسعار اليوم، ${F.arabicDate(iso)} ${year}` : `أسعار يوم ${F.arabicDate(iso).replace('،', '')} ${year}`;
+      const dow = new Date(`${today}T12:00:00Z`).getUTCDay();
+      note = iso === today ? 'نشرة سلطة النقد الفلسطينية'
+        : `نشرة سلطة النقد الفلسطينية · ${dow === 5 || dow === 6 ? 'لا تصدر نشرة يومي الجمعة والسبت' : 'لم تُنشر نشرة اليوم بعد'}`;
+    }
+    return `<div class="mk-date">${icon('calendar', 22)}<div class="grow"><b>${esc(title)}</b><small>${esc(note)}</small></div></div>`;
+  };
   const run = async () => {
     data = await load(slot, '/api/markets', (d) => `<div class="page" style="max-width:none">
+      ${rateDate(d)}
       <div class="mk-pair">${tile(d, 'USD', 'الدولار')}${tile(d, 'JOD', 'الدينار')}</div>
       ${gold(d.gold)}
       ${fuel(d.fuel)}

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.IntrinsicSize
 import android.net.Uri
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -419,6 +420,33 @@ private fun AlertCard(a: AlertRecord) {
 
 // ---------------------------------------------------------------- Currency
 
+/** Which day the dollar and dinar are of: the bulletin's own date, and why it is not today's. */
+@Composable
+private fun RateDate(bulletin: String?) {
+    val today = LocalDate.now(ZoneId.of("Asia/Hebron"))
+    val day = bulletin?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val (title, note) = when {
+        day == null -> "سعر مرجعي للدولار والدينار" to "ليس من نشرة سلطة النقد: تعذّر الوصول إليها الآن"
+        day == today -> "أسعار اليوم، ${arabicDate(day)} ${day.year}" to "نشرة سلطة النقد الفلسطينية"
+        else -> {
+            val weekend = today.dayOfWeek == java.time.DayOfWeek.FRIDAY || today.dayOfWeek == java.time.DayOfWeek.SATURDAY
+            "أسعار يوم ${arabicDate(day).replace("،", "")} ${day.year}" to
+                "نشرة سلطة النقد الفلسطينية · " + if (weekend) "لا تصدر نشرة يومي الجمعة والسبت" else "لم تُنشر نشرة اليوم بعد"
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.14f))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(PwIcons.Calendar, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(note, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+        }
+    }
+}
+
 @Composable
 fun CurrencyScreen(prefs: Prefs, onBack: () -> Unit) {
     val (load, refresh) = rememberLoad("rates") { CurrencyRepository.latest() }
@@ -430,6 +458,7 @@ fun CurrencyScreen(prefs: Prefs, onBack: () -> Unit) {
             item { ScreenHeader("أسعار العملات", "الذهب والمحروقات", onBack) }
             item {
                 LoadBox(load, refresh) { rates ->
+                    if (rates.usd != null && rates.jod != null) RateDate(rates.bulletinDate)
                     if (rates.usd != null && rates.jod != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ShekelTile("الدولار", rates.usd, rates.usdBefore, Modifier.weight(1f))
                         ShekelTile("الدينار", rates.jod, rates.jodBefore, Modifier.weight(1f))

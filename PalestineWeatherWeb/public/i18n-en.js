@@ -2247,6 +2247,13 @@ export default {
 "تعذّر النسخ": "Could not copy",
 "الصورة التي ستُشارك": "The image to be shared",
 "مشاركة": "Share",
+"لم تُنشر نشرة اليوم بعد": "Today's bulletin is not out yet",
+"لا تصدر نشرة يومي الجمعة والسبت": "No bulletin on Fridays and Saturdays",
+"سعر مرجعي للدولار والدينار": "Reference rate for the dollar and dinar",
+"ليس من نشرة سلطة النقد: تعذّر الوصول إليها الآن": "Not from the Monetary Authority bulletin: it cannot be reached now",
+"أسعار اليوم": "Today's rates",
+"أسعار يوم": "Rates of",
+"نشرة سلطة النقد الفلسطينية": "Palestine Monetary Authority bulletin",
 "اللغة": "Language",
 "English": "English",
 "ستُعرض الواجهة بالإنجليزية. أسماء الأماكن والأخبار تبقى كما هي": "The interface will be in English. Place names and news stay as they are"
