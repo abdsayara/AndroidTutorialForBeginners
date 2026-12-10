@@ -106,8 +106,11 @@ function seasonDetail(s, where, d) {
 }
 
 /** The home card: during a season, or in the three weeks before the المربعانية. */
+/** The folk seasons are winter's: the home card shows from 15 October to the end of March. */
+export const seasonsOnHome = (iso) => { const md = iso.slice(5, 10); return md >= '10-15' || md < '04-01'; };
+
 export async function loadSeasonsHome(box, ctx, cancelled) {
-  if (!box) return;
+  if (!box || !seasonsOnHome(F.todayIso())) return;
   try {
     const r = await api(`/api/seasons?${ctx.placeQuery()}`);
     const d = r.data;

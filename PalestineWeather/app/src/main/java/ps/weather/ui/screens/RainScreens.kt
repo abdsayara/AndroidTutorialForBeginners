@@ -319,7 +319,7 @@ private fun StationMap(list: List<RainStation>, k: Int) {
     }
 }
 
-/** The home card: the latest spell's biggest totals, for three weeks after it. */
+/** The home card: the latest spell's biggest totals, for ten days after it. */
 @Composable
 fun RainAmountsCard(onOpen: () -> Unit) {
     val (load, _) = rememberLoad("rain_amounts_home") { RainAmountsRepository.amounts() }
@@ -327,7 +327,7 @@ fun RainAmountsCard(onOpen: () -> Unit) {
     val ev = d.events.firstOrNull() ?: return
     if (ev.stations.isEmpty()) return
     val end = (ev.to ?: ev.from)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-    if (end != null && end.plusDays(21).isBefore(LocalDate.now())) return
+    if (end != null && end.plusDays(10).isBefore(LocalDate.now())) return
     val top = ev.stations.first()
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Pw.Card)

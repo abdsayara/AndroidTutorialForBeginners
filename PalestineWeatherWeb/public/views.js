@@ -560,9 +560,15 @@ async function home(el, ctx, cancelled) {
   };
   // Rain on its way to this place (asked only while the weather is unsettled), shown in the hero's sentence.
   let watch = null;
+  // «رسالة المتنبئ الجوي» takes the hero's sentence while it is today's message.
+  let forecaster = null;
   const showWatch = () => {
     const line = el.querySelector('.hero-summary');
-    if (line && last) line.textContent = summarize(last[0].data, last[0].data.current.time, rainWatchText(watch));
+    if (line && last) {
+      const w = rainWatchText(watch);
+      line.textContent = forecaster ? (w ? `${forecaster} ${w}` : forecaster) : summarize(last[0].data, last[0].data.current.time, w);
+      line.classList.toggle('from-forecaster', !!forecaster);
+    }
     const card = el.querySelector('#radar-card');
     if (card) {
       const html = radarCard(watch);
@@ -600,6 +606,11 @@ async function home(el, ctx, cancelled) {
     loadSolarHome(slot.querySelector('#solar-home'), ctx, cancelled);
     loadWellHome(slot.querySelector('#well-home'), ctx, cancelled);
     loadSeaHome(slot.querySelector('#sea-home'), ctx, cancelled);
+    api('/api/forecaster').then((r) => {
+      if (cancelled() || !r.data.fresh || I18N.isEn) return; // the message is Arabic; English keeps ours
+      forecaster = r.data.text;
+      showWatch();
+    }).catch(() => {});
     markBell(el.querySelector('#bell'), cancelled);
     loadNewsHome(slot.querySelector('#news-home'), cancelled);
     loadSatTile(slot.querySelector('#sat-tile'), cancelled);
@@ -1622,6 +1633,7 @@ async function roads(el, ctx, cancelled) {
       <div class="grow">
         <div class="bold" data-raw>${esc(c.name)}</div>
         <div class="muted tiny">${c.at ? esc(F.ago(Date.parse(c.at))) : 'لا تحديث'}${old ? ' · قد يكون الوضع تغيّر' : ''}</div>
+        ${c.note ? `<div class="tiny" data-raw>${esc(c.note)}</div>` : ''}
       </div>
       <div class="dirs">${same ? chip('الاتجاهان', c.into) : chip('دخول', c.into) + chip('خروج', c.out)}</div>
     </div>`;

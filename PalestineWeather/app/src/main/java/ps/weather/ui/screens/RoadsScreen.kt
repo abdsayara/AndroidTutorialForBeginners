@@ -225,6 +225,7 @@ private fun CheckpointRow(c: Checkpoint) {
         Column(Modifier.weight(1f)) {
             androidx.compose.material3.Text(c.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(agoText(c.at) + if (old) " · قد يكون الوضع تغيّر" else "", fontSize = 12.sp, color = Pw.Muted)
+            c.note?.let { androidx.compose.material3.Text(it, fontSize = 12.sp) }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (c.into == c.out) DirChip("الاتجاهان", c.into)

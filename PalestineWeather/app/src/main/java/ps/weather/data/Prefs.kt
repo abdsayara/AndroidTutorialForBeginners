@@ -289,10 +289,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("life_health", false)
         set(v) = sp.edit().putBoolean("life_health", v).apply()
 
-    /** The coming days as a list (false) or as columns with a curve (true). */
+    /** The coming days as columns with a curve (true, the default for everyone since Dec 2026) or as a list. */
     var weekColumns: Boolean
-        get() = sp.getBoolean("week_columns", false)
-        set(v) = sp.edit().putBoolean("week_columns", v).apply()
+        get() = sp.getBoolean("week_columns2", true)
+        set(v) = sp.edit().putBoolean("week_columns2", v).apply()
 
     /** «الوضع الفاتح»: a plain light page instead of glass over the sky. */
     var lightTheme: Boolean

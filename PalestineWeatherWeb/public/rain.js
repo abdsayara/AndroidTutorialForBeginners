@@ -158,7 +158,7 @@ export async function rainPage(el, ctx, cancelled) {
   });
 }
 
-/** The home page's card: the latest spell's biggest totals, shown for three weeks after it. */
+/** The home page's card: the latest spell's biggest totals, shown for ten days after it. */
 export async function loadRainHome(box, cancelled) {
   if (!box) return;
   try {
@@ -166,7 +166,7 @@ export async function loadRainHome(box, cancelled) {
     const ev = r.data?.events?.[0];
     if (cancelled() || !ev?.stations?.length) return;
     const end = new Date(`${ev.to ?? ev.from}T12:00:00`);
-    if (Number.isFinite(end.getTime()) && Date.now() - end.getTime() > 21 * 86400000) return;
+    if (Number.isFinite(end.getTime()) && Date.now() - end.getTime() > 10 * 86400000) return;
     const [top, ...rest] = ev.stations;
     box.innerHTML = `<div class="row">${icon('drop', 20)}<h2 class="grow">كميات الأمطار · منخفض ${esc(ev.label)}</h2></div>
       <div class="rn-big"><b>${Math.round(top.mm)}</b><span>ملم أعلى كمية — <bdi data-raw>${esc(top.name)}</bdi></span></div>

@@ -79,8 +79,8 @@ export const settings = {
   set healthKind(v) { write('healthKind', v); },
   get lifeTab() { return read('lifeTab', 'act'); },
   set lifeTab(v) { write('lifeTab', v); },
-  get weekColumns() { return read('weekColumns', false); },
-  set weekColumns(v) { write('weekColumns', v); },
+  get weekColumns() { return read('weekColumns2', true); },
+  set weekColumns(v) { write('weekColumns2', v); },
   /** «مزرعتي»: {name, lat, lon, topo, crops: [{crop, system}]}, kept on this browser only; null until set up. */
   get farm() { return read('farm', null); },
   set farm(v) { write('farm', v); },

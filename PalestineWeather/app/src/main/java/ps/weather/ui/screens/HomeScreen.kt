@@ -322,7 +322,12 @@ private fun HomeContent(
             HeroChip(PwIcons.Wind, "${ps.weather.data.Units.windText(c.windSpeed)} ${windDirectionName(c.windDirection)}", Modifier.weight(1f))
         }
         HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
-        Text(summarize(fc, watch = rainWatchText(watch)), fontSize = 14.sp, color = Color.White, lineHeight = 22.sp)
+        // «رسالة المتنبئ الجوي» takes the sentence while it is today's (Arabic only; English keeps ours).
+        val english = remember { ps.weather.i18n.I18n.isEnglish(homeContext) }
+        val (said, _) = rememberLoad("forecaster", english) { if (english) ps.weather.data.Fetched<String?>(null, false, 0L) else ps.weather.data.ForecasterRepository.message() }
+        val message = (said as? Load.Ok)?.value?.takeIf { ps.weather.data.ForecasterRepository.fresh(it) }
+        val w = rainWatchText(watch)
+        Text(message?.let { if (w != null) "$it $w" else it } ?: summarize(fc, watch = w), fontSize = 14.sp, color = Color.White, lineHeight = 22.sp)
     }
 
     dustAlert(air)?.let { DustCard(it) }

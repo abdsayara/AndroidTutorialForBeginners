@@ -572,6 +572,9 @@ private fun SeasonDetail(s: FolkSeason, where: String) {
 /** The home card: during a season, or in the three weeks before the المربعانية. */
 @Composable
 fun SeasonsHomeCard(city: City, onOpen: () -> Unit) {
+    // The folk seasons are winter's: the card shows from 15 October to the end of March.
+    val md = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Hebron")).let { it.monthValue * 100 + it.dayOfMonth }
+    if (md in 401..1014) return
     val (load, _) = rememberLoad("seasons_home", city.id) { SolarSeasonsRepository.seasons(city.lat, city.lon) }
     val d = (load as? Load.Ok)?.value ?: return
     val cur = d.seasons.find { it.id == d.current }

@@ -33,6 +33,7 @@ import * as WEL from './wells.js';
 import * as HIS from './history.js';
 import * as BEE from './bees.js';
 import { PALHUB_URL, parsePalhub } from './palhub.js';
+import * as YT from './yatta.js';
 import { telegramConfigured, readChats } from './telegram.js';
 import { demoFetch } from './demo.js';
 
@@ -587,6 +588,13 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       return { ...r, data: { ...r.data, days: W.currentDays(r.data.days, S.palestineDate()) }, cdnSeconds: 600 };
     },
 
+    // «رسالة المتنبئ الجوي» from طقس الوطن: shown on the home page in place of our own line while it is today's.
+    '/api/forecaster': async () => {
+      const r = await cache.get('watan_forecaster', 600, async () => ({ text: W.parseForecaster(await cache.text(W.FORECASTER_URL)) }));
+      const weekday = new Date(`${S.palestineDate()}T12:00:00Z`).getUTCDay();
+      return { ...r, data: { text: r.data.text, fresh: !!r.data.text && W.forecasterFresh(r.data.text, weekday), source: W.FORECASTER_URL }, cdnSeconds: 300 };
+    },
+
     // The reporters' approved rain totals, spell by spell and for the season (no names of people).
     '/api/rain-amounts': async () => {
       const r = await cache.get('rain_amounts', 900, async () => RA.parseRainSheet(await cache.text(RA.SHEET_CSV_URL), RA.placeIndex(await placesList())));
@@ -743,18 +751,23 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
           }
         }));
         // PalHub: ~200 checkpoints with a status per direction; the main source when it answers.
-        const palhub = await cache.text(PALHUB_URL).then(parsePalhub).catch((err) => ({ error: err.message }));
+        // «نحن يطا»: Hebron's and Bethlehem's entrances; the newer report wins where both know a road.
+        const [palhub, yatta] = await Promise.all([
+          cache.text(PALHUB_URL).then(parsePalhub).catch((err) => ({ error: err.message })),
+          cache.text(YT.YATTA_URL).then(YT.parseYatta).catch((err) => ({ error: err.message })),
+        ]);
         // Only a network failure on every source is an outage (keeps the last good copy);
         // a page with no posts means the source needs another way in (e.g. a group).
-        if (!palhub.checkpoints && !sources.some((s) => s.ok || s.answered)) throw new Error('no road source reachable');
+        if (!palhub.checkpoints && !Array.isArray(yatta) && !sources.some((s) => s.ok || s.answered)) throw new Error('no road source reachable');
         const roads = R.buildRoads(sources.flatMap((s) => s.posts));
         const fromPosts = roads.checkpoints.map((c) => ({ ...c, city: roads.regions[c.region], into: c.status, out: c.status }));
         return {
-          checkpoints: palhub.checkpoints ?? fromPosts,
+          checkpoints: Array.isArray(yatta) ? YT.mergeYatta(palhub.checkpoints ?? fromPosts, yatta) : palhub.checkpoints ?? fromPosts,
           cities: palhub.cities ?? Object.values(roads.regions).map((name) => ({ name })),
           feed: roads.feed,
           sources: [
             { id: 'palhub', name: 'PalHub', ok: !!palhub.checkpoints, count: palhub.checkpoints?.length ?? 0, error: palhub.error ?? null },
+            { id: 'yatta', name: 'نحن يطا', ok: Array.isArray(yatta), count: Array.isArray(yatta) ? yatta.length : 0, error: yatta.error ?? null },
             ...sources.map(({ posts, answered, ...s }) => ({ ...s, count: posts.length })),
           ],
         };

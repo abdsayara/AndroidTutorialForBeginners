@@ -36,6 +36,7 @@ data class Checkpoint(
     val out: RoadStatus,
     val status: RoadStatus,
     val at: Instant?,
+    val note: String? = null,
 )
 
 data class Roads(val checkpoints: List<Checkpoint>, val cities: List<String>, val anySource: Boolean)
@@ -50,6 +51,7 @@ object RoadsRepository {
                 into = RoadStatus.of(o.str("into")), out = RoadStatus.of(o.str("out")),
                 status = RoadStatus.of(o.str("status")),
                 at = o.str("at")?.let { runCatching { Instant.parse(it) }.getOrNull() },
+                note = o.str("note"),
             )
         }
         val cities = d.optJSONArray("cities")?.list { it.getString("name") } ?: cps.mapNotNull { it.city }.distinct()
@@ -87,6 +89,23 @@ object BulletinRepository {
                 .filter { bulletinDate(it.day)?.isBefore(today) != true },
             d.str("wear"),
         )
+    }
+}
+
+/** «رسالة المتنبئ الجوي» from طقس الوطن, while it is today's (it is old when it says «اليوم الأربعاء» on another day). */
+object ForecasterRepository {
+    private val days = listOf("احد", "اثنين", "ثلاثاء", "اربعاء", "خميس", "جمعه", "سبت")
+    private val todayRe = Regex("اليوم\\s+(?:ال)?(احد|اثنين|ثلاثاء|اربعاء|خميس|جمعه|سبت)")
+
+    fun fresh(text: String, date: java.time.LocalDate = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Hebron"))): Boolean {
+        val folded = text.replace(Regex("[أإآ]"), "ا").replace('ة', 'ه').replace(Regex("[\\u064B-\\u0652]"), "")
+        val m = todayRe.find(folded) ?: return true
+        return days.indexOf(m.groupValues[1]) == date.dayOfWeek.value % 7
+    }
+
+    suspend fun message(): Fetched<String?> = Http.get("$API/forecaster", "forecaster").map { body ->
+        val d = JSONObject(body).getJSONObject("data")
+        d.str("text")?.takeIf { d.optBoolean("fresh") && fresh(it) }
     }
 }
 

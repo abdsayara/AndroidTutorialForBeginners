@@ -222,3 +222,26 @@ export function parseArticle(html, id) {
     html: sanitize(raw),
   };
 }
+
+// ---------------------------------------------------------------- the forecaster's message
+
+export const FORECASTER_URL = `${WATAN}page.php?page_id=5`;
+
+const WEEKDAYS = ['أحد', 'اثنين', 'ثلاثاء', 'اربعاء', 'خميس', 'جمعه', 'سبت'];
+const fold = (s) => s.replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ً-ْ]/g, '');
+
+/** «رسالة المتنبئ الجوي»: the message without its greeting, or null. */
+export function parseForecaster(html) {
+  const block = String(html).match(/<div class="container about-us-text">([\s\S]*?)<\/div>/)?.[1];
+  const t = text(block ?? '').replace(/^نرجو لكم[^:\n]*:\s*/u, '').replace(/\s*\n\s*/g, ' ').trim();
+  return t || null;
+}
+
+/**
+ * Whether the message is for today: it is old when it says «اليوم الأربعاء» on another day.
+ * `weekday` is today's (0 = Sunday) in Palestine.
+ */
+export function forecasterFresh(message, weekday) {
+  const m = fold(String(message ?? '')).match(/اليوم\s+(?:ال)?(احد|اثنين|ثلاثاء|اربعاء|خميس|جمعه|سبت)/);
+  return !m || WEEKDAYS.indexOf(m[1]) === weekday;
+}
