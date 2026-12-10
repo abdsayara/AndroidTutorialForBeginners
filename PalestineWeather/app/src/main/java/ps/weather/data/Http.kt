@@ -3,6 +3,9 @@ package ps.weather.data
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -18,6 +21,17 @@ data class Fetched<T>(val value: T, val fromCache: Boolean, val savedAt: Long) {
  * working offline (connectivity is often unreliable): when a request fails, the last
  * saved copy is returned and flagged as [Fetched.fromCache].
  */
+/**
+ * While this is in the coroutine context, [Http.get] answers only from the saved copy (and only one
+ * younger than [maxAgeMs]) without touching the network: screens show it at once, then refresh.
+ */
+class CacheOnly(val maxAgeMs: Long) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<CacheOnly>
+}
+
+/** Thrown in [CacheOnly] mode when there is no fresh enough saved copy. */
+class NotCached : IOException("not cached")
+
 object Http {
     private lateinit var dir: File
 
@@ -27,6 +41,11 @@ object Http {
 
     suspend fun get(url: String, cacheKey: String): Fetched<String> = withContext(Dispatchers.IO) {
         val file = File(dir, cacheKey.replace(Regex("[^A-Za-z0-9_.-]"), "_") + ".cache")
+        coroutineContext[CacheOnly]?.let { only ->
+            val age = System.currentTimeMillis() - file.lastModified()
+            if (!file.exists() || age > only.maxAgeMs) throw NotCached()
+            return@withContext Fetched(file.readText(), fromCache = false, savedAt = file.lastModified())
+        }
         try {
             val body = download(url)
             file.writeText(body)
@@ -57,8 +76,8 @@ object Http {
         if (!url.startsWith("https://")) throw IOException("not https")
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
-            conn.connectTimeout = 10_000
-            conn.readTimeout = 20_000
+            conn.connectTimeout = 8_000
+            conn.readTimeout = 15_000
             conn.setRequestProperty("User-Agent", "PalestineWeather/1.0 (Android)")
             val code = conn.responseCode
             if (code !in 200..299) throw IOException("HTTP $code")

@@ -14,6 +14,7 @@
     "telegram-login": "node scripts/telegram-login.mjs"
   },
   "dependencies": {
+    "@vercel/functions": "3.12.3",
     "telegram": "2.26.22"
   }
 }

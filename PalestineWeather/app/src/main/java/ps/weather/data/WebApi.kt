@@ -202,7 +202,7 @@ private fun JSONObject.instant(k: String): Instant? =
 
 object RainWatchRepository {
     suspend fun watch(lat: Double, lon: Double): RainWatch? = runCatching {
-        val body = Http.get("$API/nowcast?lat=${"%.3f".format(java.util.Locale.US, lat)}&lon=${"%.3f".format(java.util.Locale.US, lon)}", "nowcast").value
+        val body = Http.get("$API/nowcast?lat=${"%.2f".format(java.util.Locale.US, lat)}&lon=${"%.2f".format(java.util.Locale.US, lon)}", "nowcast_${"%.2f".format(java.util.Locale.US, lat)}_${"%.2f".format(java.util.Locale.US, lon)}").value
         val d = JSONObject(body).getJSONObject("data")
         val m = d.optJSONObject("motion")
         val near = d.optJSONArray("nearby")
@@ -320,7 +320,7 @@ data class ImsRain(val days: List<ImsRainDay>, val windows: List<ImsWindow>)
 object ImsRainRepository {
     /** The IMS models' rain for a place, read by our server off their 6-hour rain maps. */
     suspend fun fetch(lat: Double, lon: Double): ImsRain =
-        Http.get("$API/ims-rain?lat=$lat&lon=$lon", "imsrain_${"%.2f".format(java.util.Locale.ROOT, lat)}_${"%.2f".format(java.util.Locale.ROOT, lon)}").value.let { body ->
+        Http.get("$API/ims-rain?lat=${"%.2f".format(java.util.Locale.US, lat)}&lon=${"%.2f".format(java.util.Locale.US, lon)}", "imsrain_${"%.2f".format(java.util.Locale.ROOT, lat)}_${"%.2f".format(java.util.Locale.ROOT, lon)}").value.let { body ->
             val d = JSONObject(body).getJSONObject("data")
             ImsRain(
                 d.getJSONArray("days").list { x ->

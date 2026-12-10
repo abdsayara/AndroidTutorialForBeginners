@@ -380,7 +380,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       ]);
       const scale = normals.data.scale ?? 1;
       const data = SEA.seasonsReport({ normals: SEA.parseDaily(normals.data), recent: SEA.parseDaily({ ...recent.data.a, scale }, recent.data.f), today });
-      return { data: { ...data, place: { id: city.id, name: city.name } }, fetchedAt: recent.fetchedAt, stale: recent.stale, cdnSeconds: 3600 };
+      return { data: { ...data, place: { id: city.id, name: city.name } }, fetchedAt: recent.fetchedAt, stale: recent.stale, cdnSeconds: 3 * 3600 };
     },
 
     // «هذا اليوم عبر السنين»: today against the same date in every year since 1950 at the nearest city.
@@ -405,7 +405,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       const scale = base.data.scale ?? 1;
       const map = HIS.toMap([base.data, recent.data.gap, recent.data.f], scale);
       const data = HIS.historyReport(map, today);
-      return { data: { ...data, place: { id: city.id, name: city.name } }, fetchedAt: recent.fetchedAt, stale: recent.stale, cdnSeconds: 3600 };
+      return { data: { ...data, place: { id: city.id, name: city.name } }, fetchedAt: recent.fetchedAt, stale: recent.stale, cdnSeconds: 3 * 3600 };
     },
 
     // «البحر»: waves, wind and the water at a beach (?spot=, or the one nearest ?lat=&lon=).

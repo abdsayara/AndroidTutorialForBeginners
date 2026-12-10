@@ -1,5 +1,6 @@
 package ps.weather.data
 
+import kotlinx.coroutines.async
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -115,16 +116,23 @@ object WeatherRepository {
             // Rain every 15 minutes for the next 3 hours (the nowcast), and yesterday for comparison.
             "&minutely_15=precipitation&forecast_minutely_15=12&past_minutely_15=0&past_days=1" +
             "&timezone=auto&forecast_days=14"
-        val fc = Http.get(url, "forecast6_${lat}_$lon").map { parseForecast(JSONObject(it)) }
-        // The other models' rain rides along; without them the forecast still stands on its own.
-        val models = runCatching { parseRainModels(Http.get(rainModelsUrl(lat, lon), "rainmodels_${lat}_$lon").value) }.getOrNull()
-        // Rain "now" is the radar's: this hour is corrected by it.
-        val radar = RainWatchRepository.watch(lat, lon)
-        // The coming days are weighed with the IMS models' rain maps too, not Open-Meteo's alone.
-        val ims = runCatching { ImsRainRepository.fetch(lat, lon) }.getOrNull()
-        return fc.map { f ->
-            val majority = if (models == null) f else applyRainMajority(f, rainOutlook(f.hours, models, f.currentTime ?: LocalDateTime.now()))
-            blendImsRain(radarCorrect(majority, radar), ims?.days.orEmpty()).copy(imsWindows = ims?.windows.orEmpty())
+        // The forecast and its three companions are fetched side by side; the companions get a short
+        // time limit, so a slow one never holds the forecast back (it stands on its own without them).
+        return kotlinx.coroutines.coroutineScope {
+            val extra = 3_500L
+            val modelsJob = async { kotlinx.coroutines.withTimeoutOrNull(extra) { runCatching { parseRainModels(Http.get(rainModelsUrl(lat, lon), "rainmodels_${lat}_$lon").value) }.getOrNull() } }
+            // Rain "now" is the radar's: this hour is corrected by it.
+            val radarJob = async { kotlinx.coroutines.withTimeoutOrNull(extra) { RainWatchRepository.watch(lat, lon) } }
+            // The coming days are weighed with the IMS models' rain maps too, not Open-Meteo's alone.
+            val imsJob = async { kotlinx.coroutines.withTimeoutOrNull(extra) { runCatching { ImsRainRepository.fetch(lat, lon) }.getOrNull() } }
+            val fc = Http.get(url, "forecast6_${lat}_$lon").map { parseForecast(JSONObject(it)) }
+            val models = modelsJob.await()
+            val radar = radarJob.await()
+            val ims = imsJob.await()
+            fc.map { f ->
+                val majority = if (models == null) f else applyRainMajority(f, rainOutlook(f.hours, models, f.currentTime ?: LocalDateTime.now()))
+                blendImsRain(radarCorrect(majority, radar), ims?.days.orEmpty()).copy(imsWindows = ims?.windows.orEmpty())
+            }
         }
     }
 

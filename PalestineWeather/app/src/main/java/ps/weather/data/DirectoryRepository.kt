@@ -81,7 +81,7 @@ object DirectoryRepository {
             if (offset > 0) add("offset=$offset")
         }.joinToString("&")
         // Only the plain category/city lists are worth keeping for offline use.
-        val key = if (q.isBlank() && lat == null && !openNow && offset == 0) "dir_${cat}_$city" else "dir_query"
+        val key = if (q.isBlank() && lat == null && !openNow && offset == 0) "dir_${cat}_$city" else "dir_query_${params.hashCode()}"
         return Http.get("${PlacesRepository.API}/directory?$params", key).map { body ->
             val d = JSONObject(body).getJSONObject("data")
             val arr = d.optJSONArray("items")

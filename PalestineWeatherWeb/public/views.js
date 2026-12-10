@@ -626,7 +626,7 @@ async function home(el, ctx, cancelled) {
     if (!last) slot.innerHTML = spinner;
     try {
       const [fc, air, prayer] = await Promise.all([
-        api(`/api/forecast?${ctx.placeQuery()}`),
+        api(`/api/forecast?${ctx.placeQuery(undefined, 3)}`),
         api(`/api/air?${ctx.placeQuery()}`).catch(() => null),
         api(`/api/prayer?${ctx.placeQuery()}`).catch(() => null),
       ]);
@@ -772,7 +772,7 @@ async function hourly(el, ctx, cancelled) {
     </div>`;
   };
   const run = async () => {
-    fc = await load(slot, `/api/forecast?${ctx.placeQuery()}`, () => '', cancelled);
+    fc = await load(slot, `/api/forecast?${ctx.placeQuery(undefined, 3)}`, () => '', cancelled);
     if (fc) draw();
   };
   run();
@@ -979,7 +979,7 @@ async function farming(el, ctx, cancelled) {
     <a class="card notif-link" href="/notifications" data-link><span class="badge">${icon('bell')}</span><span class="grow"><span class="bold">الإشعارات</span><span class="muted tiny" style="display:block">المطر والصقيع والحر والملخص اليومي وأوقات الصلاة</span></span>${icon('forward', 20)}</a></div>`;
   farmCard(el.querySelector('#farm-card'), cancelled);
   const slot = el.querySelector('#slot');
-  const run = () => load(slot, `/api/forecast?${ctx.placeQuery()}`, (fc) => {
+  const run = () => load(slot, `/api/forecast?${ctx.placeQuery(undefined, 3)}`, (fc) => {
     const days = fc.days;
     const rain = days.slice(1).find((d) => d.precipProbMax >= 60);
     const frost = days.find((d) => d.min <= 3);

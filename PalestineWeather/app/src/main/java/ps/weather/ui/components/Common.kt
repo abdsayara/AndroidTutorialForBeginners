@@ -59,20 +59,34 @@ sealed interface Load<out T> {
  * Runs [block] whenever [keys] change (or the returned refresh lambda is called). A refresh keeps
  * the data on screen while it fetches, and keeps it if the fetch fails; new keys start afresh.
  */
+/** How old a saved copy may be and still be shown first while the fresh one loads. */
+private const val CACHE_FIRST_MS = 12L * 60 * 60 * 1000
+
 @Composable
 fun <T> rememberLoad(vararg keys: Any?, block: suspend () -> Fetched<T>): Pair<Load<T>, () -> Unit> {
     var nonce by remember { mutableIntStateOf(0) }
     val keyList = keys.toList()
     var loadedFor by remember { mutableStateOf<List<Any?>?>(null) }
     val state by produceState<Load<T>>(Load.Loading, *keys, nonce) {
-        val prev = (value as? Load.Ok<T>)?.takeIf { loadedFor == keyList }
+        var prev = (value as? Load.Ok<T>)?.takeIf { loadedFor == keyList }
+        var fromDisk = false
+        if (prev == null) {
+            // Show the saved copy at once (if a recent one exists), then fetch a fresh one behind it.
+            prev = try {
+                val f = kotlinx.coroutines.withContext(ps.weather.data.CacheOnly(CACHE_FIRST_MS)) { block() }
+                fromDisk = true
+                Load.Ok(f.value, fromCache = false, savedAt = f.savedAt)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+        }
         value = prev?.copy(refreshing = true) ?: Load.Loading
         value = try {
             val f = block()
             loadedFor = keyList
             Load.Ok(f.value, f.fromCache, f.savedAt)
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: Exception) {
-            prev?.copy(refreshing = false) ?: Load.Error(e.message ?: "تعذّر تحميل البيانات")
+            // The fresh fetch failed: what is shown is the saved copy, so say so.
+            prev?.let { it.copy(refreshing = false, fromCache = it.fromCache || fromDisk) } ?: Load.Error(e.message ?: "تعذّر تحميل البيانات")
         }
     }
     return state to { nonce++ }

@@ -94,7 +94,7 @@ object FarmRepository {
         }
     }
 
-    suspend fun report(farm: Farm): Fetched<FarmReport> = Http.get("$API/farm?${farm.query()}", "farm").map { body ->
+    suspend fun report(farm: Farm): Fetched<FarmReport> = Http.get("$API/farm?${farm.query()}", "farm_${farm.query().hashCode()}").map { body ->
         val d = JSONObject(body).getJSONObject("data")
         FarmReport(
             checkedAt = d.optString("checkedAt"),

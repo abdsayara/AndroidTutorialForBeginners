@@ -62,8 +62,10 @@ export const ctx = {
     if (go) navigate('/');
   },
   /** Query string identifying a place for the API: a city id, or exact coordinates. */
-  placeQuery(p = state.city) {
-    return p.region ? `city=${encodeURIComponent(p.id)}` : `lat=${p.lat}&lon=${p.lon}`;
+  // Coordinates are rounded (2 decimals ≈ 1 km) so nearby users share the server's cached answers;
+  // the forecast asks for 3 (≈ 100 m), where height above sea level still matters.
+  placeQuery(p = state.city, digits = 2) {
+    return p.region ? `city=${encodeURIComponent(p.id)}` : `lat=${(+p.lat).toFixed(digits)}&lon=${(+p.lon).toFixed(digits)}`;
   },
   /** Nearest listed city, for "near X" labels. */
   nearestCity(lat, lon) {
