@@ -15,6 +15,7 @@ import { wellsPage, wellSetup, loadWellHome } from './wells.js';
 import { seaPage, loadSeaHome } from './sea.js';
 import { historyPage, loadHistoryHome } from './history.js';
 import { beesPage } from './bees.js';
+import { COLORS as SHARE, openPageShare, shareButton } from './pageshare.js';
 import { ACTIVITIES, HEALTH, LEVELS as ACT_LEVELS, RISKS, ratingDay, ratingLine } from './activities.js';
 
 // ---------------------------------------------------------------- helpers
@@ -1180,9 +1181,24 @@ function about(el) {
 
 // ---------------------------------------------------------------- prayer
 
+/** The prayer page as a picture to share: the next prayer, then the other times and the qibla. */
+function prayerShare(d, city, now) {
+  const mins = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+  const prayers = d.times.filter((t) => t.name !== 'الشروق');
+  const next = prayers.find((t) => mins(t.time) > now) ?? prayers[0];
+  return {
+    kind: 'أوقات الصلاة', title: city.name, sub: `${F.arabicDate()} · ${d.hijri}`,
+    headline: `${next.name} ${F.clock(next.time)}`,
+    tiles: [...d.times.filter((t) => t.name !== next.name).map((t) => ({ label: t.name, value: F.clock(t.time) })),
+      ...(d.qibla != null ? [{ label: 'القبلة', value: `${Math.round(d.qibla)}°` }] : [])],
+    text: `الصلاة القادمة: ${next.name}`, footer: 'أوقات الصلاة لكل بلدة', colors: SHARE.night, path: 'prayer',
+    message: `أوقات الصلاة في ${city.name} اليوم: ${d.times.map((t) => `${t.name} ${F.clock(t.time)}`).join(' · ')} — طقس الوطن`,
+  };
+}
+
 async function prayer(el, ctx, cancelled) {
   const city = ctx.city;
-  el.innerHTML = `<div class="page">${header('أوقات الصلاة', `${city.name} · ${F.arabicDate()}`, { back: true })}<div id="slot"></div><div id="qibla"></div><div id="notify">${dailyToggle('prayer')}</div></div>`;
+  el.innerHTML = `<div class="page">${header('أوقات الصلاة', `${city.name} · ${F.arabicDate()}`, { back: true, actions: shareButton() })}<div id="slot"></div><div id="qibla"></div><div id="notify">${dailyToggle('prayer')}</div></div>`;
   const redraw = () => { el.querySelector('#notify').innerHTML = dailyToggle('prayer'); };
   const slot = el.querySelector('#slot');
   const nowHm = () => new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Hebron', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -1222,6 +1238,7 @@ async function prayer(el, ctx, cancelled) {
     retry: run,
     daily: async (t) => { await setDaily(t.dataset.k); redraw(); },
     pray: (t) => { togglePrayer(t.dataset.name); redraw(); },
+    'page-share': () => data && openPageShare(prayerShare(data, city, mins(nowHm()))),
   });
   return () => { clearInterval(timer); off(); unQibla?.(); };
 }
@@ -1876,11 +1893,25 @@ async function farmView(el, ctx, cancelled) {
   const farm = settings.farm;
   if (!farm) { ctx.navigate('/farm-setup'); return null; }
   const topo = { valley: 'وادٍ', plain: 'سهل', slope: 'سفح', peak: 'قمة' }[farm.topo] ?? '';
-  el.innerHTML = `<div class="page">${header('مزرعتي', `${farm.name} · ${topo}`, { back: '/farming', actions: `<a class="icon-btn" href="/farm-setup" data-link aria-label="تعديل مزرعتي">${icon('edit')}</a>` })}<div id="slot"></div></div>`;
+  el.innerHTML = `<div class="page">${header('مزرعتي', `${farm.name} · ${topo}`, { back: '/farming', actions: `${shareButton()}<a class="icon-btn" href="/farm-setup" data-link aria-label="تعديل مزرعتي">${icon('edit')}</a>` })}<div id="slot"></div></div>`;
   const slot = el.querySelector('#slot');
-  const run = () => load(slot, `/api/farm?${farmQuery(farm)}`, (r) => farmHtml(r, farm), cancelled);
+  let report = null;
+  const run = async () => { report = await load(slot, `/api/farm?${farmQuery(farm)}`, (r) => farmHtml(r, farm), cancelled); };
   run();
-  return actions(el, { retry: run });
+  return actions(el, { retry: run, 'page-share': () => report && openPageShare(farmShare(report, ctx.nearestCity(farm.lat, farm.lon).name)) });
+}
+
+/** The farm as a picture to share: only the nearest town, never the farm's own place or name. */
+function farmShare(r, town) {
+  const h = r.hazards[0];
+  const lines = [h ? `${h.title}: ${h.text}` : 'محاصيلك بأمان: لا صقيع ولا حرّ ولا رياح شديدة على الأرض في اليوم والنصف القادمين.',
+    ...r.work.slice(0, 2).map((w) => `${w.title}: ${w.headline}`)];
+  return {
+    kind: 'مزرعتي · أعمال الحقل', title: town, sub: F.arabicDate(),
+    tiles: r.work.slice(0, 4).map((w) => ({ label: w.title, value: w.pill })),
+    text: lines.join('\n'), footer: 'تنبيهات زراعية لأرضك', colors: SHARE.farm, path: 'farming',
+    message: `أعمال الحقل اليوم قرب ${town}: ${r.work.map((w) => `${w.title} ${w.pill}`).join(' · ')} — طقس الوطن`,
+  };
 }
 
 /** The farm card on the farming page: an invitation, or the farm's state at a glance. */

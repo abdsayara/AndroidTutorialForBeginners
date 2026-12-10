@@ -4,6 +4,7 @@ import { esc } from './format.js';
 import * as F from './format.js';
 import { icon } from './icons.js';
 import { actions, errorBox, header, spinner, staleBanner } from './views.js';
+import { COLORS, openPageShare, shareButton } from './pageshare.js';
 
 export const STATE = { calm: 'هادئ', moderate: 'متوسط', rough: 'مضطرب' };
 const STATE_ICON = { calm: '✅', moderate: '〰️', rough: '🌊' };
@@ -56,8 +57,9 @@ const SWIM = {
 
 export async function seaPage(el, ctx, cancelled) {
   let spot = new URLSearchParams(location.search).get('spot') ?? settings.seaSpot ?? null;
-  el.innerHTML = `<div class="page">${header('البحر', 'الموج والرياح وحرارة الماء', { back: '/' })}<div id="slot">${spinner}</div></div>`;
+  el.innerHTML = `<div class="page">${header('البحر', 'الموج والرياح وحرارة الماء', { back: '/', actions: shareButton() })}<div id="slot">${spinner}</div></div>`;
   const slot = el.querySelector('#slot');
+  let shown = null;
   const load = async () => {
     try {
       const r = await api(`/api/sea?${spot ? `spot=${spot}` : ctx.placeQuery()}`);
@@ -68,6 +70,7 @@ export async function seaPage(el, ctx, cancelled) {
       const h = seaHeadline(d);
       const today = d.days[0];
       const best = a.best && (a.best.date === today?.date ? `اليوم من ${hm(a.best.from)} حتى ${hm(a.best.to)}` : `${F.relativeDay(a.best.date)} أفضل نافذة: من ${hm(a.best.from)} حتى ${hm(a.best.to)}`);
+      shown = seaShare(d, h, best);
       const tabsLeft = slot.querySelector('.rn-tabs')?.scrollLeft;
       slot.innerHTML = staleBanner(r) + `
         <div class="rn-tabs" role="tablist">${d.spots.map((s) => `<button role="tab" data-action="spot" data-id="${s.id}" aria-selected="${s.id === spot}">${esc(s.name)}</button>`).join('')}</div>
@@ -99,8 +102,22 @@ export async function seaPage(el, ctx, cancelled) {
   load();
   return actions(el, {
     retry: load,
+    'page-share': () => shown && openPageShare(shown),
     spot: (t) => { spot = t.dataset.id; settings.seaSpot = spot; load(); },
   });
+}
+
+/** The page as a picture to share: the sea's state at the beach, its waves, wind and water, and the best window. */
+function seaShare(d, h, best) {
+  const n = d.advice.now;
+  const sst = n.sst != null ? F.deg(n.sst) : '—';
+  return {
+    kind: 'البحر', title: d.spot.name, sub: F.arabicDate(), headline: `🌊 ${h.title}`,
+    tiles: [{ label: 'الموج', value: `${m(n.wave)} م` }, { label: 'الرياح', value: `${n.wind ?? '—'} كم/س` }, { label: 'الماء', value: sst }],
+    text: [h.line, best ? `${best}.` : null].filter(Boolean).join('\n'), footer: 'الموج والرياح لكل شاطئ',
+    colors: COLORS.sea, path: 'sea',
+    message: `البحر في ${d.spot.name}: ${h.title}، موج ${m(n.wave)} م ورياح ${n.wind ?? '—'} كم/س${n.sst != null ? `، الماء ${sst}` : ''} — طقس الوطن`,
+  };
 }
 
 /** The home card for those near the coast (the beach within 15 km), or who chose a beach. */

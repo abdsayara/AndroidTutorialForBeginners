@@ -2241,6 +2241,12 @@ export default {
 "قريبة تضعف وقد تتلاشى قبل وصولها (احتمال ضعيف)": "nearby, weakening and may die out before it reaches you (low chance)",
 "وقد تصل أمطار أخرى": "and more rain may arrive",
 "باحتمال ضعيف": "with a low chance",
+"مشاركة الصورة": "Share image",
+"نسخ النص والرابط": "Copy text and link",
+"نُسخ ✓": "Copied ✓",
+"تعذّر النسخ": "Could not copy",
+"الصورة التي ستُشارك": "The image to be shared",
+"مشاركة": "Share",
 "اللغة": "Language",
 "English": "English",
 "ستُعرض الواجهة بالإنجليزية. أسماء الأماكن والأخبار تبقى كما هي": "The interface will be in English. Place names and news stay as they are"

@@ -6,6 +6,7 @@ import { esc } from './format.js';
 import * as F from './format.js';
 import { icon } from './icons.js';
 import { actions, errorBox, header, spinner, staleBanner } from './views.js';
+import { COLORS as SHARE, openPageShare, shareButton } from './pageshare.js';
 
 const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 const dm = (iso) => `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]}`;
@@ -60,8 +61,9 @@ function heroCard(d, where) {
 
 export async function seasonsPage(el, ctx, cancelled) {
   const id = new URLSearchParams(location.search).get('s');
-  el.innerHTML = `<div class="page">${header('المواسم الشعبية', `كما عدّها أجدادنا · ${esc(ctx.city.name)}`, { back: id ? '/seasons' : '/' })}<div id="slot">${spinner}</div></div>`;
+  el.innerHTML = `<div class="page">${header('المواسم الشعبية', `كما عدّها أجدادنا · ${esc(ctx.city.name)}`, { back: id ? '/seasons' : '/', actions: shareButton() })}<div id="slot">${spinner}</div></div>`;
   const slot = el.querySelector('#slot');
+  let shown = null;
   const load = async () => {
     try {
       const r = await api(`/api/seasons?${ctx.placeQuery()}`);
@@ -69,6 +71,8 @@ export async function seasonsPage(el, ctx, cancelled) {
       const d = r.data;
       const where = d.place?.name ?? ctx.city.name;
       const s = id && d.seasons.find((x) => x.id === id);
+      shown = seasonsShare(d, where);
+      el.querySelector('[data-action="page-share"]').hidden = !shown;
       slot.innerHTML = staleBanner(r) + (s ? seasonDetail(s, where, d) : `${heroCard(d, where)}
         <section class="card"><div class="row"><h2 class="grow">الشتاء في التقويم الشعبي</h2><span class="small muted">تقريبي</span></div>${timeline(d)}
           <p class="tiny muted">الخمسينية = السعود الأربعة (50 يوماً بعد المربعانية)</p></section>
@@ -81,7 +85,37 @@ export async function seasonsPage(el, ctx, cancelled) {
     }
   };
   load();
-  return actions(el, { retry: load });
+  return actions(el, { retry: load, 'page-share': () => shown && openPageShare(shown) });
+}
+
+/** The page as a picture to share: the season we are in and the days left, or the next one and the days until it starts. */
+export function seasonsShare(d, where) {
+  const cur = d.seasons.find((s) => s.id === d.current);
+  const next = d.seasons.find((s) => s.id === d.next);
+  const date = F.arabicDate(d.today);
+  const base = (title, big, bigUnit, tiles, saying, message) => ({
+    kind: 'المواسم الشعبية', title, sub: `${where} · ${date}`, big, bigUnit, tiles,
+    text: saying ? `«${saying}»` : null, footer: 'كما عدّها أجدادنا', colors: SHARE.winter, path: 'seasons', message,
+  });
+  const say = (s) => (s.sayings?.[0] ? ` · «${s.sayings[0]}»` : '');
+  if (cur?.now) {
+    const n = cur.now;
+    const left = cur.length - n.day;
+    return base(`${cur.name} · اليوم ${n.day} من ${cur.length}`, `${left}`, 'يوماً باقية', [
+      { label: 'المطر حتى الآن', value: `${Math.round(n.rain)} ملم` },
+      { label: 'المعدل حتى اليوم', value: `${Math.round(n.normalSoFar)} ملم` },
+      { label: 'تنتهي', value: dm(cur.endDate) },
+    ], cur.sayings?.[0], `${cur.name} في ${where}: اليوم ${n.day} من ${cur.length}، وباقي ${days(left)}${say(cur)} — طقس الوطن`);
+  }
+  if (next && next.startsIn != null) {
+    const after = d.seasons[d.seasons.indexOf(next) + 1];
+    return base(`${next.name} ${next.startsIn <= 21 ? 'على الأبواب' : 'القادمة'}`, `${next.startsIn}`, 'يوماً حتى تبدأ', [
+      { label: 'أول أيامها', value: `${+next.startDate.slice(8, 10)}/${+next.startDate.slice(5, 7)}` },
+      { label: 'مدتها', value: days(next.length) },
+      after && { label: 'بعدها', value: after.name },
+    ].filter(Boolean), next.sayings?.[0], `${next.name} بعد ${days(next.startsIn)} (${dm(next.startDate)})${say(next)} — طقس الوطن`);
+  }
+  return null;
 }
 
 function seasonDetail(s, where, d) {

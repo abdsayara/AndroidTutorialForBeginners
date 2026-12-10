@@ -6,6 +6,7 @@ import * as F from './format.js';
 import { icon } from './icons.js';
 import { OUTER, REGION_LINES, LAKES } from './shape.js';
 import { actions, errorBox, header, spinner, staleBanner } from './views.js';
+import { COLORS, openPageShare, shareButton } from './pageshare.js';
 
 const K = Math.cos((31.5 * Math.PI) / 180);
 const X = (lon) => (lon - 34.1) * 92 * K;
@@ -59,8 +60,25 @@ function byGovernorate(list) {
   return [...m.entries()].sort((a, b) => avg(b[1]) - avg(a[1]));
 }
 
+/** The page as a picture to share: the spell (or the season) shown, its top station and the next ones. */
+function rainShare(d, season, ev) {
+  if (!d.events.length) return null;
+  const spell = d.events[ev] ?? d.events[0];
+  const list = [...(season ? d.season : spell.stations)].sort((a, b) => b.mm - a.mm);
+  const top = list[0];
+  if (!top) return null;
+  const title = season ? 'مجموع الموسم' : spell.label.startsWith('منخفض') ? spell.label : `منخفض ${spell.label}`;
+  return {
+    kind: 'كميات الأمطار', title, sub: `${list.length} محطة`, big: `${Math.round(top.mm)}`, bigUnit: 'ملم',
+    headline: `أعلى كمية: ${top.name}`,
+    tiles: [...list.slice(1, 3).map((s) => ({ label: s.name, value: `${Math.round(s.mm)}` })), { label: 'المعدل', value: `${avg(list)}` }],
+    footer: 'كل الكميات والخريطة', colors: COLORS.rain, path: 'rain',
+    message: `كميات الأمطار · ${title}: الأعلى ${top.name} ${mm(top.mm)}${list.slice(1, 5).map((s) => `، ${s.name} ${mm(s.mm)}`).join('')} — طقس الوطن`,
+  };
+}
+
 export async function rainPage(el, ctx, cancelled) {
-  el.innerHTML = `<div class="page">${header('كميات الأمطار', 'قراءات مراسلي طقس الوطن', { back: '/' })}<div id="slot">${spinner}</div></div>`;
+  el.innerHTML = `<div class="page">${header('كميات الأمطار', 'قراءات مراسلي طقس الوطن', { back: '/', actions: shareButton() })}<div id="slot">${spinner}</div></div>`;
   const slot = el.querySelector('#slot');
   const st = { mode: 'event', ev: 0, list: 'all', gov: null, all: false };
   let r = null;
@@ -150,6 +168,7 @@ export async function rainPage(el, ctx, cancelled) {
   load();
   return actions(el, {
     retry: load,
+    'page-share': () => { const s = r && rainShare(r.data, st.mode === 'season', st.ev); if (s) openPageShare(s); },
     mode: (t) => { st.mode = t.dataset.v; st.all = false; draw(t); },
     ev: (t) => { st.ev = Number(t.dataset.i); st.all = false; st.gov = null; draw(t); },
     list: (t) => { st.list = t.dataset.v; st.gov = null; draw(t); },

@@ -5,6 +5,7 @@ import { esc } from './format.js';
 import * as F from './format.js';
 import { icon } from './icons.js';
 import { actions, errorBox, header, spinner, staleBanner } from './views.js';
+import { COLORS, openPageShare, shareButton } from './pageshare.js';
 
 const MONTHS = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
 /** «8 كانون الأول». */
@@ -100,14 +101,16 @@ function page(d, where) {
 }
 
 export async function historyPage(el, ctx, cancelled) {
-  el.innerHTML = `<div class="page">${header('هذا اليوم عبر السنين', ctx.city.name, { back: true })}<div id="slot">${spinner}</div></div>`;
+  el.innerHTML = `<div class="page">${header('هذا اليوم عبر السنين', ctx.city.name, { back: true, actions: shareButton() })}<div id="slot">${spinner}</div></div>`;
   const slot = el.querySelector('#slot');
+  let shown = null;
   const load = async () => {
     try {
       const r = await api(`/api/history?${ctx.placeQuery()}`);
       if (cancelled()) return;
       const d = r.data;
       const where = d.place?.name ?? ctx.city.name;
+      shown = [d, where];
       const sub = el.querySelector('.header .subtitle');
       if (sub) sub.textContent = `${dm(d.date)} · ${where} · سجل ${d.firstYear}–${d.lastYear}`;
       slot.innerHTML = staleBanner(r) + page(d, where);
@@ -116,7 +119,30 @@ export async function historyPage(el, ctx, cancelled) {
     }
   };
   load();
-  return actions(el, { retry: load });
+  return actions(el, { retry: load, 'page-share': () => shown && openPageShare(historyShare(...shown)) });
+}
+
+/** The page as a picture to share: how far today is from the normal, with the normal and the records. */
+export function historyShare(d, where) {
+  const a = d.anomaly;
+  const word = a == null ? null : a >= 1 ? 'أدفأ من المعدل لهذا اليوم' : a <= -1 ? 'أبرد من المعدل لهذا اليوم' : 'قريب من المعدل لهذا اليوم';
+  const r = d.records ?? {};
+  const tiles = [
+    d.today && { label: 'المتوقعة', value: F.deg(d.today.max) },
+    d.normal && { label: 'المعدل', value: F.deg(d.normal.max) },
+    r.warm && { label: 'الأدفأ', value: F.deg(r.warm.value), sub: `${r.warm.year}` },
+    r.cold && { label: 'الأبرد', value: F.deg(r.cold.value), sub: `${r.cold.year}` },
+  ].filter(Boolean);
+  const rain = d.rainyShare != null ? `في ${d.rainyShare}% من السنوات أمطرت ${where} في ${dm(d.date)}.` : null;
+  const plainHead = headline(d).replace(/ ?[🔥🥶]/gu, '').trim();
+  return {
+    kind: 'هذا اليوم عبر السنين', title: where, sub: F.arabicDate(d.date),
+    big: a != null && Math.round(a) !== 0 ? signed(a) : null, headline: word ?? plainHead,
+    tiles, text: [rankLine(d), rain].filter(Boolean).join(' '),
+    footer: d.firstYear ? `منذ ${d.firstYear} حتى اليوم` : 'هذا اليوم عبر السنين',
+    colors: COLORS.night, path: 'history',
+    message: `هذا اليوم في ${where}: ${plainHead}${d.normal ? `، والمعدل ${F.deg(d.normal.max)}` : ''} — طقس الوطن`,
+  };
 }
 
 /** The home card's title and line for a notable day, or null on an ordinary one. */

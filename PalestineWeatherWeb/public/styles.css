@@ -544,6 +544,9 @@ a.mini:hover { box-shadow: 0 0 0 1px var(--border); }
 .share-sheet img { display: block; width: 100%; height: auto; border-radius: 16px; }
 .share-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .share-actions .btn { flex: 1 1 auto; }
+.page-share img { width: 62%; margin: 0 auto; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+.page-share .share-actions { flex-direction: column; }
+.page-share .share-actions .btn { text-align: center; justify-content: center; }
 
 /* ================================================================ glass theme
    The whole page sits on the sky of the chosen place (data-sky on <html>, set by the
