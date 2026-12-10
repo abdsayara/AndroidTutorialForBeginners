@@ -92,6 +92,18 @@ export function latestShekel(days) {
 const localDate = (now, days = 0) => new Date(now.getTime() + 3 * 3600e3 - days * 86400e3).toISOString().slice(0, 10);
 
 /** The last week's bulletins from the Authority's export form (it wants its token and cookie back). */
+/**
+ * How long (seconds) the bulletin is kept before it is read again: an hour from 8:00 to 14:00
+ * Palestine time on the days it comes out (not Friday or Saturday), when today's may appear;
+ * three hours otherwise.
+ */
+export function pmaTtl(now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Hebron', weekday: 'short', hour: '2-digit', hour12: false })
+    .formatToParts(now).map((x) => [x.type, x.value]));
+  const hour = Number(p.hour) % 24;
+  return p.weekday !== 'Fri' && p.weekday !== 'Sat' && hour >= 8 && hour < 14 ? 3600 : 3 * 3600;
+}
+
 export async function fetchPma(fetchImpl = fetch, now = new Date()) {
   const ua = { 'User-Agent': 'Mozilla/5.0 (compatible; WatanWeather/1.0)' };
   const page = await fetchImpl(PMA_URL, { headers: ua, signal: AbortSignal.timeout(20000) });

@@ -506,7 +506,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     // The currency page: the shekel by the Monetary Authority, gold, the month's fuel prices.
     '/api/markets': async () => {
       const rates = cache.get('rates', 6 * 3600, async () => S.parseRates(await cache.json(S.RATES_URL)));
-      const pma = cache.get('pma', 3 * 3600, () => M.fetchPma(cache.fetch)).catch(() => null);
+      const pma = cache.get('pma', M.pmaTtl(), () => M.fetchPma(cache.fetch)).catch(() => null);
       const gold = cache.get('gold', 900, async () => {
         for (const url of M.GOLD_URLS) {
           const p = await cache.json(url).then(M.parseGold).catch(() => null);

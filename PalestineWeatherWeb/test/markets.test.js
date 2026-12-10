@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { xlsxRows, parseBulletin, latestShekel, goldPrices, parseGold, FUEL } from '../server/markets.js';
+import { xlsxRows, parseBulletin, latestShekel, goldPrices, parseGold, FUEL, pmaTtl } from '../server/markets.js';
 
 test("the Monetary Authority's bulletin is read from its Excel file", () => {
   const rows = xlsxRows(readFileSync(new URL('./fixtures-pma.xlsx', import.meta.url)));
@@ -33,4 +33,15 @@ test('a gram of gold by karat in shekels and dinars', () => {
 test("the month's fuel prices are complete", () => {
   assert.match(FUEL.month, /^\d{4}-\d{2}$/);
   assert.ok(FUEL.items.every((i) => i.price > 0 && i.name && i.unit));
+});
+
+test('the bulletin is read hourly on weekday mornings, every three hours otherwise', () => {
+  // Palestine is UTC+2 in December.
+  assert.equal(pmaTtl(new Date('2026-12-10T06:00:00Z')), 3600); // Thursday 8:00
+  assert.equal(pmaTtl(new Date('2026-12-10T11:59:00Z')), 3600); // Thursday 13:59
+  assert.equal(pmaTtl(new Date('2026-12-10T12:00:00Z')), 3 * 3600); // Thursday 14:00
+  assert.equal(pmaTtl(new Date('2026-12-10T05:30:00Z')), 3 * 3600); // Thursday 7:30
+  assert.equal(pmaTtl(new Date('2026-12-11T08:00:00Z')), 3 * 3600); // Friday 10:00
+  assert.equal(pmaTtl(new Date('2026-12-12T08:00:00Z')), 3 * 3600); // Saturday 10:00
+  assert.equal(pmaTtl(new Date('2026-12-13T08:00:00Z')), 3600); // Sunday 10:00
 });
