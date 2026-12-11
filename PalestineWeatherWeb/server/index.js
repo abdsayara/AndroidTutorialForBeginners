@@ -300,13 +300,19 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   // Counting ad views and clicks: a few each second at most, so a flood cannot fill the report.
   const countBudget = new Budget(30, 5);
   const num0 = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-  const forecastFor = (c) => cache.get(`forecast8_${c.id}`, 900, costly(async () => {
-    // The other models' rain rides along; without them the forecast still stands on its own.
-    const [o, models] = await Promise.all([
+  // ECMWF, GFS and ICON together for the next three days, hour by hour (the app reads it too).
+  // Read beside the forecast, it costs nothing more of the allowance; asked for on its own, it does.
+  const loadHourly = (c) => async () => ENS.parseHourly(await cache.json(ENS.hourlyUrl(c.lat, c.lon)));
+  const hourlyModels = (c, own = false) => cache.get(`hourmodels_${c.id}`, 1800, own ? costly(loadHourly(c)) : loadHourly(c));
+  const forecastFor = (c) => cache.get(`forecast9_${c.id}`, 900, costly(async () => {
+    // The other models ride along; without them the forecast still stands on its own.
+    const [o, models, hourly] = await Promise.all([
       cache.json(S.forecastUrl(c.lat, c.lon)),
       cache.json(S.rainModelsUrl(c.lat, c.lon)).catch(() => null),
+      hourlyModels(c).catch(() => null),
     ]);
     const fc = S.parseForecast(o);
+    if (hourly) fc.hours = ENS.overlayHours(fc.hours, hourly.data, fc.current.time);
     fc.rainOutlook = models ? S.rainOutlook(fc, S.parseRainModels(models), fc.current.time) : null;
     return S.applyRainMajority(fc, fc.rainOutlook);
   }));
@@ -322,7 +328,13 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       const data = RN.radarCorrect(S.atElevation(r.data, height), radar);
       // The coming days' rain is weighed with the IMS models' rain maps too, not Open-Meteo's alone;
       // their 6-hour windows ride along for the activities card.
-      return { ...r, data: { ...data, days: IR.blendDays(data.days, ims.days), imsWindows: ims.windows ?? [] }, cdnSeconds: 120 };
+      return { ...r, data: { ...data, hours: IR.blendHours(data.hours, ims.windows), days: IR.blendDays(data.days, ims.days), imsWindows: ims.windows ?? [] }, cdnSeconds: 120 };
+    },
+
+    // ECMWF, GFS and ICON together for the next three days, hour by hour, for the app's own forecast.
+    '/api/hourly-models': async (q) => {
+      const c = weatherPlace(requirePlace(q));
+      return { ...(await hourlyModels(c, true)), cdnSeconds: 900 };
     },
 
     // The IMS models' rain for a place, day by day (the app weighs its own forecast with it).

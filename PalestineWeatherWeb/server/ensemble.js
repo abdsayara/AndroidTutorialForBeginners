@@ -68,3 +68,48 @@ export const merge = (o, models) => (o ? { ...o, hourly: mergeBlock(o.hourly, mo
 
 /** Adds the models to an Open-Meteo address (Open-Meteo's own pick too, as the fallback). */
 export const withModels = (url, models, fallback = 'best_match') => `${url}&models=${[fallback, ...models].join(',')}`;
+
+// ---------------------------------------------------------------- the forecast's next three days, hour by hour
+
+const HOURLY_VARS = ['temperature_2m', 'apparent_temperature', 'relative_humidity_2m', 'precipitation', 'weather_code',
+  'wind_speed_10m', 'visibility', 'pressure_msl', 'uv_index'];
+/** Hours ahead the models are read together. */
+export const HOURS_AHEAD = 72;
+
+export const hourlyUrl = (lat, lon) => withModels(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}`
+  + `&hourly=${HOURLY_VARS.join(',')}&forecast_days=4&timezone=auto`, WEATHER_MODELS);
+
+/** The three models' answer → their middle value each hour, in the forecast's own names. */
+export function parseHourly(o) {
+  const h = mergeBlock(o?.hourly, WEATHER_MODELS);
+  if (!h?.time?.length) throw new Error('no hourly models');
+  const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
+  return h.time.map((time, i) => {
+    const precip = r1(h.precipitation?.[i]);
+    // A rainy sky with no rain in the middle answer is a cloudy one: the icon follows the amount.
+    let code = h.weather_code?.[i] ?? null;
+    if (code >= 51 && precip != null && precip < 0.1) code = 3;
+    return {
+    time, temp: r1(h.temperature_2m?.[i]), feels: r1(h.apparent_temperature?.[i]), humidity: r1(h.relative_humidity_2m?.[i]),
+    precip, code, wind: r1(h.wind_speed_10m?.[i]),
+    visibility: h.visibility?.[i] ?? null, pressure: r1(h.pressure_msl?.[i]), uv: r1(h.uv_index?.[i]),
+    };
+  });
+}
+
+/**
+ * The forecast's hours from `from` for the next three days take the models' middle values (what
+ * the models do not give stays as it was: the chance of rain, day or night). `models` is parseHourly's.
+ */
+export function overlayHours(hours, models, from) {
+  if (!models?.length || !hours?.length) return hours;
+  const byTime = new Map(models.map((m) => [m.time, m]));
+  const end = from ? new Date(Date.parse(`${from.slice(0, 13)}:00Z`) + HOURS_AHEAD * 3600e3).toISOString().slice(0, 13) : null;
+  return hours.map((h) => {
+    const m = byTime.get(h.time);
+    if (!m || (from && (h.time.slice(0, 13) < from.slice(0, 13) || h.time.slice(0, 13) >= end))) return h;
+    const out = { ...h };
+    for (const k of ['temp', 'feels', 'humidity', 'precip', 'code', 'wind', 'visibility', 'pressure', 'uv']) if (m[k] != null) out[k] = m[k];
+    return out;
+  });
+}

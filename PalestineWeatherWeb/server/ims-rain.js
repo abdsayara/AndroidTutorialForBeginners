@@ -223,6 +223,21 @@ export function blendDays(days, ims) {
   });
 }
 
+/**
+ * The forecast's hours weighed with the IMS models' 6-hour windows: inside a window most of them
+ * see rain in, the chance of rain is at least 60% (80% when all do); where one of them does, 30%.
+ * The amount and the sky stay the forecast's: a window is six hours, not one.
+ */
+export function blendHours(hours, windows) {
+  if (!windows?.length || !hours?.length) return hours;
+  return hours.map((h) => {
+    const w = windows.find((x) => h.time >= x.start && h.time < x.end);
+    if (!w || !w.wet) return h;
+    const prob = w.wet * 2 > w.of ? (w.wet === w.of ? 80 : 60) : 30;
+    return prob > (h.precipProb ?? 0) ? { ...h, precipProb: prob } : h;
+  });
+}
+
 // ---------------------------------------------------------------- rain totals
 
 /** Millimetres as half-millimetre steps in two bytes each, base64 (a grid travels small). */

@@ -389,3 +389,60 @@ object RainAmountsRepository {
         )
     }
 }
+
+/** One hour of ECMWF, GFS and ICON read together (each value their middle one), from our server. */
+data class ModelHour(
+    val time: java.time.LocalDateTime, val temp: Double?, val feels: Double?, val humidity: Double?, val precip: Double?,
+    val code: Int?, val wind: Double?, val visibility: Double?, val pressure: Double?, val uv: Double?,
+)
+
+object HourlyModelsRepository {
+    /** The next three days, hour by hour, of the three models together. */
+    suspend fun fetch(lat: Double, lon: Double): List<ModelHour> {
+        val la = "%.2f".format(java.util.Locale.US, lat)
+        val lo = "%.2f".format(java.util.Locale.US, lon)
+        return Http.get("$API/hourly-models?lat=$la&lon=$lo", "hourmodels_${la}_$lo").value.let { body ->
+            JSONObject(body).getJSONArray("data").list { x ->
+                fun d(k: String) = x.optDouble(k, Double.NaN).takeIf { !it.isNaN() }
+                ModelHour(
+                    java.time.LocalDateTime.parse(x.getString("time")), d("temp"), d("feels"), d("humidity"), d("precip"),
+                    d("code")?.toInt(), d("wind"), d("visibility"), d("pressure"), d("uv"),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The forecast's hours from now for the next three days take the three models' middle values (the
+ * same rule as the website's); what the models do not give stays: the chance of rain, day or night.
+ */
+fun overlayModelHours(fc: Forecast, models: List<ModelHour>, now: java.time.LocalDateTime): Forecast {
+    if (models.isEmpty()) return fc
+    val byTime = models.associateBy { it.time }
+    val from = now.withMinute(0).withSecond(0).withNano(0)
+    val end = from.plusHours(72)
+    return fc.copy(hours = fc.hours.map { h ->
+        val m = byTime[h.time]
+        if (m == null || h.time.isBefore(from) || !h.time.isBefore(end)) h
+        else h.copy(
+            temp = m.temp ?: h.temp, feels = m.feels ?: h.feels, humidity = m.humidity ?: h.humidity,
+            precip = m.precip ?: h.precip, code = m.code ?: h.code, wind = m.wind ?: h.wind,
+            visibility = m.visibility ?: h.visibility, pressure = m.pressure ?: h.pressure, uv = m.uv ?: h.uv,
+        )
+    })
+}
+
+/**
+ * The forecast's hours weighed with the IMS models' 6-hour windows (the same rule as the website's):
+ * inside a window most of them see rain in, at least 60% (80% when all do); where one does, 30%.
+ */
+fun blendImsHours(fc: Forecast, windows: List<ImsWindow>): Forecast {
+    if (windows.isEmpty()) return fc
+    return fc.copy(hours = fc.hours.map { h ->
+        val w = windows.firstOrNull { !h.time.isBefore(it.start) && h.time.isBefore(it.end) }
+        if (w == null || w.wet == 0) return@map h
+        val prob = if (w.wet * 2 > w.of) (if (w.wet == w.of) 80 else 60) else 30
+        if (prob > h.precipProb) h.copy(precipProb = prob) else h
+    })
+}
