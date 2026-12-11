@@ -1,6 +1,7 @@
 // «النحّال»: the beekeeper's weather. When the bees fly today, the best hours this week to open
 // the hives, the week's days as the bees see them, warnings for the apiary, what is in flower
-// now in Palestine, and the month's task. The weather is Open-Meteo's hourly forecast.
+// now in Palestine, and the month's task. The weather is the hourly forecast of three models
+// (ECMWF, GFS and ICON, by Open-Meteo) read together, and the IMS models' rain maps for the days.
 
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 
@@ -42,6 +43,22 @@ export function parseBees(o) {
     rain: D.precipitation_sum?.[i] ?? 0, gust: D.wind_gusts_10m_max?.[i] ?? 0,
   }));
   return { hours, days };
+}
+
+/**
+ * The days corrected by the IMS models' rain (as the main forecast is): where most of them see
+ * rain the day gets that rain and a rainy sky; dry IMS days leave the day as it was.
+ */
+export function withImsRain(fc, ims) {
+  if (!ims?.length) return fc;
+  const byDate = new Map(ims.map((d) => [d.date, d]));
+  const days = fc.days.map((d) => {
+    const m = byDate.get(d.date);
+    if (!m || m.wet * 2 <= m.of) return d;
+    const rain = Math.max(d.rain ?? 0, m.mm ?? 0);
+    return { ...d, rain, code: d.code >= 51 || rain < 1 ? d.code : rain >= 5 ? 63 : 61 };
+  });
+  return { ...fc, days };
 }
 
 const hourOf = (t) => +t.slice(11, 13);

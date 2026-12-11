@@ -32,6 +32,7 @@ import * as SEAS from './sea.js';
 import * as WEL from './wells.js';
 import * as HIS from './history.js';
 import * as BEE from './bees.js';
+import * as ENS from './ensemble.js';
 import { PALHUB_URL, parsePalhub } from './palhub.js';
 import * as YT from './yatta.js';
 import { telegramConfigured, readChats } from './telegram.js';
@@ -415,8 +416,12 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       let km = null;
       if (!spot && q.has('lat')) { const p = requirePlace(q); ({ spot, km } = SEAS.nearestSpot(p.lat, p.lon)); km = Math.round(km); }
       spot ??= SEAS.SPOTS[0];
-      const r = await cache.get(`sea_${spot.id}`, 1800, costly(async () => {
-        const [m, w] = await Promise.all([cache.json(SEAS.marineUrl(spot)), cache.json(SEAS.windUrl(spot))]);
+      // Several wave models and several wind models, each hour the middle of their answers.
+      const r = await cache.get(`sea2_${spot.id}`, 1800, costly(async () => {
+        const [m, w] = await Promise.all([
+          cache.json(ENS.withModels(SEAS.marineUrl(spot), ENS.WAVE_MODELS)).then((o) => ENS.merge(o, ENS.WAVE_MODELS)),
+          cache.json(ENS.withModels(SEAS.windUrl(spot), ENS.WEATHER_MODELS)).then((o) => ENS.merge(o, ENS.WEATHER_MODELS)),
+        ]);
         return SEAS.parseSea(m, w);
       }));
       const now = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Hebron' }).slice(0, 16).replace(' ', 'T');
@@ -434,9 +439,13 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     // «النحّال»: when the bees fly, when to open the hives, the week, warnings, forage and the month's task.
     '/api/bees': async (q) => {
       const c = weatherPlace(requirePlace(q));
-      const r = await cache.get(`bees_${c.id}`, 1800, costly(async () => BEE.parseBees(await cache.json(BEE.beesUrl(c.lat, c.lon)))));
+      // Three models' hours read together, and the IMS models' rain maps for the days.
+      const [r, ims] = await Promise.all([
+        cache.get(`bees2_${c.id}`, 1800, costly(async () => BEE.parseBees(ENS.merge(await cache.json(ENS.withModels(BEE.beesUrl(c.lat, c.lon), ENS.WEATHER_MODELS)), ENS.WEATHER_MODELS)))),
+        imsAt(c).catch(() => ({ days: null })),
+      ]);
       const now = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Hebron' }).slice(0, 16).replace(' ', 'T');
-      return { ...r, data: BEE.beesReport(r.data, now), cdnSeconds: 900 };
+      return { ...r, data: BEE.beesReport(BEE.withImsRain(r.data, ims.days), now), cdnSeconds: 900 };
     },
 
     // «بئري»: the season's rain spells at a home (the reporters' nearest station, else the model),

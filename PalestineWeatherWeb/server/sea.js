@@ -1,6 +1,7 @@
 // «البحر»: the waves, wind and water at Palestine's beaches (Gaza's coast first), and what they
 // mean for fishermen and swimmers. Waves and the water's warmth come from Open-Meteo Marine, the
-// wind from the ordinary forecast at the shore.
+// wind from the ordinary forecast at the shore. Both are several models read together: the waves
+// of ECMWF, GFS, Météo-France and DWD's Mediterranean model, the wind of ECMWF, GFS and ICON.
 
 const MARINE = 'https://marine-api.open-meteo.com/v1/marine';
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';

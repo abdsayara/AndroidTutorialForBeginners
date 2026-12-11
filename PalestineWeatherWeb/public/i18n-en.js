@@ -2254,6 +2254,8 @@ export default {
 "أسعار اليوم": "Today's rates",
 "أسعار يوم": "Rates of",
 "نشرة سلطة النقد الفلسطينية": "Palestine Monetary Authority bulletin",
+"الموج من عدة نماذج معاً عبر Open-Meteo Marine (ECMWF WAM وNOAA GFS-Wave وMétéo-France وDWD EWAM)، وحرارة الماء من Open-Meteo Marine، والرياح من نماذج ECMWF وGFS وICON معاً.": "Waves from several models together via Open-Meteo Marine (ECMWF WAM, NOAA GFS-Wave, Météo-France and DWD EWAM), the water temperature from Open-Meteo Marine, and the wind from the ECMWF, GFS and ICON models together.",
+"توقعات نماذج ECMWF وGFS وICON معاً عبر Open-Meteo، وخرائط المطر لنماذج IMS، ومواعيد الإزهار تقريبية من التقويم الزراعي المتداول.": "The ECMWF, GFS and ICON models together via Open-Meteo, the IMS models' rain maps, and approximate flowering times from the traditional farming calendar.",
 "اللغة": "Language",
 "English": "English",
 "ستُعرض الواجهة بالإنجليزية. أسماء الأماكن والأخبار تبقى كما هي": "The interface will be in English. Place names and news stay as they are"
