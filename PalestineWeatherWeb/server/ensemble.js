@@ -32,6 +32,15 @@ function commonCode(xs) {
   return [...n].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
 }
 
+/** Each hour with the hour either side (an hour without a value stays without one). */
+function smooth3(xs) {
+  return xs.map((x, i) => {
+    if (x == null) return x;
+    const ns = [xs[i - 1], x, xs[i + 1]].filter((y) => y != null);
+    return Math.round(ns.reduce((a, b) => a + b, 0) / ns.length);
+  });
+}
+
 /** One block (hourly or daily) of a several-model answer → the one-model block. */
 export function mergeBlock(block, models) {
   if (!block?.time) return block;
@@ -59,8 +68,12 @@ export function mergeBlock(block, models) {
       if (!ns.length) return null;
       if (v.includes('direction')) return meanDirection(ns);
       if (v === 'weather_code') return commonCode(ns);
+      // Cloud cover is all-or-nothing in some models (the American one flips 0 ↔ 100 hour to hour):
+      // the middle value would flip with it, so cloud takes the models' average.
+      if (v.startsWith('cloud_cover')) return Math.round(ns.reduce((a, b) => a + b, 0) / ns.length);
       return Math.round(median(ns) * 100) / 100;
     });
+    if (v.startsWith('cloud_cover') && String(block.time[0]).includes('T')) out[v] = smooth3(out[v]);
   }
   return out;
 }

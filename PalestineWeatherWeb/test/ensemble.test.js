@@ -101,3 +101,16 @@ test('when Open-Meteo refuses the several-model request, the one-model answer st
   const ok = await together(async () => ({ hourly: { time: ['t'], temperature_2m_ecmwf_ifs025: [1], temperature_2m_gfs_seamless: [3], temperature_2m_icon_seamless: [2] } }), 'u', WEATHER_MODELS);
   assert.deepEqual(ok.hourly.temperature_2m, [2]);
 });
+
+test('cloud cover: the models averaged and smoothed over three hours, not the flipping middle', () => {
+  const block = {
+    time: ['2026-12-11T22:00', '2026-12-11T23:00', '2026-12-12T00:00', '2026-12-12T01:00', '2026-12-12T02:00'],
+    cloud_cover_ecmwf_ifs025: [98, 97, 99, 99, 92],
+    cloud_cover_gfs_seamless: [0, 100, 41, 100, 0],
+    cloud_cover_icon_seamless: [0, 0, 0, 0, 0],
+  };
+  const c = mergeBlock(block, WEATHER_MODELS).cloud_cover;
+  for (let i = 1; i < c.length; i++) assert.ok(Math.abs(c[i] - c[i - 1]) <= 15, `step ${c[i - 1]}→${c[i]}`);
+  const daily = mergeBlock({ time: ['2026-12-11'], cloud_cover_mean_ecmwf_ifs025: [90], cloud_cover_mean_gfs_seamless: [0], cloud_cover_mean_icon_seamless: [30] }, WEATHER_MODELS);
+  assert.equal(daily.cloud_cover_mean[0], 40);
+});
