@@ -2258,6 +2258,8 @@ export default {
 "توقعات نماذج ECMWF وGFS وICON معاً عبر Open-Meteo، وخرائط المطر لنماذج IMS، ومواعيد الإزهار تقريبية من التقويم الزراعي المتداول.": "The ECMWF, GFS and ICON models together via Open-Meteo, the IMS models' rain maps, and approximate flowering times from the traditional farming calendar.",
 "ساعة بساعة للأيام الثلاثة القادمة:": "Hour by hour for the next three days:",
 "نماذج ECMWF وGFS وICON معاً عبر Open-Meteo (لكل ساعة القيمة الوسطى بينها)، مع نوافذ المطر لنماذج IMS والرادار.": "The ECMWF, GFS and ICON models together via Open-Meteo (each hour their middle value), with the IMS models' rain windows and the radar.",
+"الطقس الآن، وساعة بساعة، وأيام الأسبوعين، والتنبيهات، ومزرعتي، والطاقة الشمسية:": "The weather now, hour by hour, the fortnight's days, the alerts, my farm and solar power:",
+"نماذج ECMWF وGFS وICON معاً عبر Open-Meteo (القيمة الوسطى بينها)، مع نوافذ المطر لنماذج IMS والرادار.": "The ECMWF, GFS and ICON models together via Open-Meteo (their middle value), with the IMS models' rain windows and the radar.",
 "اللغة": "Language",
 "English": "English",
 "ستُعرض الواجهة بالإنجليزية. أسماء الأماكن والأخبار تبقى كما هي": "The interface will be in English. Place names and news stay as they are"

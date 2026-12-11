@@ -125,7 +125,7 @@ object WeatherRepository {
             val radarJob = async { kotlinx.coroutines.withTimeoutOrNull(extra) { RainWatchRepository.watch(lat, lon) } }
             // The coming days are weighed with the IMS models' rain maps too, not Open-Meteo's alone.
             val imsJob = async { kotlinx.coroutines.withTimeoutOrNull(extra) { runCatching { ImsRainRepository.fetch(lat, lon) }.getOrNull() } }
-            // ECMWF, GFS and ICON together for the next three days, hour by hour.
+            // ECMWF, GFS and ICON together: now, hour by hour and day by day.
             val hourlyJob = async { kotlinx.coroutines.withTimeoutOrNull(extra) { runCatching { HourlyModelsRepository.fetch(lat, lon) }.getOrNull() } }
             val fc = Http.get(url, "forecast6_${lat}_$lon").map { parseForecast(JSONObject(it)) }
             val models = modelsJob.await()
@@ -133,7 +133,7 @@ object WeatherRepository {
             val ims = imsJob.await()
             val hourly = hourlyJob.await()
             fc.map { f0 ->
-                val f = if (hourly == null) f0 else overlayModelHours(f0, hourly, f0.currentTime ?: LocalDateTime.now())
+                val f = if (hourly == null) f0 else overlayModels(f0, hourly, f0.currentTime ?: LocalDateTime.now())
                 val majority = if (models == null) f else applyRainMajority(f, rainOutlook(f.hours, models, f.currentTime ?: LocalDateTime.now()))
                 blendImsHours(blendImsRain(radarCorrect(majority, radar), ims?.days.orEmpty()), ims?.windows.orEmpty()).copy(imsWindows = ims?.windows.orEmpty())
             }

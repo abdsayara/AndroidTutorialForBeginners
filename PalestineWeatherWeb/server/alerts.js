@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { CITIES } from './cities.js';
 import { parseQuakes, quakesUrl } from './sources.js';
+import { together, withModels, WEATHER_MODELS } from './ensemble.js';
 
 const DAY_NAMES = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
@@ -13,6 +14,10 @@ export function dailyUrl(cities = CITIES) {
     '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max' +
     '&timezone=auto&forecast_days=3';
 }
+
+/** The cities' next three days from ECMWF, GFS and ICON together (each value the middle one). */
+export const modelsDailyUrl = (cities = CITIES) => withModels(dailyUrl(cities), WEATHER_MODELS);
+const dailyOf = (cache) => together((u) => cache.json(u), dailyUrl(), WEATHER_MODELS);
 
 const dayLabel = (iso, today) => (iso === today ? 'اليوم' : DAY_NAMES[new Date(iso + 'T12:00:00Z').getUTCDay()]);
 const listNames = (names) => {
@@ -107,7 +112,7 @@ export class AlertStore {
 export function startAlertJob(cache, store, everyMs = 3 * 3600 * 1000, log = console) {
   const run = async () => {
     try {
-      const daily = await cache.json(dailyUrl());
+      const daily = await dailyOf(cache);
       const quakes = parseQuakes(await cache.json(quakesUrl(1)));
       const n = await store.merge(buildAlerts(daily, quakes));
       log.info(`[alerts] checked, ${n} new`);
@@ -131,7 +136,7 @@ export class LiveAlerts {
 
   async list() {
     const r = await this.cache.get('alerts_live', 1800, async () =>
-      buildAlerts(await this.cache.json(dailyUrl()), parseQuakes(await this.cache.json(quakesUrl(1)))));
+      buildAlerts(await dailyOf(this.cache), parseQuakes(await this.cache.json(quakesUrl(1)))));
     return r.data;
   }
 }

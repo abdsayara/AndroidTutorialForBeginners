@@ -393,44 +393,76 @@ object RainAmountsRepository {
 /** One hour of ECMWF, GFS and ICON read together (each value their middle one), from our server. */
 data class ModelHour(
     val time: java.time.LocalDateTime, val temp: Double?, val feels: Double?, val humidity: Double?, val precip: Double?,
-    val code: Int?, val wind: Double?, val visibility: Double?, val pressure: Double?, val uv: Double?,
+    val code: Int?, val wind: Double?, val windDir: Double?, val visibility: Double?, val pressure: Double?, val uv: Double?,
 )
 
+/** One day of the three models together: the high, the low, the strongest wind and the UV. */
+data class ModelDay(val date: java.time.LocalDate, val max: Double?, val min: Double?, val windMax: Double?, val uvMax: Double?)
+
+data class ModelForecast(val hours: List<ModelHour>, val days: List<ModelDay>)
+
 object HourlyModelsRepository {
-    /** The next three days, hour by hour, of the three models together. */
-    suspend fun fetch(lat: Double, lon: Double): List<ModelHour> {
+    /** The fortnight, hour by hour and day by day, of the three models together. */
+    suspend fun fetch(lat: Double, lon: Double): ModelForecast {
         val la = "%.2f".format(java.util.Locale.US, lat)
         val lo = "%.2f".format(java.util.Locale.US, lon)
-        return Http.get("$API/hourly-models?lat=$la&lon=$lo", "hourmodels_${la}_$lo").value.let { body ->
-            JSONObject(body).getJSONArray("data").list { x ->
-                fun d(k: String) = x.optDouble(k, Double.NaN).takeIf { !it.isNaN() }
-                ModelHour(
-                    java.time.LocalDateTime.parse(x.getString("time")), d("temp"), d("feels"), d("humidity"), d("precip"),
-                    d("code")?.toInt(), d("wind"), d("visibility"), d("pressure"), d("uv"),
-                )
-            }
+        return Http.get("$API/models?lat=$la&lon=$lo", "models_${la}_$lo").value.let { body ->
+            val d = JSONObject(body).getJSONObject("data")
+            fun JSONObject.n(k: String) = optDouble(k, Double.NaN).takeIf { !it.isNaN() }
+            ModelForecast(
+                d.getJSONArray("hours").list { x ->
+                    ModelHour(
+                        java.time.LocalDateTime.parse(x.getString("time")), x.n("temp"), x.n("feels"), x.n("humidity"), x.n("precip"),
+                        x.n("code")?.toInt(), x.n("wind"), x.n("windDir"), x.n("visibility"), x.n("pressure"), x.n("uv"),
+                    )
+                },
+                d.getJSONArray("days").list { x ->
+                    ModelDay(java.time.LocalDate.parse(x.getString("date")), x.n("max"), x.n("min"), x.n("windMax"), x.n("uvMax"))
+                },
+            )
         }
     }
 }
 
 /**
- * The forecast's hours from now for the next three days take the three models' middle values (the
- * same rule as the website's); what the models do not give stays: the chance of rain, day or night.
+ * The forecast from the three models (the same rules as the website's): the hours from now on take
+ * their middle values (the chance of rain and day or night stay); the days their high, low, wind and
+ * UV; and now is read off the hours either side of the time.
  */
-fun overlayModelHours(fc: Forecast, models: List<ModelHour>, now: java.time.LocalDateTime): Forecast {
-    if (models.isEmpty()) return fc
-    val byTime = models.associateBy { it.time }
+fun overlayModels(fc: Forecast, models: ModelForecast, now: java.time.LocalDateTime): Forecast {
+    val byTime = models.hours.associateBy { it.time }
     val from = now.withMinute(0).withSecond(0).withNano(0)
-    val end = from.plusHours(72)
-    return fc.copy(hours = fc.hours.map { h ->
+    val hours = fc.hours.map { h ->
         val m = byTime[h.time]
-        if (m == null || h.time.isBefore(from) || !h.time.isBefore(end)) h
+        if (m == null || h.time.isBefore(from)) h
         else h.copy(
             temp = m.temp ?: h.temp, feels = m.feels ?: h.feels, humidity = m.humidity ?: h.humidity,
             precip = m.precip ?: h.precip, code = m.code ?: h.code, wind = m.wind ?: h.wind,
             visibility = m.visibility ?: h.visibility, pressure = m.pressure ?: h.pressure, uv = m.uv ?: h.uv,
         )
-    })
+    }
+    val byDate = models.days.associateBy { it.date }
+    val days = fc.days.map { d ->
+        val m = byDate[d.date] ?: return@map d
+        d.copy(max = m.max ?: d.max, min = m.min ?: d.min, windMax = m.windMax ?: d.windMax, uvMax = m.uvMax ?: d.uvMax)
+    }
+    var current = fc.current
+    val a = byTime[from]
+    if (a != null) {
+        val b = byTime[from.plusHours(1)] ?: a
+        val f = now.minute / 60.0
+        fun mix(x: Double?, y: Double?): Double? = if (x == null) y else if (y == null) x else Math.round((x + (y - x) * f) * 10) / 10.0
+        val near = if (f < 0.5) a else b
+        current = current.copy(
+            temp = mix(a.temp, b.temp) ?: current.temp,
+            apparent = mix(a.feels, b.feels) ?: current.apparent,
+            humidity = mix(a.humidity, b.humidity)?.let { Math.round(it).toInt() } ?: current.humidity,
+            windSpeed = mix(a.wind, b.wind) ?: current.windSpeed,
+            windDirection = near.windDir?.toInt() ?: current.windDirection,
+            code = near.code ?: current.code,
+        )
+    }
+    return fc.copy(current = current, hours = hours, days = days)
 }
 
 /**

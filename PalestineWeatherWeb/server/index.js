@@ -236,7 +236,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
     const c = weatherPlace(requirePlace(q));
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Hebron' });
     const [r, height, amounts] = await Promise.all([
-      cache.get(`farm2_${c.id}`, 1800, costly(async () => FARM.parseFarmHours(await cache.json(FARM.farmUrl(c.lat, c.lon))))),
+      cache.get(`farm3_${c.id}`, 1800, costly(async () => FARM.parseFarmHours(await ENS.together(cache.json.bind(cache), FARM.farmUrl(c.lat, c.lon), ENS.WEATHER_MODELS)))),
       elevationAt(requirePlace(q)),
       cache.get('rain_amounts', 900, async () => RA.parseRainSheet(await cache.text(RA.SHEET_CSV_URL), RA.placeIndex(await placesList()))).catch(() => null),
     ]);
@@ -300,19 +300,23 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
   // Counting ad views and clicks: a few each second at most, so a flood cannot fill the report.
   const countBudget = new Budget(30, 5);
   const num0 = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-  // ECMWF, GFS and ICON together for the next three days, hour by hour (the app reads it too).
+  // ECMWF, GFS and ICON together: now, hour by hour and day by day for the fortnight (the app reads it too).
   // Read beside the forecast, it costs nothing more of the allowance; asked for on its own, it does.
-  const loadHourly = (c) => async () => ENS.parseHourly(await cache.json(ENS.hourlyUrl(c.lat, c.lon)));
-  const hourlyModels = (c, own = false) => cache.get(`hourmodels_${c.id}`, 1800, own ? costly(loadHourly(c)) : loadHourly(c));
-  const forecastFor = (c) => cache.get(`forecast9_${c.id}`, 900, costly(async () => {
+  const loadModels = (c) => async () => ENS.parseModels(await cache.json(ENS.modelsUrl(c.lat, c.lon)));
+  const forecastModels = (c, own = false) => cache.get(`models_${c.id}`, 1800, own ? costly(loadModels(c)) : loadModels(c));
+  const forecastFor = (c) => cache.get(`forecast10_${c.id}`, 900, costly(async () => {
     // The other models ride along; without them the forecast still stands on its own.
-    const [o, models, hourly] = await Promise.all([
+    const [o, models, ens] = await Promise.all([
       cache.json(S.forecastUrl(c.lat, c.lon)),
       cache.json(S.rainModelsUrl(c.lat, c.lon)).catch(() => null),
-      hourlyModels(c).catch(() => null),
+      forecastModels(c).catch(() => null),
     ]);
     const fc = S.parseForecast(o);
-    if (hourly) fc.hours = ENS.overlayHours(fc.hours, hourly.data, fc.current.time);
+    if (ens) {
+      fc.current = ENS.overlayCurrent(fc.current, ens.data.hours);
+      fc.hours = ENS.overlayHours(fc.hours, ens.data.hours, fc.current.time);
+      fc.days = ENS.overlayDays(fc.days, ens.data.days);
+    }
     fc.rainOutlook = models ? S.rainOutlook(fc, S.parseRainModels(models), fc.current.time) : null;
     return S.applyRainMajority(fc, fc.rainOutlook);
   }));
@@ -331,10 +335,16 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       return { ...r, data: { ...data, hours: IR.blendHours(data.hours, ims.windows), days: IR.blendDays(data.days, ims.days), imsWindows: ims.windows ?? [] }, cdnSeconds: 120 };
     },
 
-    // ECMWF, GFS and ICON together for the next three days, hour by hour, for the app's own forecast.
+    // ECMWF, GFS and ICON together, for the app's own forecast.
+    '/api/models': async (q) => {
+      const c = weatherPlace(requirePlace(q));
+      return { ...(await forecastModels(c, true)), cdnSeconds: 900 };
+    },
+    // The same hours for the app's first version that read them (its own rule stops after three days).
     '/api/hourly-models': async (q) => {
       const c = weatherPlace(requirePlace(q));
-      return { ...(await hourlyModels(c, true)), cdnSeconds: 900 };
+      const r = await forecastModels(c, true);
+      return { ...r, data: r.data.hours, cdnSeconds: 900 };
     },
 
     // The IMS models' rain for a place, day by day (the app weighs its own forecast with it).
@@ -368,8 +378,9 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       const c = weatherPlace(requirePlace(q));
       const tilt = SOL.TILTS[q.get('tilt')] ?? SOL.TILTS.normal;
       const facing = SOL.FACINGS[q.get('facing')] ? q.get('facing') : 's';
-      const r = await cache.get(`solar_${c.id}_${facing}_${tilt}`, 1800, costly(async () => {
-        const answers = await Promise.all(SOL.FACINGS[facing].map((az) => cache.json(SOL.solarUrl(c.lat, c.lon, tilt, az))));
+      // The sunshine of ECMWF, GFS and ICON together, each hour the middle one.
+      const r = await cache.get(`solar2_${c.id}_${facing}_${tilt}`, 1800, costly(async () => {
+        const answers = await Promise.all(SOL.FACINGS[facing].map((az) => ENS.together(cache.json.bind(cache), SOL.solarUrl(c.lat, c.lon, tilt, az), ENS.WEATHER_MODELS)));
         return SOL.parseSolar(answers, c.lat, c.lon);
       }));
       return { ...r, data: { ...r.data, tilt, facing }, cdnSeconds: 900 };
@@ -431,8 +442,8 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       // Several wave models and several wind models, each hour the middle of their answers.
       const r = await cache.get(`sea2_${spot.id}`, 1800, costly(async () => {
         const [m, w] = await Promise.all([
-          cache.json(ENS.withModels(SEAS.marineUrl(spot), ENS.WAVE_MODELS)).then((o) => ENS.merge(o, ENS.WAVE_MODELS)),
-          cache.json(ENS.withModels(SEAS.windUrl(spot), ENS.WEATHER_MODELS)).then((o) => ENS.merge(o, ENS.WEATHER_MODELS)),
+          ENS.together(cache.json.bind(cache), SEAS.marineUrl(spot), ENS.WAVE_MODELS),
+          ENS.together(cache.json.bind(cache), SEAS.windUrl(spot), ENS.WEATHER_MODELS),
         ]);
         return SEAS.parseSea(m, w);
       }));
@@ -453,7 +464,7 @@ export function makeRoutes(cache, alerts, { demo = false, budget = new Budget() 
       const c = weatherPlace(requirePlace(q));
       // Three models' hours read together, and the IMS models' rain maps for the days.
       const [r, ims] = await Promise.all([
-        cache.get(`bees2_${c.id}`, 1800, costly(async () => BEE.parseBees(ENS.merge(await cache.json(ENS.withModels(BEE.beesUrl(c.lat, c.lon), ENS.WEATHER_MODELS)), ENS.WEATHER_MODELS)))),
+        cache.get(`bees2_${c.id}`, 1800, costly(async () => BEE.parseBees(await ENS.together(cache.json.bind(cache), BEE.beesUrl(c.lat, c.lon), ENS.WEATHER_MODELS)))),
         imsAt(c).catch(() => ({ days: null })),
       ]);
       const now = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Hebron' }).slice(0, 16).replace(' ', 'T');
